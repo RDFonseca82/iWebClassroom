@@ -33,6 +33,9 @@ public sealed class AgentLogStore
     public void Information(string category, string message, string? eventCode = null) =>
         Append("Information", category, message, null, eventCode);
 
+    public void Information(string category, string message, Exception exception, string? eventCode = null) =>
+        Append("Information", category, message, exception, eventCode);
+
     public void Warning(string category, string message, Exception? exception = null, string? eventCode = null) =>
         Append("Warning", category, message, exception, eventCode);
 

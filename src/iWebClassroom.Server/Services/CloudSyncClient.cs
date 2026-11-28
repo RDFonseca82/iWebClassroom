@@ -90,29 +90,43 @@ public sealed class CloudSyncClient(IHttpClientFactory httpClientFactory, IOptio
         CancellationToken cancellationToken)
     {
         await WaitForRateLimitAsync(cancellationToken);
-        var client = CreateClient();
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/server/directory")
+        for (var attempt = 1; ; attempt++)
         {
-            Content = JsonContent.Create(payload, options: JsonOptions)
-        };
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
-        request.Headers.Add("X-iWebClassroom-Server", serverId.ToString());
-        if (!string.IsNullOrWhiteSpace(etag))
-        {
-            request.Headers.TryAddWithoutValidation("If-None-Match", etag);
-        }
+            try
+            {
+                var client = CreateClient();
+                using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/server/directory")
+                {
+                    Content = JsonContent.Create(payload, options: JsonOptions)
+                };
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+                request.Headers.Add("X-iWebClassroom-Server", serverId.ToString());
+                if (!string.IsNullOrWhiteSpace(etag))
+                {
+                    request.Headers.TryAddWithoutValidation("If-None-Match", etag);
+                }
 
-        using var response = await client.SendAsync(request, cancellationToken);
-        var responseEtag = response.Headers.ETag?.ToString() ?? etag;
-        if (response.StatusCode == System.Net.HttpStatusCode.NotModified)
-        {
-            return new CloudDirectorySyncResult(null, responseEtag, true);
-        }
+                using var response = await client.SendAsync(request, cancellationToken);
+                var responseEtag = response.Headers.ETag?.ToString() ?? etag;
+                if (response.StatusCode == System.Net.HttpStatusCode.NotModified)
+                {
+                    return new CloudDirectorySyncResult(null, responseEtag, true);
+                }
 
-        await EnsureSuccessAsync(response, cancellationToken);
-        var directory = await response.Content.ReadFromJsonAsync<CloudDirectoryResponse>(JsonOptions, cancellationToken)
-                        ?? throw new InvalidOperationException("The cloud returned an empty school directory response.");
-        return new CloudDirectorySyncResult(directory, responseEtag, false);
+                await EnsureSuccessAsync(response, cancellationToken);
+                var directory = await response.Content.ReadFromJsonAsync<CloudDirectoryResponse>(JsonOptions, cancellationToken)
+                                ?? throw new InvalidOperationException("The cloud returned an empty school directory response.");
+                return new CloudDirectorySyncResult(directory, responseEtag, false);
+            }
+            catch (HttpRequestException exception) when (exception is not CloudApiException && attempt < 3)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(attempt * 750), cancellationToken);
+            }
+            catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested && attempt < 3)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(attempt * 750), cancellationToken);
+            }
+        }
     }
 
     public async Task<CloudRoomAllocationResponse> AllocateRoomAsync(

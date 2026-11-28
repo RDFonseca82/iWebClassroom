@@ -10,6 +10,8 @@ public sealed class CloudDirectorySyncWorker(
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        var consecutiveFailures = 0;
+        var lastWarningUtc = DateTimeOffset.MinValue;
         await Task.Delay(TimeSpan.FromSeconds(20), stoppingToken);
         while (!stoppingToken.IsCancellationRequested)
         {
@@ -18,6 +20,13 @@ public sealed class CloudDirectorySyncWorker(
                 if (options.CurrentValue.Enabled && synchronization.Status().Connected)
                 {
                     await synchronization.SynchronizeDirectoryAsync(stoppingToken);
+                    if (consecutiveFailures > 0)
+                    {
+                        logger.LogInformation(
+                            "The lightweight school directory synchronization recovered after {FailureCount} failed cycles.",
+                            consecutiveFailures);
+                        consecutiveFailures = 0;
+                    }
                 }
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -26,7 +35,23 @@ public sealed class CloudDirectorySyncWorker(
             }
             catch (Exception exception)
             {
-                logger.LogWarning(exception, "The lightweight school directory synchronization attempt failed.");
+                consecutiveFailures++;
+                var now = DateTimeOffset.UtcNow;
+                if (consecutiveFailures >= 3 && now - lastWarningUtc >= TimeSpan.FromMinutes(10))
+                {
+                    lastWarningUtc = now;
+                    logger.LogWarning(
+                        exception,
+                        "The lightweight school directory synchronization failed for {FailureCount} consecutive cycles.",
+                        consecutiveFailures);
+                }
+                else
+                {
+                    logger.LogInformation(
+                        exception,
+                        "A transient lightweight directory synchronization failure will be retried automatically (cycle {FailureCount}).",
+                        consecutiveFailures);
+                }
             }
 
             var seconds = Math.Clamp(options.CurrentValue.DirectoryIntervalSeconds, 20, 60);

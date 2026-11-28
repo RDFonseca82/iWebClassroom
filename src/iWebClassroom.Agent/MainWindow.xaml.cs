@@ -31,6 +31,7 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _logUploadTimer = new() { Interval = TimeSpan.FromMinutes(5) };
     private readonly DispatcherTimer _usageTimer = new() { Interval = TimeSpan.FromMinutes(1) };
     private readonly SemaphoreSlim _teacherConsoleInitialization = new(1, 1);
+    private readonly SemaphoreSlim _connectionAttempt = new(1, 1);
     private AgentSettings _settings = AgentSettings.Empty;
     private ScreenDisplayWindow? _screenWindow;
     private readonly List<BlackoutWindow> _blackoutWindows = [];
@@ -46,6 +47,8 @@ public partial class MainWindow : Window
     private CoreWebView2Environment? _teacherConsoleEnvironment;
     private string? _teacherConsoleServer;
     private DateTimeOffset _lastProfileWarningUtc = DateTimeOffset.MinValue;
+    private DateTimeOffset _lastConnectionErrorUtc = DateTimeOffset.MinValue;
+    private int _consecutiveConnectionFailures;
 
     public MainWindow()
     {
@@ -60,7 +63,7 @@ public partial class MainWindow : Window
             UpdateConnectionControls();
             UpdateRolePanels();
         });
-        _profileTimer.Tick += async (_, _) => await RefreshProfileAsync();
+        _profileTimer.Tick += async (_, _) => await MaintainConnectionAsync();
         _logUploadTimer.Tick += async (_, _) => await UploadBackgroundDataAsync();
         _usageTimer.Tick += async (_, _) => await RecordUsageMinuteAsync();
     }
@@ -120,6 +123,11 @@ public partial class MainWindow : Window
 
     private async Task ConnectAsync(bool reenroll)
     {
+        if (!await _connectionAttempt.WaitAsync(0))
+        {
+            return;
+        }
+
         SetBusy(true, AgentStrings.Connecting);
         try
         {
@@ -171,14 +179,41 @@ public partial class MainWindow : Window
             ShareButton.IsEnabled = _settings.Role == AgentRole.Teacher;
             SharedRoomsPanel.Visibility = _settings.IsShared ? Visibility.Visible : Visibility.Collapsed;
             _logs.Information("Connection", $"Connected to {_settings.ServerUrl}.", "server_connected");
+            if (_consecutiveConnectionFailures > 0)
+            {
+                _logs.Information(
+                    "Connection",
+                    $"Connection to the local server recovered after {_consecutiveConnectionFailures} failed attempts.",
+                    "server_connection_recovered");
+                _consecutiveConnectionFailures = 0;
+            }
             _ = UploadBackgroundDataAsync();
             _ = CheckForUpdatesAsync();
         }
         catch (Exception exception)
         {
-            _logs.Error("Connection", "The agent could not connect to the local server.", exception, "server_connection_failed");
+            _consecutiveConnectionFailures++;
+            var now = DateTimeOffset.UtcNow;
+            if (_consecutiveConnectionFailures >= 3 &&
+                now - _lastConnectionErrorUtc >= TimeSpan.FromMinutes(10))
+            {
+                _lastConnectionErrorUtc = now;
+                _logs.Error(
+                    "Connection",
+                    $"The agent could not connect to the local server after {_consecutiveConnectionFailures} attempts.",
+                    exception,
+                    "server_connection_failed");
+            }
+            else
+            {
+                _logs.Information(
+                    "Connection",
+                    $"The local server is temporarily unavailable; reconnect attempt {_consecutiveConnectionFailures} will be retried automatically.",
+                    exception,
+                    "server_connection_retry");
+            }
             StatusText.Text = AgentStrings.ConnectionError;
-            if (IsVisible)
+            if (_consecutiveConnectionFailures == 1 && IsVisible)
             {
                 MessageBox.Show(this, exception.Message, AgentStrings.AppTitle, MessageBoxButton.OK, MessageBoxImage.Warning);
             }
@@ -186,6 +221,24 @@ public partial class MainWindow : Window
         finally
         {
             SetBusy(false, string.Empty);
+            _connectionAttempt.Release();
+        }
+    }
+
+    private async Task MaintainConnectionAsync()
+    {
+        if (_closing)
+        {
+            return;
+        }
+
+        if (_connection.IsDisconnected)
+        {
+            await ConnectAsync(reenroll: false);
+        }
+        else if (_connection.IsConnected)
+        {
+            await RefreshProfileAsync();
         }
     }
 
@@ -780,11 +833,7 @@ public partial class MainWindow : Window
 
     internal async Task RefreshFromTrayAsync()
     {
-        await RefreshProfileAsync();
-        if (!_connection.IsConnected)
-        {
-            await ConnectAsync(reenroll: false);
-        }
+        await MaintainConnectionAsync();
     }
 
     protected override void OnClosing(CancelEventArgs e)

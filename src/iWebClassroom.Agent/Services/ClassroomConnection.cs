@@ -21,6 +21,8 @@ public sealed class ClassroomConnection : IAsyncDisposable
 
     public bool IsConnected => _connection?.State == HubConnectionState.Connected;
 
+    public bool IsDisconnected => _connection is null || _connection.State == HubConnectionState.Disconnected;
+
     public async Task ConnectAsync(AgentSettings settings, CancellationToken cancellationToken)
     {
         if (_connection is not null)
