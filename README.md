@@ -19,7 +19,7 @@ Este repositório contém um MVP funcional com:
 - espelhamento de um monitor escolhido pelo professor para todos ou apenas para os alunos selecionados;
 - visualização temporária do ecrã de um aluno escolhido, sem gravação no servidor;
 - partilha do ecrã de um aluno escolhido com todos ou apenas com os computadores selecionados;
-- apresentação de imagens ou vídeos em ecrã inteiro nos computadores escolhidos;
+- apresentação de imagens ou vídeos em ecrã inteiro nos computadores escolhidos, com progresso de envio e confirmação por computador;
 - aviso de fim de aula e prolongamento imediato em 15, 30 ou 60 minutos;
 - registo de auditoria dos comandos, sem guardar o conteúdo das mensagens;
 - atualização do agente e atualização coordenada dos servidores por pacote MSI assinado, SHA-256, certificado Authenticode e aprovação explícita da escola;
@@ -55,7 +55,7 @@ Quando um aluno introduz o código:
 
 A cloud participa apenas na descoberta e autorização inicial. O espelhamento, os comandos e os ficheiros continuam a circular diretamente na rede da escola e não atravessam o portal central.
 
-Cada servidor envia um heartbeat de carga aproximadamente a cada 20 segundos com aulas ativas, agentes online, memória do processo e endereços de rede. Na ficha do servidor no portal cloud, o administrador pode definir o máximo de aulas simultâneas e ativar **Não aceitar novas aulas**, permitindo esvaziar um servidor sem interromper sessões já iniciadas. Uma aula nunca é migrada enquanto está em curso. O peso de balanceamento fica registado para a evolução do encaminhamento automático; na versão atual, a aula permanece necessariamente no servidor ao qual o posto do professor está ligado.
+Cada servidor envia um heartbeat de carga aproximadamente a cada 20 segundos com aulas ativas, agentes online, memória do processo e endereços de rede. Uma resposta HTTP interrompida é repetida automaticamente até três vezes com um pequeno intervalo. As duas primeiras falhas de ciclo ficam apenas no diagnóstico local; só três ciclos consecutivos sem sucesso produzem um aviso acionável para a Cloud, limitado a um por cada dez minutos, e a recuperação fica igualmente registada. Na ficha do servidor no portal cloud, o administrador pode definir o máximo de aulas simultâneas e ativar **Não aceitar novas aulas**, permitindo esvaziar um servidor sem interromper sessões já iniciadas. Uma aula nunca é migrada enquanto está em curso. O peso de balanceamento fica registado para a evolução do encaminhamento automático; na versão atual, a aula permanece necessariamente no servidor ao qual o posto do professor está ligado.
 
 ### Continuidade quando a cloud está indisponível
 
@@ -87,7 +87,7 @@ O professor escolhe o monitor a partilhar e os destinatários. A visualização 
 
 O mesmo aluno pode ser escolhido como origem de uma apresentação para a turma. O professor seleciona separadamente o **Aluno a apresentar** e os destinatários — todos ou apenas os computadores marcados. O agente do aluno envia os frames diretamente ao servidor local da aula, que os retransmite exclusivamente aos membros autorizados. Parar a partilha fecha a apresentação nos destinatários; esta função não cria gravações e continua a funcionar sem acesso à cloud.
 
-Imagens JPEG, PNG, GIF ou BMP e vídeos MP4/WMV até 25 MB podem ser enviados aos computadores escolhidos e apresentados em ecrã inteiro. O ficheiro circula apenas pelo servidor local da aula, é validado por tipo e SHA-256 e é removido quando a aula termina.
+Imagens JPEG, PNG, GIF ou BMP e vídeos MP4/WMV até 25 MB podem ser enviados aos computadores escolhidos e apresentados em ecrã inteiro. A consola mostra separadamente o progresso do navegador para o servidor e a distribuição para os agentes, incluindo quantos computadores estão pendentes, a descarregar, já apresentaram o ficheiro ou falharam. O professor pode cancelar em qualquer fase. Os agentes descarregam o ficheiro em segundo plano, comunicam o progresso e validam o SHA-256 antes da apresentação; por isso, um vídeo grande não bloqueia mensagens nem outros comandos. Blackout, visualização de aluno e espelhamento são modos de apresentação incompatíveis: ao iniciar um deles, a transferência ou apresentação multimédia anterior é cancelada primeiro para evitar sobreposição ou comandos fora de ordem. O ficheiro circula apenas pelo servidor local da aula e é removido quando a aula termina.
 
 ### Estatísticas de utilização
 
@@ -217,8 +217,8 @@ O primeiro ecrã do instalador permite escolher Português de Portugal, Inglês 
 Instalação silenciosa:
 
 ```powershell
-msiexec.exe /i iWebClassroom-Server-0.14.7-win-x64.msi /qn INSTALLLANGUAGE=pt-PT /norestart
-msiexec.exe /i iWebClassroom-Agent-0.14.7-win-x64.msi /qn SERVERURL="https://classroom.escola.local:7443" INSTALLLANGUAGE=pt-PT /norestart
+msiexec.exe /i iWebClassroom-Server-0.14.8-win-x64.msi /qn INSTALLLANGUAGE=pt-PT /norestart
+msiexec.exe /i iWebClassroom-Agent-0.14.8-win-x64.msi /qn SERVERURL="https://classroom.escola.local:7443" INSTALLLANGUAGE=pt-PT /norestart
 ```
 
 `INSTALLLANGUAGE` aceita `pt-PT`, `en-US` ou `es-ES` e `SERVERURL` é obrigatório numa primeira instalação silenciosa do agente. A sala, a função aluno/professor e a zona partilhada deixam de ser parâmetros do instalador: o computador regista-se como **Por atribuir** e o administrador configura-o em **Escola → Computadores**. Estes parâmetros podem ser distribuídos por GPO, Intune ou Microsoft Configuration Manager.

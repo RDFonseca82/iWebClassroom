@@ -11,7 +11,7 @@ const translations = {
     selectComputer: "Selecione pelo menos um computador online.", actionSent: "Ação enviada com sucesso.", writeMessage: "Escreva uma mensagem.", selectTeacher: "Selecione o computador que está a usar.",
     startFirst: "Inicie a aula para controlar os computadores desta sala.", lessonReady: "Sala pronta. Confirme o computador do professor e inicie a aula.",
     lessonActive: "Aula ativa em {room} · {online}/{total} computadores online · termina às {time}", lessonStarted: "A aula foi iniciada e os computadores foram associados automaticamente.",
-    lessonEnded: "A aula terminou.", confirmEnd: "Terminar esta aula e desligar os computadores da sessão?", serverAvailable: "Servidor disponível", serverUnavailable: "Servidor indisponível", enterRoomName: "Indique um nome para a sala temporária.", temporaryPin: "Código da sala: {pin}", teacherWelcome: "Sessão de {name}. Escolha uma sala fixa ou crie uma sala temporária.", lessonEnding: "A aula termina dentro de {minutes} minutos.", extendLesson: "Prolongar aula", extended: "A aula foi prolongada.", selectOneStudent: "Selecione apenas um aluno online.", selectMedia: "Selecione uma imagem ou vídeo até 25 MB.", displayLabel: "Monitor {number} · {width}×{height}", noApplications: "Sem aplicações configuradas"
+    lessonEnded: "A aula terminou.", confirmEnd: "Terminar esta aula e desligar os computadores da sessão?", serverAvailable: "Servidor disponível", serverUnavailable: "Servidor indisponível", enterRoomName: "Indique um nome para a sala temporária.", temporaryPin: "Código da sala: {pin}", teacherWelcome: "Sessão de {name}. Escolha uma sala fixa ou crie uma sala temporária.", lessonEnding: "A aula termina dentro de {minutes} minutos.", extendLesson: "Prolongar aula", extended: "A aula foi prolongada.", selectOneStudent: "Selecione apenas um aluno online.", selectMedia: "Selecione uma imagem ou vídeo até 25 MB.", mediaPreparing: "A preparar o envio…", mediaUploading: "A enviar para o servidor: {percent}%", mediaDistributing: "A distribuir: {displayed}/{total} apresentados · {downloading} a descarregar · {failed} falharam", mediaComplete: "Ficheiro apresentado em {displayed} de {total} computadores.", mediaCancelled: "O envio ou apresentação foi cancelado.", mediaUploadFailed: "Não foi possível enviar o ficheiro.", cancelTransfer: "Cancelar envio", displayLabel: "Monitor {number} · {width}×{height}", noApplications: "Sem aplicações configuradas"
   },
   en: {
     teacherConsole: "TEACHER CONSOLE", language: "Language", administration: "Administration", localServer: "Local server", checkingServer: "Checking server…", schoolAccess: "Teacher access",
@@ -25,7 +25,7 @@ const translations = {
     selectComputer: "Select at least one online computer.", actionSent: "Action sent successfully.", writeMessage: "Write a message.", selectTeacher: "Select the computer you are using.",
     startFirst: "Start the lesson to control the computers in this room.", lessonReady: "Room ready. Confirm the teacher computer and start the lesson.",
     lessonActive: "Lesson active in {room} · {online}/{total} computers online · ends at {time}", lessonStarted: "The lesson started and the computers were added automatically.",
-    lessonEnded: "The lesson has ended.", confirmEnd: "End this lesson and disconnect its computers?", serverAvailable: "Server available", serverUnavailable: "Server unavailable", enterRoomName: "Enter a name for the temporary room.", temporaryPin: "Room code: {pin}", teacherWelcome: "Session for {name}. Choose a fixed room or create a temporary room.", lessonEnding: "The lesson ends in {minutes} minutes.", extendLesson: "Extend lesson", extended: "The lesson was extended.", selectOneStudent: "Select exactly one online student.", selectMedia: "Select an image or video up to 25 MB.", displayLabel: "Display {number} · {width}×{height}", noApplications: "No applications configured"
+    lessonEnded: "The lesson has ended.", confirmEnd: "End this lesson and disconnect its computers?", serverAvailable: "Server available", serverUnavailable: "Server unavailable", enterRoomName: "Enter a name for the temporary room.", temporaryPin: "Room code: {pin}", teacherWelcome: "Session for {name}. Choose a fixed room or create a temporary room.", lessonEnding: "The lesson ends in {minutes} minutes.", extendLesson: "Extend lesson", extended: "The lesson was extended.", selectOneStudent: "Select exactly one online student.", selectMedia: "Select an image or video up to 25 MB.", mediaPreparing: "Preparing the upload…", mediaUploading: "Uploading to the server: {percent}%", mediaDistributing: "Distributing: {displayed}/{total} displayed · {downloading} downloading · {failed} failed", mediaComplete: "File displayed on {displayed} of {total} computers.", mediaCancelled: "The upload or presentation was cancelled.", mediaUploadFailed: "The file could not be uploaded.", cancelTransfer: "Cancel upload", displayLabel: "Display {number} · {width}×{height}", noApplications: "No applications configured"
   },
   es: {
     teacherConsole: "CONSOLA DEL PROFESOR", language: "Idioma", administration: "Administración", localServer: "Servidor local", checkingServer: "Comprobando servidor…", schoolAccess: "Acceso del profesor",
@@ -39,7 +39,7 @@ const translations = {
     selectComputer: "Seleccione al menos un equipo conectado.", actionSent: "Acción enviada correctamente.", writeMessage: "Escriba un mensaje.", selectTeacher: "Seleccione el equipo que está utilizando.",
     startFirst: "Inicie la clase para controlar los equipos de esta aula.", lessonReady: "Aula preparada. Confirme el equipo del profesor e inicie la clase.",
     lessonActive: "Clase activa en {room} · {online}/{total} equipos conectados · termina a las {time}", lessonStarted: "La clase se inició y los equipos se añadieron automáticamente.",
-    lessonEnded: "La clase ha terminado.", confirmEnd: "¿Terminar esta clase y desconectar sus equipos?", serverAvailable: "Servidor disponible", serverUnavailable: "Servidor no disponible", enterRoomName: "Indique un nombre para el aula temporal.", temporaryPin: "Código del aula: {pin}", teacherWelcome: "Sesión de {name}. Elija un aula fija o cree un aula temporal.", lessonEnding: "La clase termina dentro de {minutes} minutos.", extendLesson: "Ampliar clase", extended: "La clase se ha ampliado.", selectOneStudent: "Seleccione un único alumno conectado.", selectMedia: "Seleccione una imagen o vídeo de hasta 25 MB.", displayLabel: "Monitor {number} · {width}×{height}", noApplications: "Sin aplicaciones configuradas"
+    lessonEnded: "La clase ha terminado.", confirmEnd: "¿Terminar esta clase y desconectar sus equipos?", serverAvailable: "Servidor disponible", serverUnavailable: "Servidor no disponible", enterRoomName: "Indique un nombre para el aula temporal.", temporaryPin: "Código del aula: {pin}", teacherWelcome: "Sesión de {name}. Elija un aula fija o cree un aula temporal.", lessonEnding: "La clase termina dentro de {minutes} minutos.", extendLesson: "Ampliar clase", extended: "La clase se ha ampliado.", selectOneStudent: "Seleccione un único alumno conectado.", selectMedia: "Seleccione una imagen o vídeo de hasta 25 MB.", mediaPreparing: "Preparando el envío…", mediaUploading: "Enviando al servidor: {percent}%", mediaDistributing: "Distribuyendo: {displayed}/{total} mostrados · {downloading} descargando · {failed} fallaron", mediaComplete: "Archivo mostrado en {displayed} de {total} equipos.", mediaCancelled: "El envío o la presentación se ha cancelado.", mediaUploadFailed: "No se pudo enviar el archivo.", cancelTransfer: "Cancelar envío", displayLabel: "Monitor {number} · {width}×{height}", noApplications: "Sin aplicaciones configuradas"
   }
 };
 
@@ -48,13 +48,14 @@ const storedLanguage = localStorage.getItem("language");
 const state = {
   session: sessionStorage.getItem("teacher-session") || "", teacher: null, agents: [], lessons: [], fixedRooms: [], applications: [], selected: new Set(), renderedLessonId: null, durationInitialized: false,
   language: storedLanguage || detectedLanguage, pendingEmail: "", screenAgentId: null, screenLessonId: null, screenTimer: null, screenObjectUrl: null,
-  studentShareSource: null, studentShareTargets: [], studentShareLessonId: null
+  studentShareSource: null, studentShareTargets: [], studentShareLessonId: null,
+  mediaUpload: null, mediaStatusTimer: null, mediaId: null, mediaLessonId: null, mediaTargets: []
 };
 const elements = {
   authPanel: document.querySelector("#auth-panel"), workspace: document.querySelector("#workspace"), requestForm: document.querySelector("#access-request-form"), verifyForm: document.querySelector("#access-verify-form"),
   email: document.querySelector("#teacher-email"), code: document.querySelector("#teacher-code"), accessEmail: document.querySelector("#access-email"), agents: document.querySelector("#agents"), room: document.querySelector("#room"), roomMode: document.querySelector("#room-mode"), temporaryRoomName: document.querySelector("#temporary-room-name"), teacher: document.querySelector("#teacher"),
   duration: document.querySelector("#duration"), start: document.querySelector("#start-lesson"), end: document.querySelector("#end-lesson"),
-  lessonStatus: document.querySelector("#lesson-status"), count: document.querySelector("#selection-count"), toast: document.querySelector("#toast"), attentionAudience: document.querySelector("#attention-audience"), shareMonitor: document.querySelector("#share-monitor"), shareAudience: document.querySelector("#share-audience"), studentSource: document.querySelector("#student-source"), studentShareAudience: document.querySelector("#student-share-audience"), mediaAudience: document.querySelector("#media-audience"), mediaFile: document.querySelector("#media-file"), screenModal: document.querySelector("#student-screen-modal"), screenImage: document.querySelector("#student-screen-image"), screenWait: document.querySelector("#student-screen-wait")
+  lessonStatus: document.querySelector("#lesson-status"), count: document.querySelector("#selection-count"), toast: document.querySelector("#toast"), attentionAudience: document.querySelector("#attention-audience"), shareMonitor: document.querySelector("#share-monitor"), shareAudience: document.querySelector("#share-audience"), studentSource: document.querySelector("#student-source"), studentShareAudience: document.querySelector("#student-share-audience"), mediaAudience: document.querySelector("#media-audience"), mediaFile: document.querySelector("#media-file"), mediaSend: document.querySelector("#media-send"), mediaTransfer: document.querySelector("#media-transfer"), mediaTransferStatus: document.querySelector("#media-transfer-status"), mediaProgress: document.querySelector("#media-progress"), mediaProgressDetail: document.querySelector("#media-progress-detail"), mediaCancel: document.querySelector("#media-cancel"), screenModal: document.querySelector("#student-screen-modal"), screenImage: document.querySelector("#student-screen-image"), screenWait: document.querySelector("#student-screen-wait")
 };
 
 function t(key, values = {}) {
@@ -113,6 +114,9 @@ function toast(message) {
 function logout() {
   if (state.screenTimer) window.clearTimeout(state.screenTimer);
   if (state.screenObjectUrl) URL.revokeObjectURL(state.screenObjectUrl);
+  stopMediaStatusPolling();
+  if (state.mediaUpload) state.mediaUpload.abort();
+  state.mediaUpload = null; state.mediaId = null; state.mediaLessonId = null; state.mediaTargets = [];
   state.screenAgentId = null; state.screenLessonId = null; state.screenTimer = null; state.screenObjectUrl = null;
   elements.screenImage.removeAttribute("src"); elements.screenModal.hidden = true;
   state.session = ""; state.teacher = null; state.pendingEmail = ""; sessionStorage.removeItem("teacher-session");
@@ -165,6 +169,7 @@ function renderOverview() {
   if (teachers.some(agent => agent.agentId === previousTeacher)) elements.teacher.value = previousTeacher;
 
   const lesson = currentLesson();
+  if (state.mediaLessonId && (!lesson || lesson.lessonId !== state.mediaLessonId)) resetMediaTracking();
   if (state.screenAgentId && (!lesson || lesson.lessonId !== state.screenLessonId)) void closeStudentScreen(false);
   if (state.studentShareLessonId && (!lesson || lesson.lessonId !== state.studentShareLessonId)) {
     state.studentShareSource = null; state.studentShareTargets = []; state.studentShareLessonId = null;
@@ -295,6 +300,79 @@ async function send(kind, payload, targets = selectedIds()) {
   toast(t("actionSent"));
 }
 
+function formatBytes(value) {
+  if (!Number.isFinite(value) || value <= 0) return "0 MB";
+  return `${(value / 1048576).toFixed(value >= 10485760 ? 1 : 2)} MB`;
+}
+function showMediaProgress(status, percent, detail = "", canCancel = true) {
+  elements.mediaTransfer.hidden = false;
+  elements.mediaTransferStatus.textContent = status;
+  elements.mediaProgress.value = Math.max(0, Math.min(100, Number(percent) || 0));
+  elements.mediaProgressDetail.textContent = detail;
+  elements.mediaCancel.hidden = !canCancel;
+}
+function stopMediaStatusPolling() {
+  if (state.mediaStatusTimer) window.clearTimeout(state.mediaStatusTimer);
+  state.mediaStatusTimer = null;
+}
+function resetMediaTracking() {
+  stopMediaStatusPolling();
+  if (state.mediaUpload) state.mediaUpload.abort();
+  state.mediaUpload = null;
+  state.mediaId = null;
+  state.mediaLessonId = null;
+  state.mediaTargets = [];
+  elements.mediaSend.disabled = false;
+}
+async function pollMediaStatus(mediaId, lessonId) {
+  if (state.mediaId !== mediaId || state.mediaLessonId !== lessonId) return;
+  try {
+    const summary = await api(`/api/v1/lessons/${lessonId}/media/${mediaId}/status`);
+    if (state.mediaId !== mediaId) return;
+    const receiving = Number(summary.downloadingCount || 0) + Number(summary.pendingCount || 0);
+    const failed = Number(summary.failedCount || 0);
+    const displayed = Number(summary.displayedCount || 0);
+    const total = Number(summary.totalCount || 0);
+    const detail = (summary.deliveries || [])
+      .filter(item => item.status === "failed")
+      .map(item => item.computerName)
+      .slice(0, 5)
+      .join(" · ");
+    if (summary.completed) {
+      showMediaProgress(t("mediaComplete", { displayed, total }), 100, detail, false);
+      elements.mediaSend.disabled = false;
+      stopMediaStatusPolling();
+      return;
+    }
+    showMediaProgress(
+      t("mediaDistributing", { displayed, total, downloading: receiving, failed }),
+      summary.progressPercent,
+      `${summary.progressPercent}% · ${summary.fileName || ""}`,
+      true);
+  } catch (error) {
+    elements.mediaProgressDetail.textContent = error.message;
+  }
+  state.mediaStatusTimer = window.setTimeout(() => pollMediaStatus(mediaId, lessonId), 2000);
+}
+async function cancelMediaTransfer(sendStopCommand = true) {
+  const upload = state.mediaUpload;
+  const lessonId = state.mediaLessonId;
+  const targets = [...state.mediaTargets];
+  if (upload) upload.abort();
+  stopMediaStatusPolling();
+  state.mediaUpload = null;
+  state.mediaId = null;
+  state.mediaLessonId = null;
+  state.mediaTargets = [];
+  elements.mediaSend.disabled = false;
+  showMediaProgress(t("mediaCancelled"), 0, "", false);
+  if (sendStopCommand && lessonId && targets.length) {
+    await api(`/api/v1/lessons/${lessonId}/commands`, {
+      method: "POST",
+      body: JSON.stringify({ targetAgentIds: targets, kind: 10, payload: {} })
+    }).catch(() => {});
+  }
+}
 async function uploadMedia() {
   const lesson = currentLesson();
   const file = elements.mediaFile.files[0];
@@ -302,20 +380,67 @@ async function uploadMedia() {
   if (!lesson) return toast(t("startFirst"));
   if (!file || file.size > 25000000) return toast(t("selectMedia"));
   if (!targets.length) return toast(t("selectComputer"));
+  if (state.mediaUpload || state.mediaId) await cancelMediaTransfer(true);
+
   const form = new FormData();
   form.append("media", file);
   form.append("targetAgentIds", JSON.stringify(targets));
-  const response = await fetch(`/api/v1/lessons/${lesson.lessonId}/media`, {
-    method: "POST",
-    headers: { "Accept-Language": state.language, "X-Teacher-Session": state.session },
-    body: form
-  });
-  if (!response.ok) {
-    const body = await response.json().catch(() => ({}));
-    throw new Error(body.error || `Erro ${response.status}`);
+  const request = new XMLHttpRequest();
+  state.mediaUpload = request;
+  state.mediaLessonId = lesson.lessonId;
+  state.mediaTargets = [...targets];
+  elements.mediaSend.disabled = true;
+  showMediaProgress(t("mediaPreparing"), 0, `${file.name} · ${formatBytes(file.size)}`, true);
+
+  try {
+    const result = await new Promise((resolve, reject) => {
+      request.open("POST", `/api/v1/lessons/${lesson.lessonId}/media`);
+      request.setRequestHeader("Accept-Language", state.language);
+      request.setRequestHeader("X-Teacher-Session", state.session);
+      request.responseType = "json";
+      request.upload.onprogress = event => {
+        if (!event.lengthComputable) return;
+        const percent = Math.round(event.loaded * 100 / event.total);
+        showMediaProgress(
+          t("mediaUploading", { percent }),
+          percent,
+          `${formatBytes(event.loaded)} / ${formatBytes(event.total)}`,
+          true);
+      };
+      request.onload = () => {
+        if (request.status >= 200 && request.status < 300) resolve(request.response || {});
+        else reject(new Error(request.response?.error || `Erro ${request.status}`));
+      };
+      request.onerror = () => reject(new Error(t("mediaUploadFailed")));
+      request.onabort = () => {
+        const error = new Error(t("mediaCancelled"));
+        error.name = "AbortError";
+        reject(error);
+      };
+      request.send(form);
+    });
+    if (state.mediaUpload !== request) return;
+    state.mediaUpload = null;
+    state.mediaId = result.mediaId;
+    elements.mediaFile.value = "";
+    showMediaProgress(
+      t("mediaDistributing", { displayed: 0, total: targets.length, downloading: targets.length, failed: 0 }),
+      0,
+      file.name,
+      true);
+    void pollMediaStatus(result.mediaId, lesson.lessonId);
+  } catch (error) {
+    if (error.name !== "AbortError") {
+      resetMediaTracking();
+      showMediaProgress(error.message || t("mediaUploadFailed"), 0, "", false);
+      throw error;
+    }
+  } finally {
+    if (state.mediaUpload === request) {
+      state.mediaUpload = null;
+      elements.mediaSend.disabled = false;
+    }
   }
-  elements.mediaFile.value = "";
-  toast(t("actionSent"));
 }
 
 async function openStudentScreen() {
@@ -434,7 +559,12 @@ elements.start.addEventListener("click", async () => {
 elements.end.addEventListener("click", async () => {
   const lesson = currentLesson();
   if (!lesson || !window.confirm(t("confirmEnd"))) return;
-  try { await api(`/api/v1/lessons/${lesson.lessonId}`, { method: "DELETE" }); await loadOverview(); toast(t("lessonEnded")); } catch (error) { toast(error.message); }
+  try {
+    if (state.mediaUpload || state.mediaId) await cancelMediaTransfer(false);
+    await api(`/api/v1/lessons/${lesson.lessonId}`, { method: "DELETE" });
+    await loadOverview();
+    toast(t("lessonEnded"));
+  } catch (error) { toast(error.message); }
 });
 
 elements.room.addEventListener("change", renderOverview);
@@ -448,21 +578,39 @@ document.querySelector("#select-all").addEventListener("click", () => {
 });
 document.querySelector("#lesson-actions").addEventListener("click", async event => {
   const button = event.target.closest("button[data-command]");
-  if (!button) return;
+  if (!button || button.dataset.pending === "true") return;
+  const command = button.dataset.command;
+  button.dataset.pending = "true";
+  if (command !== "media") button.disabled = true;
   try {
-    if (button.dataset.command === "message") { const message = document.querySelector("#message").value.trim(); if (!message) return toast(t("writeMessage")); await send(0, { message }); }
-    if (button.dataset.command === "app") await send(1, { applicationId: button.dataset.app });
-    if (button.dataset.command === "blackout") await send(5, {}, audienceTargets(elements.attentionAudience.value));
-    if (button.dataset.command === "stop-blackout") await send(6, {}, audienceTargets(elements.attentionAudience.value));
-    if (button.dataset.command === "share") { const lesson = currentLesson(); if (!lesson) return toast(t("startFirst")); const viewers = audienceTargets(elements.shareAudience.value); if (!viewers.length) return toast(t("selectComputer")); await send(2, { monitorIndex: Number(elements.shareMonitor.value || 0), viewerAgentIds: viewers }, [lesson.teacherAgentId]); }
-    if (button.dataset.command === "stop-share") { const lesson = currentLesson(); if (!lesson) return toast(t("startFirst")); await send(3, {}, [lesson.teacherAgentId]); }
-    if (button.dataset.command === "view-student") await openStudentScreen();
-    if (button.dataset.command === "share-student") await shareStudentScreen();
-    if (button.dataset.command === "stop-student-share") await stopStudentScreenShare();
-    if (button.dataset.command === "media") await uploadMedia();
-    if (button.dataset.command === "stop-media") await send(10, {}, audienceTargets(elements.mediaAudience.value));
+    if (["blackout", "share", "view-student", "share-student"].includes(command) && (state.mediaUpload || state.mediaId)) {
+      await cancelMediaTransfer(true);
+    }
+    if (command === "message") { const message = document.querySelector("#message").value.trim(); if (!message) return toast(t("writeMessage")); await send(0, { message }); }
+    if (command === "app") await send(1, { applicationId: button.dataset.app });
+    if (command === "blackout") await send(5, {}, audienceTargets(elements.attentionAudience.value));
+    if (command === "stop-blackout") await send(6, {}, audienceTargets(elements.attentionAudience.value));
+    if (command === "share") { const lesson = currentLesson(); if (!lesson) return toast(t("startFirst")); const viewers = audienceTargets(elements.shareAudience.value); if (!viewers.length) return toast(t("selectComputer")); await send(2, { monitorIndex: Number(elements.shareMonitor.value || 0), viewerAgentIds: viewers }, [lesson.teacherAgentId]); }
+    if (command === "stop-share") { const lesson = currentLesson(); if (!lesson) return toast(t("startFirst")); await send(3, {}, [lesson.teacherAgentId]); }
+    if (command === "view-student") await openStudentScreen();
+    if (command === "share-student") await shareStudentScreen();
+    if (command === "stop-student-share") await stopStudentScreenShare();
+    if (command === "media") await uploadMedia();
+    if (command === "stop-media") {
+      if (state.mediaUpload || state.mediaId) {
+        await cancelMediaTransfer(true);
+        toast(t("mediaCancelled"));
+      } else {
+        await send(10, {}, audienceTargets(elements.mediaAudience.value));
+      }
+    }
   } catch (error) { toast(error.message); }
+  finally {
+    delete button.dataset.pending;
+    if (command !== "media") button.disabled = false;
+  }
 });
+elements.mediaCancel.addEventListener("click", () => cancelMediaTransfer(true).catch(error => toast(error.message)));
 document.querySelector("#close-student-screen").addEventListener("click", () => closeStudentScreen());
 
 setupActionTabs();

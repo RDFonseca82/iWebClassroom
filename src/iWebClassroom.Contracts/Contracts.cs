@@ -97,6 +97,12 @@ public sealed record CommandRequest(
     ClassroomCommandKind Kind,
     JsonElement Payload);
 
+public sealed record MediaDeliveryReport(
+    string Status,
+    long BytesReceived,
+    long TotalBytes,
+    string? Error = null);
+
 public sealed record ExtendLessonRequest(int Minutes);
 
 public sealed record ClassroomApplication(

@@ -178,9 +178,33 @@ public sealed class CloudSyncClient(IHttpClientFactory httpClientFactory, IOptio
         CancellationToken cancellationToken)
     {
         await WaitForRateLimitAsync(cancellationToken);
-        var client = CreateAuthorizedClient(serverId, accessToken);
-        using var response = await client.PostAsJsonAsync("/api/v1/server/rooms/heartbeat", request, JsonOptions, cancellationToken);
-        await EnsureSuccessAsync(response, cancellationToken);
+        const int maximumAttempts = 3;
+        for (var attempt = 1; attempt <= maximumAttempts; attempt++)
+        {
+            try
+            {
+                var client = CreateAuthorizedClient(serverId, accessToken);
+                using var response = await client.PostAsJsonAsync(
+                    "/api/v1/server/rooms/heartbeat",
+                    request,
+                    JsonOptions,
+                    cancellationToken);
+                await EnsureSuccessAsync(response, cancellationToken);
+                return;
+            }
+            catch (HttpRequestException exception) when (
+                exception is not CloudApiException &&
+                attempt < maximumAttempts)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(500 * attempt), cancellationToken);
+            }
+            catch (TaskCanceledException) when (
+                !cancellationToken.IsCancellationRequested &&
+                attempt < maximumAttempts)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(500 * attempt), cancellationToken);
+            }
+        }
     }
 
     public async Task EndRoomAsync(Guid serverId, string accessToken, Guid lessonUid, CancellationToken cancellationToken)

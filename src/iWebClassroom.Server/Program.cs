@@ -1128,8 +1128,10 @@ app.MapPost("/api/v1/lessons/{lessonId:guid}/media", async (
     var payload = JsonSerializer.SerializeToElement(new
     {
         mediaId = stored.MediaId,
+        lessonId,
         fileName = stored.FileName,
         contentType = stored.ContentType,
+        fileSize = file.Length,
         sha256 = stored.Sha256,
         downloadUrl = $"/api/v1/agent/media/{lessonId:D}/{stored.MediaId:D}"
     });
@@ -1164,6 +1166,92 @@ app.MapGet("/api/v1/agent/media/{lessonId:guid}/{mediaId:guid}", (
     return Results.File(entry.Path, entry.ContentType, entry.FileName, enableRangeProcessing: true);
 }).RequireRateLimiting("teacher");
 
+app.MapPost("/api/v1/agent/media/{lessonId:guid}/{mediaId:guid}/status", (
+    Guid lessonId,
+    Guid mediaId,
+    MediaDeliveryReport report,
+    HttpRequest request,
+    AgentRegistry agentRegistry,
+    LessonMediaStore media) =>
+{
+    if (!TryAuthenticateAgentWithSummary(request, agentRegistry, out var agent) || agent is null)
+    {
+        return Results.Unauthorized();
+    }
+
+    var allowedStatuses = new[] { "pending", "downloading", "displayed", "failed", "cancelled" };
+    var status = report.Status.Trim().ToLowerInvariant();
+    if (!allowedStatuses.Contains(status) ||
+        report.BytesReceived < 0 ||
+        report.TotalBytes < 0 ||
+        report.Error?.Length > 500 ||
+        !media.TryUpdateDelivery(
+            mediaId,
+            lessonId,
+            agent.AgentId,
+            status,
+            report.BytesReceived,
+            report.TotalBytes,
+            report.Error))
+    {
+        return Results.BadRequest();
+    }
+
+    return Results.Accepted();
+});
+
+app.MapGet("/api/v1/lessons/{lessonId:guid}/media/{mediaId:guid}/status", (
+    Guid lessonId,
+    Guid mediaId,
+    HttpRequest request,
+    LessonRegistry lessonRegistry,
+    LessonMediaStore media,
+    AgentRegistry agentRegistry,
+    IConfiguration configuration) =>
+{
+    if (!TryGetTeacher(request, configuration, out var teacher) || teacher is null ||
+        !lessonRegistry.TryGet(lessonId, out var lesson) || lesson is null ||
+        !string.Equals(lesson.TeacherId, teacher.TeacherId, StringComparison.Ordinal) ||
+        !media.TryGetDeliveries(mediaId, lessonId, out var entry, out var deliveries) ||
+        entry is null)
+    {
+        return Results.NotFound();
+    }
+
+    var agentNames = agentRegistry.List().ToDictionary(item => item.AgentId, item => item.DisplayName);
+    var items = deliveries.Select(item => new
+    {
+        agentId = item.AgentId,
+        computerName = agentNames.GetValueOrDefault(item.AgentId) ?? item.AgentId.ToString(),
+        status = item.Status,
+        bytesReceived = item.BytesReceived,
+        totalBytes = item.TotalBytes,
+        progressPercent = item.Status == "displayed"
+            ? 100
+            : item.TotalBytes > 0
+                ? (int)Math.Clamp(Math.Round(item.BytesReceived * 100d / item.TotalBytes), 0, 100)
+                : 0,
+        error = item.Error,
+        updatedAtUtc = item.UpdatedAtUtc
+    }).ToArray();
+    var terminal = new[] { "displayed", "failed", "cancelled" };
+
+    return Results.Ok(new
+    {
+        mediaId,
+        fileName = entry.FileName,
+        totalCount = items.Length,
+        pendingCount = items.Count(item => item.status == "pending"),
+        downloadingCount = items.Count(item => item.status == "downloading"),
+        displayedCount = items.Count(item => item.status == "displayed"),
+        failedCount = items.Count(item => item.status == "failed"),
+        cancelledCount = items.Count(item => item.status == "cancelled"),
+        completed = items.All(item => terminal.Contains(item.status)),
+        progressPercent = items.Length == 0 ? 0 : (int)Math.Round(items.Average(item => item.progressPercent)),
+        deliveries = items
+    });
+}).RequireRateLimiting("teacher");
+
 app.MapPost("/api/v1/lessons/{lessonId:guid}/commands", async (
     Guid lessonId,
     HttpRequest httpRequest,
@@ -1173,6 +1261,7 @@ app.MapPost("/api/v1/lessons/{lessonId:guid}/commands", async (
     IHubContext<ClassroomHub> hub,
     CommandAuditStore audit,
     StudentScreenStore studentScreens,
+    LessonMediaStore media,
     UsageStatisticsStore statistics,
     CloudDirectoryStore directory,
     IConfiguration configuration,
@@ -1228,6 +1317,10 @@ app.MapPost("/api/v1/lessons/{lessonId:guid}/commands", async (
         {
             studentScreens.Revoke(target);
         }
+    }
+    else if (request.Kind is ClassroomCommandKind.StartBlackout or ClassroomCommandKind.StopMedia)
+    {
+        media.CancelForTargets(lessonId, targets);
     }
 
     var payload = request.Payload.Clone();

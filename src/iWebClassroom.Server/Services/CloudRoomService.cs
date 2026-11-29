@@ -13,6 +13,9 @@ public sealed class CloudRoomService(
     CloudSyncStateStore cloudState,
     ILogger<CloudRoomService> logger)
 {
+    private int _consecutiveHeartbeatFailures;
+    private DateTimeOffset _lastHeartbeatWarningUtc = DateTimeOffset.MinValue;
+
     public bool HasActiveLessons => lessons.List().Count > 0;
 
     public async Task<CloudRoomAllocationResponse?> TryAllocateAsync(
@@ -157,10 +160,37 @@ public sealed class CloudRoomService(
         {
             await client.SendRoomHeartbeatAsync(serverId, token, request, cancellationToken);
             await cloudState.MarkCloudContactAsync(cancellationToken);
+            if (_consecutiveHeartbeatFailures > 0)
+            {
+                logger.LogInformation(
+                    "The room and server load heartbeat recovered after {FailureCount} failed cycles.",
+                    _consecutiveHeartbeatFailures);
+                _consecutiveHeartbeatFailures = 0;
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException)
         {
-            logger.LogWarning(exception, "The room and server load heartbeat could not be sent to the cloud.");
+            _consecutiveHeartbeatFailures++;
+            var now = DateTimeOffset.UtcNow;
+            if (_consecutiveHeartbeatFailures >= 3 && now - _lastHeartbeatWarningUtc >= TimeSpan.FromMinutes(10))
+            {
+                _lastHeartbeatWarningUtc = now;
+                logger.LogWarning(
+                    exception,
+                    "The room and server load heartbeat failed for {FailureCount} consecutive cycles.",
+                    _consecutiveHeartbeatFailures);
+            }
+            else
+            {
+                logger.LogInformation(
+                    exception,
+                    "A transient room and server load heartbeat failure will be retried automatically (cycle {FailureCount}).",
+                    _consecutiveHeartbeatFailures);
+            }
         }
     }
 

@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Security.Cryptography;
+using System.Net.Http.Json;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
@@ -37,6 +38,8 @@ public partial class MainWindow : Window
     private readonly List<BlackoutWindow> _blackoutWindows = [];
     private MediaDisplayWindow? _mediaWindow;
     private string? _mediaPath;
+    private readonly object _mediaTransferGate = new();
+    private CancellationTokenSource? _mediaTransferCts;
     private IReadOnlyCollection<Guid> _shareViewers = [];
     private int _screenFramePending;
     private bool _closing;
@@ -328,7 +331,7 @@ public partial class MainWindow : Window
                     await _studentCapture.StopAsync();
                     break;
                 case ClassroomCommandKind.ShowMedia:
-                    await ShowMediaAsync(command.Payload);
+                    StartMediaTransfer(command.Payload);
                     break;
                 case ClassroomCommandKind.StopMedia:
                     await Dispatcher.InvokeAsync(StopMedia);
@@ -358,6 +361,8 @@ public partial class MainWindow : Window
         {
             try
             {
+                StopBlackout();
+                StopMedia();
                 _screenWindow ??= new ScreenDisplayWindow();
                 _screenWindow.SetFrame(frame);
                 if (!_screenWindow.IsVisible)
@@ -372,11 +377,13 @@ public partial class MainWindow : Window
         });
     }
 
-    private void HandleScreenStopped() => Dispatcher.Invoke(() =>
+    private void HandleScreenStopped() => Dispatcher.Invoke(CloseScreenDisplay);
+
+    private void CloseScreenDisplay()
     {
         _screenWindow?.CloseFromAgent();
         _screenWindow = null;
-    });
+    }
 
     private async void ShareButton_Click(object sender, RoutedEventArgs e) => await StartSharingAsync(0, []);
 
@@ -435,6 +442,8 @@ public partial class MainWindow : Window
 
     private void StartBlackout()
     {
+        StopMedia();
+        CloseScreenDisplay();
         StopBlackout();
         foreach (var screen in System.Windows.Forms.Screen.AllScreens)
         {
@@ -453,43 +462,177 @@ public partial class MainWindow : Window
         _blackoutWindows.Clear();
     }
 
-    private async Task ShowMediaAsync(JsonElement payload)
+    private void StartMediaTransfer(JsonElement payload)
     {
-        var downloadUrl = payload.GetProperty("downloadUrl").GetString()
-                          ?? throw new InvalidOperationException("Missing media URL.");
-        var expectedHash = payload.GetProperty("sha256").GetString() ?? string.Empty;
-        var fileName = Path.GetFileName(payload.GetProperty("fileName").GetString() ?? "media.bin");
-        var contentType = payload.GetProperty("contentType").GetString() ?? "application/octet-stream";
-        var directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "iWebClassroom", "media");
-        Directory.CreateDirectory(directory);
-        var path = Path.Combine(directory, $"{Guid.NewGuid():N}-{fileName}");
-        using var client = new HttpClient { BaseAddress = new Uri(_settings.ServerUrl), Timeout = TimeSpan.FromMinutes(3) };
-        client.DefaultRequestHeaders.Add(HubProtocol.AgentIdHeader, _settings.AgentId.ToString());
-        client.DefaultRequestHeaders.Add(HubProtocol.AgentTokenHeader, _settings.AgentToken);
-        await using (var input = await client.GetStreamAsync(downloadUrl))
-        await using (var output = File.Create(path))
+        var cancellation = new CancellationTokenSource();
+        CancellationTokenSource? previous;
+        lock (_mediaTransferGate)
         {
-            await input.CopyToAsync(output);
+            previous = _mediaTransferCts;
+            _mediaTransferCts = cancellation;
         }
-        await using (var stream = File.OpenRead(path))
+        previous?.Cancel();
+        _ = RunMediaTransferAsync(payload.Clone(), cancellation);
+    }
+
+    private async Task RunMediaTransferAsync(JsonElement payload, CancellationTokenSource cancellation)
+    {
+        var mediaId = Guid.Empty;
+        var lessonId = Guid.Empty;
+        var expectedLength = 0L;
+        string? path = null;
+        long received = 0;
+        try
         {
-            var actualHash = Convert.ToHexString(await SHA256.HashDataAsync(stream));
-            if (!string.Equals(actualHash, expectedHash, StringComparison.OrdinalIgnoreCase))
+            mediaId = payload.GetProperty("mediaId").GetGuid();
+            lessonId = payload.GetProperty("lessonId").GetGuid();
+            var downloadUrl = payload.GetProperty("downloadUrl").GetString()
+                              ?? throw new InvalidOperationException("Missing media URL.");
+            var expectedHash = payload.GetProperty("sha256").GetString() ?? string.Empty;
+            var fileName = Path.GetFileName(payload.GetProperty("fileName").GetString() ?? "media.bin");
+            var contentType = payload.GetProperty("contentType").GetString() ?? "application/octet-stream";
+            expectedLength = payload.TryGetProperty("fileSize", out var fileSize) ? fileSize.GetInt64() : 0;
+            var directory = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "iWebClassroom",
+                "media");
+            Directory.CreateDirectory(directory);
+            path = Path.Combine(directory, $"{Guid.NewGuid():N}-{fileName}");
+
+            await TryReportMediaStatusAsync(lessonId, mediaId, "downloading", 0, expectedLength, null, cancellation.Token);
+            using var client = new HttpClient { BaseAddress = new Uri(_settings.ServerUrl), Timeout = TimeSpan.FromMinutes(10) };
+            client.DefaultRequestHeaders.Add(HubProtocol.AgentIdHeader, _settings.AgentId.ToString());
+            client.DefaultRequestHeaders.Add(HubProtocol.AgentTokenHeader, _settings.AgentToken);
+            using var response = await client.GetAsync(downloadUrl, HttpCompletionOption.ResponseHeadersRead, cancellation.Token);
+            response.EnsureSuccessStatusCode();
+            var total = response.Content.Headers.ContentLength ?? expectedLength;
+            await using var input = await response.Content.ReadAsStreamAsync(cancellation.Token);
+            await using var output = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, 81920, true);
+            var buffer = new byte[81920];
+            var lastReportedPercent = -10;
+            while (true)
             {
-                File.Delete(path);
-                throw new InvalidOperationException(AgentStrings.UpdateHashInvalid);
+                var count = await input.ReadAsync(buffer, cancellation.Token);
+                if (count == 0)
+                {
+                    break;
+                }
+                await output.WriteAsync(buffer.AsMemory(0, count), cancellation.Token);
+                received += count;
+                var percent = total > 0 ? (int)(received * 100 / total) : 0;
+                if (percent >= lastReportedPercent + 10)
+                {
+                    lastReportedPercent = percent;
+                    await TryReportMediaStatusAsync(
+                        lessonId, mediaId, "downloading", received, total, null, cancellation.Token);
+                }
+            }
+
+            await output.FlushAsync(cancellation.Token);
+            await using (var stream = File.OpenRead(path))
+            {
+                var actualHash = Convert.ToHexString(await SHA256.HashDataAsync(stream, cancellation.Token));
+                if (!string.Equals(actualHash, expectedHash, StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidOperationException(AgentStrings.UpdateHashInvalid);
+                }
+            }
+
+            cancellation.Token.ThrowIfCancellationRequested();
+            await Dispatcher.InvokeAsync(() =>
+            {
+                StopBlackout();
+                CloseScreenDisplay();
+                CloseMediaDisplay();
+                _mediaPath = path;
+                _mediaWindow = new MediaDisplayWindow(path, contentType);
+                _mediaWindow.Show();
+            });
+            await TryReportMediaStatusAsync(
+                lessonId, mediaId, "displayed", received, Math.Max(received, total), null, CancellationToken.None);
+        }
+        catch (OperationCanceledException)
+        {
+            DeleteDownloadedMedia(path);
+            if (lessonId != Guid.Empty && mediaId != Guid.Empty)
+            {
+                await TryReportMediaStatusAsync(
+                    lessonId, mediaId, "cancelled", received, expectedLength, null, CancellationToken.None);
             }
         }
-        await Dispatcher.InvokeAsync(() =>
+        catch (Exception exception)
         {
-            StopMedia();
-            _mediaPath = path;
-            _mediaWindow = new MediaDisplayWindow(path, contentType);
-            _mediaWindow.Show();
-        });
+            DeleteDownloadedMedia(path);
+            _logs.Warning("Media", "The media file could not be downloaded or displayed.", exception, "media_delivery_failed");
+            if (lessonId != Guid.Empty && mediaId != Guid.Empty)
+            {
+                await TryReportMediaStatusAsync(
+                    lessonId, mediaId, "failed", received, expectedLength, exception.Message, CancellationToken.None);
+            }
+        }
+        finally
+        {
+            lock (_mediaTransferGate)
+            {
+                if (ReferenceEquals(_mediaTransferCts, cancellation))
+                {
+                    _mediaTransferCts = null;
+                }
+            }
+            cancellation.Dispose();
+        }
+    }
+
+    private async Task TryReportMediaStatusAsync(
+        Guid lessonId,
+        Guid mediaId,
+        string status,
+        long bytesReceived,
+        long totalBytes,
+        string? error,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var client = new HttpClient { BaseAddress = new Uri(_settings.ServerUrl), Timeout = TimeSpan.FromSeconds(5) };
+            client.DefaultRequestHeaders.Add(HubProtocol.AgentIdHeader, _settings.AgentId.ToString());
+            client.DefaultRequestHeaders.Add(HubProtocol.AgentTokenHeader, _settings.AgentToken);
+            using var response = await client.PostAsJsonAsync(
+                $"/api/v1/agent/media/{lessonId:D}/{mediaId:D}/status",
+                new MediaDeliveryReport(status, bytesReceived, totalBytes, error),
+                cancellationToken);
+            response.EnsureSuccessStatusCode();
+        }
+        catch (Exception exception)
+        {
+            _logs.Information(
+                "Media",
+                $"Media delivery status '{status}' could not be reported immediately.",
+                exception,
+                "media_status_retry");
+        }
+    }
+
+    private static void DeleteDownloadedMedia(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return;
+        }
+
+        try { File.Delete(path); } catch (IOException) { } catch (UnauthorizedAccessException) { }
     }
 
     private void StopMedia()
+    {
+        lock (_mediaTransferGate)
+        {
+            _mediaTransferCts?.Cancel();
+        }
+        CloseMediaDisplay();
+    }
+
+    private void CloseMediaDisplay()
     {
         _mediaWindow?.CloseFromAgent();
         _mediaWindow = null;
