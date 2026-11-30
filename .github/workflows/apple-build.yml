@@ -64,8 +64,11 @@ jobs:
         run: xcodegen generate --spec project.yml
 
       - name: Build without signing
+        id: xcodebuild
         working-directory: src/iWebClassroom.Apple
+        shell: bash
         run: |
+          set +e
           args=(
             -project iWebClassroom.xcodeproj
             -scheme "${{ matrix.scheme }}"
@@ -78,7 +81,22 @@ jobs:
             ONLY_ACTIVE_ARCH=NO
             clean build
           )
-          xcodebuild "${args[@]}"
+          xcodebuild "${args[@]}" 2>&1 | tee "$RUNNER_TEMP/${{ matrix.result }}.log"
+          build_status=${PIPESTATUS[0]}
+          echo "status=$build_status" >> "$GITHUB_OUTPUT"
+          exit 0
+
+      - name: Summarize build diagnostics
+        if: steps.xcodebuild.outputs.status != '0'
+        shell: bash
+        run: |
+          {
+            echo "## ${{ matrix.name }} build diagnostics"
+            echo
+            echo '~~~text'
+            grep -E '(^|[[:space:]])(error:|warning:)|BUILD FAILED|The following build commands failed' "$RUNNER_TEMP/${{ matrix.result }}.log" | tail -n 200 || true
+            echo '~~~'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload Xcode result
         if: always()
@@ -88,3 +106,7 @@ jobs:
           path: ${{ runner.temp }}/${{ matrix.result }}.xcresult
           if-no-files-found: ignore
           retention-days: 14
+
+      - name: Fail when Xcode build failed
+        if: steps.xcodebuild.outputs.status != '0'
+        run: exit 1
