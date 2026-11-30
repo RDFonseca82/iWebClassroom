@@ -10,6 +10,28 @@ namespace IWebClassroom.Agent.Services;
 
 public sealed class RoomJoinClient
 {
+    public async Task<LessonSessionSummary?> GetActiveLessonAsync(
+        AgentSettings settings,
+        CancellationToken cancellationToken)
+    {
+        using var client = CreateClient(settings);
+        using var response = await client.GetAsync("/api/v1/agent/lesson", cancellationToken);
+        if (response.StatusCode == System.Net.HttpStatusCode.NoContent ||
+            response.StatusCode == System.Net.HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new HttpRequestException(
+                $"Active lesson lookup returned HTTP {(int)response.StatusCode}.",
+                null,
+                response.StatusCode);
+        }
+
+        return await response.Content.ReadFromJsonAsync<LessonSessionSummary>(cancellationToken);
+    }
+
     public async Task<ResolveRoomResponse> ResolveAsync(
         AgentSettings settings,
         string roomCode,

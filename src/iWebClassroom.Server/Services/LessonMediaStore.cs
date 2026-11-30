@@ -57,9 +57,9 @@ public sealed class LessonMediaStore
             }
 
             var length = new FileInfo(path).Length;
-            if (length is < 1 or > 25_000_000)
+            if (length is < 1 or > 100_000_000)
             {
-                throw new InvalidOperationException("Media files must contain between 1 byte and 25 MB.");
+                throw new InvalidOperationException("Media files must contain between 1 byte and 100 MB.");
             }
 
             await using var hashStream = File.OpenRead(path);

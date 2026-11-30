@@ -6,6 +6,7 @@ public static class HubProtocol
     public const string ReceiveCommand = "ReceiveCommand";
     public const string ScreenFrame = "ScreenFrame";
     public const string ScreenStopped = "ScreenStopped";
+    public const string LessonEnded = "LessonEnded";
     public const string PublishScreenFrame = "PublishScreenFrame";
     public const string PublishScreenStopped = "PublishScreenStopped";
     public const string PublishStudentScreenFrame = "PublishStudentScreenFrame";

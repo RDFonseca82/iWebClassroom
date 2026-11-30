@@ -136,11 +136,46 @@ public sealed class CloudSyncClient(IHttpClientFactory httpClientFactory, IOptio
         CancellationToken cancellationToken)
     {
         ThrowIfRateLimited();
-        var client = CreateAuthorizedClient(serverId, accessToken);
-        using var response = await client.PostAsJsonAsync("/api/v1/server/rooms/allocate", request, JsonOptions, cancellationToken);
-        await EnsureSuccessAsync(response, cancellationToken);
-        return await response.Content.ReadFromJsonAsync<CloudRoomAllocationResponse>(JsonOptions, cancellationToken)
-               ?? throw new InvalidOperationException("The cloud returned an empty room allocation response.");
+        const int maximumAttempts = 3;
+        for (var attempt = 1; attempt <= maximumAttempts; attempt++)
+        {
+            try
+            {
+                var client = CreateAuthorizedClient(serverId, accessToken);
+                using var response = await client.PostAsJsonAsync(
+                    "/api/v1/server/rooms/allocate",
+                    request,
+                    JsonOptions,
+                    cancellationToken);
+                await EnsureSuccessAsync(response, cancellationToken);
+                var body = await response.Content.ReadAsStringAsync(cancellationToken);
+                try
+                {
+                    return JsonSerializer.Deserialize<CloudRoomAllocationResponse>(body, JsonOptions)
+                           ?? throw new HttpRequestException(
+                               "The cloud returned an empty room allocation response.",
+                               null,
+                               response.StatusCode);
+                }
+                catch (JsonException)
+                {
+                    throw new HttpRequestException(
+                        "The cloud returned a non-JSON room allocation response; the request will be retried.",
+                        null,
+                        response.StatusCode);
+                }
+            }
+            catch (HttpRequestException exception) when (exception is not CloudApiException && attempt < maximumAttempts)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(500 * attempt), cancellationToken);
+            }
+            catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested && attempt < maximumAttempts)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(500 * attempt), cancellationToken);
+            }
+        }
+
+        throw new InvalidOperationException("The cloud room allocation request ended without a response.");
     }
 
     public async Task<CloudRoomResolveResponse> ResolveRoomAsync(

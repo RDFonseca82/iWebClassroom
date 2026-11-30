@@ -52,6 +52,37 @@ public sealed class ClassroomHub(
         if (lessons.TryGetForAgent(agent, out var lesson))
         {
             await Groups.AddToGroupAsync(Context.ConnectionId, LessonGroup(lesson!.LessonId), Context.ConnectionAborted);
+            var cleanupKinds = new List<ClassroomCommandKind>();
+            if (!string.Equals(lesson.ActivePresentation, "blackout", StringComparison.Ordinal))
+            {
+                cleanupKinds.Add(ClassroomCommandKind.StopBlackout);
+            }
+            if (!string.Equals(lesson.ActivePresentation, "media", StringComparison.Ordinal))
+            {
+                cleanupKinds.Add(ClassroomCommandKind.StopMedia);
+            }
+            if (lesson.ActivePresentation is not ("student-view" or "student-share"))
+            {
+                cleanupKinds.Add(ClassroomCommandKind.StopStudentView);
+            }
+            if (agent.AgentId == lesson.TeacherAgentId &&
+                !string.Equals(lesson.ActivePresentation, "screen-share", StringComparison.Ordinal))
+            {
+                cleanupKinds.Add(ClassroomCommandKind.StopScreenShare);
+            }
+            foreach (var kind in cleanupKinds)
+            {
+                var cleanup = new ClassroomCommand(
+                    Guid.NewGuid(),
+                    kind,
+                    System.Text.Json.JsonSerializer.SerializeToElement(new { }),
+                    DateTimeOffset.UtcNow);
+                await Clients.Caller.SendAsync(HubProtocol.ReceiveCommand, cleanup, Context.ConnectionAborted);
+            }
+            if (lesson.ActivePresentation is not ("screen-share" or "student-share"))
+            {
+                await Clients.Caller.SendAsync(HubProtocol.ScreenStopped, Context.ConnectionAborted);
+            }
         }
 
         logger.LogInformation("Agent {AgentId} connected as {Role} with default room {ClassroomId}.", agentId, agent.Role, agent.ClassroomId);

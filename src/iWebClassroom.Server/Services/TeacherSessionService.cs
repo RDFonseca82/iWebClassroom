@@ -20,6 +20,7 @@ public sealed class TeacherSessionService(CloudDirectoryStore directory)
             SecretComparer.Hash(token),
             teacher.Id,
             teacher.Name,
+            teacher.Email,
             now.Add(Lifetime),
             now);
         _sessions[token] = session;
@@ -49,7 +50,7 @@ public sealed class TeacherSessionService(CloudDirectoryStore directory)
         }
 
         _sessions[token] = session with { LastSeenUtc = now };
-        teacher = new TeacherIdentity(session.TeacherId, session.TeacherName);
+        teacher = new TeacherIdentity(session.TeacherId, session.TeacherName, session.TeacherEmail);
         return true;
     }
 
@@ -85,6 +86,7 @@ public sealed class TeacherSessionService(CloudDirectoryStore directory)
         string TokenHash,
         string TeacherId,
         string TeacherName,
+        string TeacherEmail,
         DateTimeOffset ExpiresAtUtc,
         DateTimeOffset LastSeenUtc);
 }
