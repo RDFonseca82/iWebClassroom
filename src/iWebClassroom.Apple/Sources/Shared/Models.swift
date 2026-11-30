@@ -1,9 +1,5 @@
 import Foundation
 
-#if os(iOS)
-import UIKit
-#endif
-
 enum AgentRole: Int, Codable, Sendable {
     case student = 0
     case teacher = 1
@@ -209,9 +205,9 @@ struct AgentSettings: Codable, Equatable, Sendable {
         #if os(macOS)
         let defaultDisplayName = Host.current().localizedName ?? ProcessInfo.processInfo.hostName
         #else
-        let defaultDisplayName = UIDevice.current.name
+        let defaultDisplayName = "iPad"
         #endif
-        AgentSettings(
+        return AgentSettings(
             serverURL: "https://localhost:7443",
             agentId: nil,
             agentToken: "",
