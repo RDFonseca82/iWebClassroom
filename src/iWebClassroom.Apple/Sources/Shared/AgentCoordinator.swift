@@ -1,0 +1,429 @@
+import Combine
+import Foundation
+
+#if os(macOS)
+import AppKit
+#elseif os(iOS)
+import UIKit
+#endif
+
+@MainActor
+final class AgentCoordinator: ObservableObject {
+    @Published private(set) var settings: AgentSettings
+    @Published private(set) var profile: AgentSummary?
+    @Published private(set) var connectionState = "disconnected"
+    @Published var serverAddress: String
+    @Published var displayName: String
+    @Published var enrollmentCode = ""
+    @Published var roomCode = ""
+    @Published var studentName = ""
+    @Published var alert: AgentAlert?
+    @Published var receivedScreenFrame: Data?
+    @Published var blackout = false
+    @Published var media: MediaPresentation?
+    @Published var activity = ""
+    @Published var broadcastAuthorizationRequested = false
+
+    private let settingsStore = AgentSettingsStore()
+    private let telemetry = AgentTelemetryStore()
+    private lazy var bootstrapper = LocalServerTrustBootstrapper(settingsStore: settingsStore)
+    private var api: AgentAPIClient?
+    private var hub: ClassroomHubConnection?
+    private var refreshTask: Task<Void, Never>?
+    private var activeViewers: [UUID] = []
+    private var activeCapturePublishesStudentScreen = false
+    private(set) var rootCertificate: Data?
+
+    #if os(macOS)
+    private let screenCapture = MacScreenCaptureService()
+    private let blackoutController = MacBlackoutController()
+    #endif
+
+    init() {
+        let loaded = settingsStore.load()
+        settings = loaded
+        serverAddress = loaded.serverURL
+        displayName = loaded.displayName
+    }
+
+    var roleLabel: String {
+        settings.role == .teacher ? "Professor" : "Aluno"
+    }
+
+    var isConnected: Bool { connectionState == "connected" }
+    var isTeacher: Bool { settings.role == .teacher && profile?.isAssigned == true && !settings.isShared }
+    var isSharedDevice: Bool { settings.isShared }
+
+    func start() {
+        guard refreshTask == nil else { return }
+        Task { await telemetry.recordStart() }
+        if settings.agentId != nil && !settings.agentToken.isEmpty {
+            Task { await connectExisting() }
+        }
+        refreshTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(30))
+                await self?.maintainConnection()
+            }
+        }
+    }
+
+    func stop() {
+        refreshTask?.cancel()
+        refreshTask = nil
+        hub?.disconnect()
+        hub = nil
+        #if os(macOS)
+        Task { await screenCapture.stop() }
+        blackoutController.setEnabled(false)
+        #endif
+    }
+
+    func enrollAndConnect() async {
+        do {
+            activity = "A registar o equipamento…"
+            guard let configured = URL(string: serverAddress.trimmingCharacters(in: .whitespacesAndNewlines)) else {
+                throw LocalServerError.invalidURL
+            }
+            let trust = try await bootstrapper.ensureTrusted(
+                configuredURL: configured,
+                authorizationHeaders: ["X-Enrollment-Code": enrollmentCode]
+            )
+            rootCertificate = trust.rootCertificate
+            let session = URLSession(
+                configuration: .default,
+                delegate: PinnedServerTrustDelegate(rootCertificate: trust.rootCertificate),
+                delegateQueue: nil
+            )
+            let temporaryAPI = AgentAPIClient(baseURL: trust.secureURL, session: session, settings: nil)
+            let response = try await temporaryAPI.enroll(
+                EnrollmentRequest(
+                    machineId: settings.machineId,
+                    displayName: displayName.isEmpty ? settings.displayName : displayName,
+                    role: .student,
+                    classroomId: "PENDENTE",
+                    enrollmentCode: enrollmentCode,
+                    isShared: false
+                )
+            )
+            settings.serverURL = normalizedServerURL(trust.secureURL)
+            settings.agentId = response.agentId
+            settings.agentToken = response.agentToken
+            settings.displayName = displayName
+            settings.role = .student
+            settings.classroomId = "PENDENTE"
+            settings.isShared = false
+            settingsStore.save(settings)
+            try await connect(using: settings, secureURL: trust.secureURL, rootCertificate: trust.rootCertificate)
+        } catch {
+            activity = ""
+            alert = AgentAlert(title: "Ligação", message: error.localizedDescription)
+            await telemetry.warning(category: "Connection", code: "enrollment_failed", message: "Apple agent enrollment failed.", error: error)
+        }
+    }
+
+    func connectExisting() async {
+        do {
+            guard let configured = URL(string: settings.serverURL),
+                  let agentId = settings.agentId else { throw LocalServerError.notEnrolled }
+            activity = "A ligar ao servidor…"
+            let trust = try await bootstrapper.ensureTrusted(
+                configuredURL: configured,
+                authorizationHeaders: [
+                    "X-Agent-Id": agentId.uuidString,
+                    "X-Agent-Token": settings.agentToken
+                ]
+            )
+            try await connect(using: settings, secureURL: trust.secureURL, rootCertificate: trust.rootCertificate)
+        } catch {
+            connectionState = "error"
+            activity = ""
+            await telemetry.warning(category: "Connection", code: "server_connection_retry", message: "Connection to the local server will be retried.", error: error)
+        }
+    }
+
+    func joinSharedRoom() async {
+        guard roomCode.count == 6, let api else {
+            alert = AgentAlert(title: "Sala", message: "Introduza o código de seis algarismos.")
+            return
+        }
+        do {
+            let resolution = try await api.resolveRoom(code: roomCode, studentName: studentName)
+            if resolution.isLocal, let lesson = resolution.lesson {
+                activity = "Ligado a \(lesson.roomName)"
+                roomCode = ""
+                return
+            }
+            guard let token = resolution.handoffToken else { throw LocalServerError.invalidResponse }
+            var lastError: Error = LocalServerError.invalidResponse
+            for rawURL in resolution.serverUrls {
+                do {
+                    guard let destination = URL(string: rawURL) else { continue }
+                    let trust = try await bootstrapper.ensureTrusted(
+                        configuredURL: destination,
+                        authorizationHeaders: ["X-Room-Handoff": token]
+                    )
+                    let session = URLSession(
+                        configuration: .default,
+                        delegate: PinnedServerTrustDelegate(rootCertificate: trust.rootCertificate),
+                        delegateQueue: nil
+                    )
+                    let roamingAPI = AgentAPIClient(baseURL: trust.secureURL, session: session, settings: nil)
+                    let roaming = try await roamingAPI.roam(handoffToken: token)
+                    var roamingSettings = settings
+                    roamingSettings.serverURL = trust.secureURL.absoluteString
+                    roamingSettings.agentId = roaming.enrollment.agentId
+                    roamingSettings.agentToken = roaming.enrollment.agentToken
+                    roamingSettings.role = .student
+                    roamingSettings.classroomId = "PARTILHADO"
+                    roamingSettings.isShared = true
+                    try await connect(
+                        using: roamingSettings,
+                        secureURL: trust.secureURL,
+                        rootCertificate: trust.rootCertificate
+                    )
+                    activity = "Ligado a \(roaming.lesson.roomName)"
+                    roomCode = ""
+                    return
+                } catch {
+                    lastError = error
+                }
+            }
+            throw lastError
+        } catch {
+            alert = AgentAlert(title: "Sala", message: error.localizedDescription)
+        }
+    }
+
+    func requestTeacherShare() async {
+        await startCapture(viewers: [], publishesStudentScreen: false, displayIndex: 0)
+    }
+
+    func stopSharing() async {
+        #if os(macOS)
+        await screenCapture.stop()
+        #else
+        broadcastAuthorizationRequested = false
+        #endif
+        try? await hub?.publishStopped(viewers: activeViewers)
+        activeViewers = []
+        activity = ""
+    }
+
+    private func connect(
+        using activeSettings: AgentSettings,
+        secureURL: URL,
+        rootCertificate: Data
+    ) async throws {
+        hub?.disconnect()
+        self.rootCertificate = rootCertificate
+        let session = URLSession(
+            configuration: .default,
+            delegate: PinnedServerTrustDelegate(rootCertificate: rootCertificate),
+            delegateQueue: nil
+        )
+        let client = AgentAPIClient(baseURL: secureURL, session: session, settings: activeSettings)
+        let connection = ClassroomHubConnection(baseURL: secureURL, session: session, settings: activeSettings)
+        connection.onCommand = { [weak self] command in await self?.handle(command) }
+        connection.onScreenFrame = { [weak self] frame in await self?.receive(frame: frame) }
+        connection.onScreenStopped = { [weak self] in await self?.stopReceivedScreen() }
+        connection.onStateChanged = { [weak self] state in await self?.setConnectionState(state) }
+        try await connection.connect()
+        api = client
+        hub = connection
+        connectionState = "connected"
+        activity = ""
+        try await client.updateCapabilities(
+            AgentCapabilitiesRequest(
+                displays: currentDisplays(),
+                displayName: activeSettings.displayName,
+                platform: currentPlatform().rawValue,
+                capabilities: AgentCapability.allCases.map(\.rawValue),
+                clientVersion: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.0"
+            )
+        )
+        await refreshProfile()
+        await telemetry.information(category: "Connection", code: "server_connected", message: "Connected to the local classroom server.")
+        await telemetry.uploadIfDue(using: client, force: true)
+    }
+
+    private func maintainConnection() async {
+        if !isConnected {
+            await connectExisting()
+        } else {
+            await telemetry.recordConnected(seconds: 30)
+            await refreshProfile()
+            if let api { await telemetry.uploadIfDue(using: api) }
+        }
+    }
+
+    private func refreshProfile() async {
+        guard let api else { return }
+        do {
+            let current = try await api.profile()
+            profile = current
+            let changed = settings.displayName != current.displayName ||
+                settings.role != current.role ||
+                settings.classroomId != current.classroomId ||
+                settings.isShared != current.isShared
+            if changed {
+                settings.displayName = current.displayName
+                settings.role = current.role
+                settings.classroomId = current.classroomId
+                settings.isShared = current.isShared
+                displayName = current.displayName
+                settingsStore.save(settings)
+            }
+        } catch {
+            // Keep the live hub connection; the next maintenance cycle retries the profile.
+        }
+    }
+
+    private func handle(_ command: ClassroomCommand) async {
+        await telemetry.information(
+            category: "Command",
+            code: "command_received",
+            message: "Received classroom command \(command.kind.rawValue)."
+        )
+        do {
+            switch command.kind {
+            case .showMessage:
+                alert = AgentAlert(
+                    title: "Mensagem do professor",
+                    message: command.payload["message"]?.stringValue ?? ""
+                )
+            case .launchApplication:
+                try await PlatformApplicationLauncher.launch(
+                    applicationId: command.payload["applicationId"]?.stringValue ?? "",
+                    fileName: command.payload["fileName"]?.stringValue,
+                    arguments: command.payload["arguments"]?.stringValue
+                )
+            case .startScreenShare:
+                await startCapture(
+                    viewers: command.payload["viewerAgentIds"]?.uuidArray ?? [],
+                    publishesStudentScreen: false,
+                    displayIndex: command.payload["monitorIndex"]?.intValue ?? 0
+                )
+            case .stopScreenShare:
+                await stopSharing()
+            case .checkForUpdate:
+                alert = AgentAlert(
+                    title: "Atualizações",
+                    message: "As atualizações Apple são instaladas através da App Store."
+                )
+            case .startBlackout:
+                media = nil
+                receivedScreenFrame = nil
+                blackout = true
+                #if os(macOS)
+                blackoutController.setEnabled(true)
+                #endif
+            case .stopBlackout:
+                blackout = false
+                #if os(macOS)
+                blackoutController.setEnabled(false)
+                #endif
+            case .startStudentView:
+                await startCapture(
+                    viewers: command.payload["viewerAgentIds"]?.uuidArray ?? [],
+                    publishesStudentScreen: true,
+                    displayIndex: command.payload["monitorIndex"]?.intValue ?? 0
+                )
+            case .stopStudentView:
+                await stopSharing()
+            case .showMedia:
+                guard let api else { throw LocalServerError.disconnected }
+                blackout = false
+                receivedScreenFrame = nil
+                media = try await MediaService(api: api).download(command: command)
+            case .stopMedia:
+                removeMedia()
+            }
+        } catch {
+            alert = AgentAlert(title: "Comando", message: error.localizedDescription)
+        }
+    }
+
+    private func startCapture(viewers: [UUID], publishesStudentScreen: Bool, displayIndex: Int) async {
+        activeViewers = viewers
+        activeCapturePublishesStudentScreen = publishesStudentScreen
+        #if os(macOS)
+        do {
+            try await screenCapture.start(displayIndex: displayIndex) { [weak self] frame in
+                guard let self else { return }
+                if publishesStudentScreen {
+                    try await self.hub?.publishStudentFrame(frame, viewers: viewers)
+                } else {
+                    try await self.hub?.publishTeacherFrame(frame, viewers: viewers)
+                }
+            }
+            activity = publishesStudentScreen ? "Ecrã do aluno partilhado" : "Ecrã do professor partilhado"
+        } catch {
+            alert = AgentAlert(title: "Partilha de ecrã", message: error.localizedDescription)
+        }
+        #else
+        settingsStore.prepareBroadcast(viewers: viewers, publishesStudentScreen: publishesStudentScreen)
+        broadcastAuthorizationRequested = true
+        alert = AgentAlert(
+            title: "Autorizar partilha",
+            message: "O iPadOS exige que confirme a partilha no seletor do sistema."
+        )
+        #endif
+    }
+
+    private func receive(frame: Data) {
+        guard settings.role == .student else { return }
+        blackout = false
+        removeMedia()
+        receivedScreenFrame = frame
+    }
+
+    private func stopReceivedScreen() {
+        receivedScreenFrame = nil
+    }
+
+    private func setConnectionState(_ value: String) {
+        connectionState = value
+    }
+
+    func removeMedia() {
+        if let media { try? FileManager.default.removeItem(at: media.fileURL) }
+        media = nil
+    }
+
+    private func currentPlatform() -> AgentPlatform {
+        #if os(macOS)
+        return .macOS
+        #else
+        return .iPadOS
+        #endif
+    }
+
+    private func normalizedServerURL(_ url: URL) -> String {
+        let value = url.absoluteString
+        return value.hasSuffix("/") ? String(value.dropLast()) : value
+    }
+
+    private func currentDisplays() -> [DisplayDescriptor] {
+        #if os(macOS)
+        return NSScreen.screens.enumerated().map { index, screen in
+            DisplayDescriptor(
+                index: index,
+                name: screen.localizedName,
+                width: Int(screen.frame.width),
+                height: Int(screen.frame.height),
+                isPrimary: screen == NSScreen.main
+            )
+        }
+        #else
+        let bounds = UIScreen.main.nativeBounds
+        return [DisplayDescriptor(
+            index: 0,
+            name: UIDevice.current.model,
+            width: Int(bounds.width),
+            height: Int(bounds.height),
+            isPrimary: true
+        )]
+        #endif
+    }
+}

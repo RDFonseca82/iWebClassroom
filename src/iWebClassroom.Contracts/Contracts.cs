@@ -30,7 +30,8 @@ public sealed record AgentSummary(
     string? SharedZone = null,
     IReadOnlyCollection<DisplayDescriptor>? Displays = null,
     string? ClientVersion = null,
-    string ClientPlatform = DevicePlatforms.Windows);
+    string ClientPlatform = DevicePlatforms.Windows,
+    IReadOnlyCollection<string>? Capabilities = null);
 
 public sealed record DisplayDescriptor(
     int Index,
@@ -43,7 +44,8 @@ public sealed record AgentCapabilitiesRequest(
     IReadOnlyCollection<DisplayDescriptor> Displays,
     string? DisplayName = null,
     string? ClientVersion = null,
-    string? ClientPlatform = null);
+    string? ClientPlatform = null,
+    IReadOnlyCollection<string>? Capabilities = null);
 
 public sealed record TeacherAccessRequest(string Email);
 
