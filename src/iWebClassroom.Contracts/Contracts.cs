@@ -27,7 +27,10 @@ public sealed record AgentSummary(
     bool IsRoaming = false,
     bool IsAssigned = true,
     string? SharedZone = null,
-    IReadOnlyCollection<DisplayDescriptor>? Displays = null);
+    IReadOnlyCollection<DisplayDescriptor>? Displays = null,
+    string Platform = "windows",
+    IReadOnlyCollection<string>? Capabilities = null,
+    string? ClientVersion = null);
 
 public sealed record DisplayDescriptor(
     int Index,
@@ -38,7 +41,10 @@ public sealed record DisplayDescriptor(
 
 public sealed record AgentCapabilitiesRequest(
     IReadOnlyCollection<DisplayDescriptor> Displays,
-    string? DisplayName = null);
+    string? DisplayName = null,
+    string Platform = "windows",
+    IReadOnlyCollection<string>? Capabilities = null,
+    string? ClientVersion = null);
 
 public sealed record TeacherAccessRequest(string Email);
 

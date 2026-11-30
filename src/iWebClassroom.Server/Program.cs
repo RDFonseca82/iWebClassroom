@@ -329,6 +329,9 @@ app.MapPut("/api/v1/agent/capabilities", async (
             agent.AgentId,
             capabilities.Displays,
             capabilities.DisplayName,
+            capabilities.Platform,
+            capabilities.Capabilities,
+            capabilities.ClientVersion,
             cancellationToken)
         ? Results.NoContent()
         : Results.NotFound();

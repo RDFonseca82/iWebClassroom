@@ -1,6 +1,6 @@
 # iWebClassroom
 
-Plataforma de gestão de sala de aula para redes Windows. Uma escola executa um ou mais servidores locais e instala o mesmo agente nos computadores de professores e alunos.
+Plataforma de gestão de sala de aula com servidor local Windows e agentes para Windows, macOS e iPadOS. Uma escola executa um ou mais servidores locais e instala a mesma aplicação de agente nos equipamentos de professores e alunos.
 
 ## Estado atual
 
@@ -105,8 +105,13 @@ Para instalar as tabelas no SQL Server do portal, execute [docs/sql/2026-11-27-s
 | --- | --- |
 | `iWebClassroom.Server` | API, painel web, SignalR, auditoria, catálogo de atualizações e atualizador do servidor |
 | `iWebClassroom.Agent` | aplicação WPF interativa para professor ou aluno |
+| `iWebClassroom.Apple` | aplicação SwiftUI para professor ou aluno em macOS/iPadOS e extensão ReplayKit |
 | `iWebClassroom.Contracts` | contratos partilhados e protocolo de comandos |
 | `iWebClassroom.Updater` | instalador auxiliar que valida e aplica atualizações assinadas |
+
+O desenvolvimento Apple pode ser administrado integralmente a partir de Windows: os workflows
+GitHub usam runners macOS para gerar o projeto Xcode, compilar, assinar e enviar para TestFlight.
+Consulte [o guia de configuração Apple e GitHub](docs/apple/APPLE-GITHUB-WINDOWS.md).
 
 ## Dimensionamento recomendado do servidor
 

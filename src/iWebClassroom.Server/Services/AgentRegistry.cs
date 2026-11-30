@@ -77,7 +77,10 @@ public sealed class AgentRegistry(
             isRoaming,
             !string.Equals(request.ClassroomId, "PENDENTE", StringComparison.OrdinalIgnoreCase),
             null,
-            existing?.Displays ?? []);
+            existing?.Displays ?? [],
+            existing?.Platform ?? "windows",
+            existing?.Capabilities ?? [],
+            existing?.ClientVersion);
 
         _agents[agent.AgentId] = agent;
         await PersistAsync(cancellationToken);
@@ -154,6 +157,9 @@ public sealed class AgentRegistry(
         Guid agentId,
         IReadOnlyCollection<DisplayDescriptor> displays,
         string? displayName,
+        string? platform,
+        IReadOnlyCollection<string>? capabilities,
+        string? clientVersion,
         CancellationToken cancellationToken)
     {
         if (!_agents.TryGetValue(agentId, out var agent))
@@ -167,15 +173,37 @@ public sealed class AgentRegistry(
             .Take(16)
             .ToArray();
         var normalizedDisplayName = NormalizeDisplayName(displayName, agent.DisplayName);
+        var normalizedPlatform = NormalizePlatform(platform);
+        var normalizedCapabilities = (capabilities ?? [])
+            .Where(value => !string.IsNullOrWhiteSpace(value))
+            .Select(value => value.Trim().ToLowerInvariant())
+            .Where(value => value.Length <= 64 &&
+                            value.All(character => char.IsAsciiLetterOrDigit(character) || character is '_' or '-'))
+            .Distinct(StringComparer.Ordinal)
+            .Take(64)
+            .ToArray();
+        var normalizedVersion = string.IsNullOrWhiteSpace(clientVersion)
+            ? null
+            : clientVersion.Trim().Length <= 50 ? clientVersion.Trim() : null;
         _agents[agentId] = agent with
         {
             DisplayName = normalizedDisplayName,
             Displays = normalized,
+            Platform = normalizedPlatform,
+            Capabilities = normalizedCapabilities,
+            ClientVersion = normalizedVersion,
             LastSeenUtc = DateTimeOffset.UtcNow
         };
         await PersistAsync(cancellationToken);
         return true;
     }
+
+    private static string NormalizePlatform(string? platform) => platform?.Trim().ToLowerInvariant() switch
+    {
+        "macos" => "macos",
+        "ipados" => "ipados",
+        _ => "windows"
+    };
 
     private static string NormalizeDisplayName(string? displayName, string fallback)
     {
@@ -283,7 +311,7 @@ public sealed class AgentRegistry(
     }
 
     private static AgentSummary ToSummary(PersistedAgent agent) =>
-        new(agent.AgentId, agent.MachineId, agent.DisplayName, agent.Role, agent.ClassroomId, agent.IsShared, agent.IsOnline, agent.LastSeenUtc, agent.IsRoaming, agent.IsAssigned, agent.SharedZone, agent.Displays ?? []);
+        new(agent.AgentId, agent.MachineId, agent.DisplayName, agent.Role, agent.ClassroomId, agent.IsShared, agent.IsOnline, agent.LastSeenUtc, agent.IsRoaming, agent.IsAssigned, agent.SharedZone, agent.Displays ?? [], agent.Platform, agent.Capabilities ?? [], agent.ClientVersion);
 
     private static string ResolvePath(string root, string configuredPath, string fileName)
     {
@@ -306,5 +334,8 @@ public sealed class AgentRegistry(
         bool IsRoaming = false,
         bool IsAssigned = true,
         string? SharedZone = null,
-        IReadOnlyCollection<DisplayDescriptor>? Displays = null);
+        IReadOnlyCollection<DisplayDescriptor>? Displays = null,
+        string Platform = "windows",
+        IReadOnlyCollection<string>? Capabilities = null,
+        string? ClientVersion = null);
 }
