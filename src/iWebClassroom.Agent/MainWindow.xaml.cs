@@ -31,6 +31,7 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _profileTimer = new() { Interval = TimeSpan.FromSeconds(30) };
     private readonly DispatcherTimer _logUploadTimer = new() { Interval = TimeSpan.FromMinutes(5) };
     private readonly DispatcherTimer _usageTimer = new() { Interval = TimeSpan.FromMinutes(1) };
+    private readonly DispatcherTimer _thumbnailTimer = new() { Interval = TimeSpan.FromSeconds(15) };
     private readonly DispatcherTimer _screenDisplayTimeout = new() { Interval = TimeSpan.FromSeconds(12) };
     private readonly SemaphoreSlim _teacherConsoleInitialization = new(1, 1);
     private readonly SemaphoreSlim _connectionAttempt = new(1, 1);
@@ -46,6 +47,7 @@ public partial class MainWindow : Window
     private CancellationTokenSource? _mediaTransferCts;
     private IReadOnlyCollection<Guid> _shareViewers = [];
     private int _screenFramePending;
+    private int _thumbnailPublishPending;
     private bool _closing;
     private bool _disposed;
     private bool _busy;
@@ -82,6 +84,7 @@ public partial class MainWindow : Window
         _profileTimer.Tick += async (_, _) => await MaintainConnectionAsync();
         _logUploadTimer.Tick += async (_, _) => await UploadBackgroundDataAsync();
         _usageTimer.Tick += async (_, _) => await RecordUsageMinuteAsync();
+        _thumbnailTimer.Tick += async (_, _) => await PublishLessonThumbnailAsync();
     }
 
     internal async Task StartAsync()
@@ -109,6 +112,7 @@ public partial class MainWindow : Window
         _profileTimer.Start();
         _logUploadTimer.Start();
         _usageTimer.Start();
+        _thumbnailTimer.Start();
     }
 
     private void ApplySettingsToForm()
@@ -490,6 +494,34 @@ public partial class MainWindow : Window
             _connection.PublishStudentFrameAsync(frame, recipients, cancellationToken));
     }
 
+    private async Task PublishLessonThumbnailAsync()
+    {
+        if (_closing || !_connection.IsConnected || _settings.Role != AgentRole.Student ||
+            _activeLesson is null || !_activeLesson.MemberAgentIds.Contains(_connectionSettings.AgentId) ||
+            _studentCapture.IsRunning || Interlocked.Exchange(ref _thumbnailPublishPending, 1) == 1)
+        {
+            return;
+        }
+
+        try
+        {
+            var frame = await Task.Run(() => ScreenCaptureService.CaptureThumbnailJpeg());
+            await _connection.PublishStudentThumbnailAsync(frame, CancellationToken.None);
+        }
+        catch (Exception exception)
+        {
+            _logs.Information(
+                "Thumbnail",
+                "The periodic lesson thumbnail could not be published immediately.",
+                exception,
+                "thumbnail_publish_retry");
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _thumbnailPublishPending, 0);
+        }
+    }
+
     private void StartBlackout()
     {
         StopMedia();
@@ -551,37 +583,14 @@ public partial class MainWindow : Window
 
             await TryReportMediaStatusAsync(lessonId, mediaId, "downloading", 0, expectedLength, null, cancellation.Token);
             var deliverySettings = _connectionSettings;
-            using var client = new HttpClient { BaseAddress = new Uri(deliverySettings.ServerUrl), Timeout = TimeSpan.FromMinutes(10) };
-            client.DefaultRequestHeaders.Add(HubProtocol.AgentIdHeader, deliverySettings.AgentId.ToString());
-            client.DefaultRequestHeaders.Add(HubProtocol.AgentTokenHeader, deliverySettings.AgentToken);
-            using var response = await client.GetAsync(downloadUrl, HttpCompletionOption.ResponseHeadersRead, cancellation.Token);
-            response.EnsureSuccessStatusCode();
-            var total = response.Content.Headers.ContentLength ?? expectedLength;
-            await using (var input = await response.Content.ReadAsStreamAsync(cancellation.Token))
-            await using (var output = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, 81920, true))
-            {
-                var buffer = new byte[81920];
-                var lastReportedPercent = -10;
-                while (true)
-                {
-                    var count = await input.ReadAsync(buffer, cancellation.Token);
-                    if (count == 0)
-                    {
-                        break;
-                    }
-                    await output.WriteAsync(buffer.AsMemory(0, count), cancellation.Token);
-                    received += count;
-                    var percent = total > 0 ? (int)(received * 100 / total) : 0;
-                    if (percent >= lastReportedPercent + 10)
-                    {
-                        lastReportedPercent = percent;
-                        await TryReportMediaStatusAsync(
-                            lessonId, mediaId, "downloading", received, total, null, cancellation.Token);
-                    }
-                }
-
-                await output.FlushAsync(cancellation.Token);
-            }
+            (received, var total) = await DownloadMediaAsync(
+                deliverySettings,
+                downloadUrl,
+                path,
+                expectedLength,
+                lessonId,
+                mediaId,
+                cancellation.Token);
             await using (var stream = File.OpenRead(path))
             {
                 var actualHash = Convert.ToHexString(await SHA256.HashDataAsync(stream, cancellation.Token));
@@ -592,20 +601,24 @@ public partial class MainWindow : Window
             }
 
             cancellation.Token.ThrowIfCancellationRequested();
+            MediaDisplayWindow? displayWindow = null;
             await Dispatcher.InvokeAsync(() =>
             {
                 StopBlackout();
                 CloseScreenDisplay();
                 CloseMediaDisplay();
                 _mediaPath = path;
-                _mediaWindow = new MediaDisplayWindow(path, contentType);
-                _mediaWindow.Show();
+                displayWindow = new MediaDisplayWindow(path, contentType);
+                _mediaWindow = displayWindow;
+                displayWindow.Show();
             });
+            await displayWindow!.Ready.WaitAsync(TimeSpan.FromSeconds(15), cancellation.Token);
             await TryReportMediaStatusAsync(
                 lessonId, mediaId, "displayed", received, Math.Max(received, total), null, CancellationToken.None);
         }
         catch (OperationCanceledException)
         {
+            await Dispatcher.InvokeAsync(CloseMediaDisplay);
             DeleteDownloadedMedia(path);
             if (lessonId != Guid.Empty && mediaId != Guid.Empty)
             {
@@ -615,6 +628,7 @@ public partial class MainWindow : Window
         }
         catch (Exception exception)
         {
+            await Dispatcher.InvokeAsync(CloseMediaDisplay);
             DeleteDownloadedMedia(path);
             _logs.Warning("Media", "The media file could not be downloaded or displayed.", exception, "media_delivery_failed");
             if (lessonId != Guid.Empty && mediaId != Guid.Empty)
@@ -634,6 +648,131 @@ public partial class MainWindow : Window
             }
             cancellation.Dispose();
         }
+    }
+
+    private async Task<(long Received, long Total)> DownloadMediaAsync(
+        AgentSettings deliverySettings,
+        string downloadUrl,
+        string path,
+        long expectedLength,
+        Guid lessonId,
+        Guid mediaId,
+        CancellationToken cancellationToken)
+    {
+        const int maximumAttempts = 3;
+        long received = File.Exists(path) ? new FileInfo(path).Length : 0;
+        var total = expectedLength;
+        Exception? lastFailure = null;
+
+        for (var attempt = 1; attempt <= maximumAttempts; attempt++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                using var handler = new SocketsHttpHandler
+                {
+                    PooledConnectionLifetime = TimeSpan.FromMinutes(2),
+                    ConnectTimeout = TimeSpan.FromSeconds(10)
+                };
+                using var client = new HttpClient(handler)
+                {
+                    BaseAddress = new Uri(deliverySettings.ServerUrl),
+                    Timeout = Timeout.InfiniteTimeSpan,
+                    DefaultRequestVersion = System.Net.HttpVersion.Version11,
+                    DefaultVersionPolicy = HttpVersionPolicy.RequestVersionExact
+                };
+                using var request = new HttpRequestMessage(HttpMethod.Get, downloadUrl);
+                request.Headers.Add(HubProtocol.AgentIdHeader, deliverySettings.AgentId.ToString());
+                request.Headers.Add(HubProtocol.AgentTokenHeader, deliverySettings.AgentToken);
+                request.Headers.CacheControl = new System.Net.Http.Headers.CacheControlHeaderValue { NoCache = true };
+                if (received > 0)
+                {
+                    request.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(received, null);
+                }
+
+                using var responseHeadersTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                responseHeadersTimeout.CancelAfter(TimeSpan.FromSeconds(received == 0 ? 20 : 30));
+                using var response = await client.SendAsync(
+                    request,
+                    HttpCompletionOption.ResponseHeadersRead,
+                    responseHeadersTimeout.Token);
+                responseHeadersTimeout.CancelAfter(Timeout.InfiniteTimeSpan);
+                response.EnsureSuccessStatusCode();
+
+                var append = received > 0 && response.StatusCode == System.Net.HttpStatusCode.PartialContent;
+                if (!append)
+                {
+                    received = 0;
+                }
+                total = response.Content.Headers.ContentRange?.Length ??
+                        (response.Content.Headers.ContentLength is { } contentLength
+                            ? received + contentLength
+                            : expectedLength);
+
+                await using var input = await response.Content.ReadAsStreamAsync(cancellationToken);
+                await using var output = new FileStream(
+                    path,
+                    append ? FileMode.Append : FileMode.Create,
+                    FileAccess.Write,
+                    FileShare.None,
+                    81920,
+                    true);
+                var buffer = new byte[81920];
+                var lastReportedPercent = total > 0 ? (int)(received * 100 / total) - 10 : -10;
+                while (true)
+                {
+                    using var readTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                    readTimeout.CancelAfter(TimeSpan.FromSeconds(30));
+                    var count = await input.ReadAsync(buffer, readTimeout.Token);
+                    if (count == 0)
+                    {
+                        break;
+                    }
+
+                    await output.WriteAsync(buffer.AsMemory(0, count), cancellationToken);
+                    received += count;
+                    var percent = total > 0 ? (int)(received * 100 / total) : 0;
+                    if (percent >= lastReportedPercent + 5)
+                    {
+                        lastReportedPercent = percent;
+                        await TryReportMediaStatusAsync(
+                            lessonId, mediaId, "downloading", received, total, null, cancellationToken);
+                    }
+                }
+
+                await output.FlushAsync(cancellationToken);
+                if (received <= 0 || total > 0 && received < total)
+                {
+                    throw new IOException($"The media download ended at {received} of {total} bytes.");
+                }
+
+                return (received, total > 0 ? total : received);
+            }
+            catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
+            {
+                lastFailure = new TimeoutException("The media server did not send data within the expected time.", exception);
+            }
+            catch (Exception exception) when (exception is HttpRequestException or IOException)
+            {
+                lastFailure = exception;
+            }
+
+            if (attempt < maximumAttempts)
+            {
+                _logs.Information(
+                    "Media",
+                    $"Media download attempt {attempt} did not complete; retrying from byte {received}.",
+                    lastFailure,
+                    "media_download_retry");
+                await TryReportMediaStatusAsync(
+                    lessonId, mediaId, "downloading", received, total, lastFailure?.Message, CancellationToken.None);
+                await Task.Delay(TimeSpan.FromSeconds(attempt * 2), cancellationToken);
+            }
+        }
+
+        throw new HttpRequestException(
+            $"The media file could not be downloaded after {maximumAttempts} attempts.",
+            lastFailure);
     }
 
     private async Task TryReportMediaStatusAsync(
@@ -780,6 +919,10 @@ public partial class MainWindow : Window
             : _activeStudentName;
         ActiveLessonEndsText.Text = lesson.ExpiresAtUtc.ToLocalTime().ToString("g", System.Globalization.CultureInfo.CurrentCulture);
         UpdateSharedLessonPanels();
+        if (_settings.Role == AgentRole.Student && _connection.IsConnected)
+        {
+            _ = PublishLessonThumbnailAsync();
+        }
     }
 
     private void ClearActiveLesson()
@@ -1242,6 +1385,7 @@ public partial class MainWindow : Window
         _profileTimer.Stop();
         _logUploadTimer.Stop();
         _usageTimer.Stop();
+        _thumbnailTimer.Stop();
         await UploadBackgroundDataAsync();
         await _studentCapture.DisposeAsync();
         await _screenCapture.DisposeAsync();

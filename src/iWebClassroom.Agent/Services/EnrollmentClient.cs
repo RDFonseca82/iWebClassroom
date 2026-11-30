@@ -85,7 +85,10 @@ public sealed class EnrollmentClient
         client.DefaultRequestHeaders.Add(HubProtocol.AgentTokenHeader, settings.AgentToken);
         using var response = await client.PutAsJsonAsync(
             "/api/v1/agent/capabilities",
-            new AgentCapabilitiesRequest(displays, Environment.MachineName),
+            new AgentCapabilitiesRequest(
+                displays,
+                Environment.MachineName,
+                typeof(EnrollmentClient).Assembly.GetName().Version?.ToString()),
             cancellationToken);
         response.EnsureSuccessStatusCode();
     }

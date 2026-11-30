@@ -5,7 +5,10 @@ namespace IWebClassroom.Agent;
 
 public partial class MediaDisplayWindow : Window
 {
+    private readonly TaskCompletionSource _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private bool _allowClose;
+
+    public Task Ready => _ready.Task;
 
     public MediaDisplayWindow(string path, string contentType)
     {
@@ -20,9 +23,13 @@ public partial class MediaDisplayWindow : Window
             image.Freeze();
             MediaImage.Source = image;
             MediaImage.Visibility = Visibility.Visible;
+            _ready.TrySetResult();
         }
         else
         {
+            MediaVideo.MediaOpened += (_, _) => _ready.TrySetResult();
+            MediaVideo.MediaFailed += (_, args) => _ready.TrySetException(
+                new InvalidOperationException(args.ErrorException?.Message ?? "The video format could not be opened."));
             MediaVideo.Source = new Uri(path, UriKind.Absolute);
             MediaVideo.Visibility = Visibility.Visible;
             Loaded += (_, _) => MediaVideo.Play();
@@ -37,6 +44,7 @@ public partial class MediaDisplayWindow : Window
 
     public void CloseFromAgent()
     {
+        _ready.TrySetCanceled();
         _allowClose = true;
         MediaVideo.Stop();
         MediaVideo.Source = null;

@@ -200,6 +200,19 @@ public sealed class ClassroomHub(
         }
     }
 
+    public Task PublishStudentThumbnail(byte[] jpegFrame)
+    {
+        if (!registry.TryGetByConnection(Context.ConnectionId, out var agent) || agent is null ||
+            agent.Role != AgentRole.Student || !lessons.TryGetForAgent(agent, out var lesson) ||
+            jpegFrame.Length == 0 || jpegFrame.Length > 250_000)
+        {
+            throw new HubException("Only a student in an active lesson can publish a monitor thumbnail.");
+        }
+
+        studentScreens.UpdateThumbnail(lesson!.LessonId, agent.AgentId, jpegFrame);
+        return Task.CompletedTask;
+    }
+
     public static string AgentGroup(Guid agentId) => $"agent:{agentId:N}";
 
     public static string LessonGroup(Guid lessonId) => $"lesson:{lessonId:N}";

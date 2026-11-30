@@ -134,6 +134,26 @@ builder.Services.AddRateLimiter(options =>
             QueueLimit = 0,
             AutoReplenishment = true
         }));
+    options.AddPolicy("preview", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 1_000,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0,
+            AutoReplenishment = true
+        }));
+    options.AddPolicy("agent-media", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Request.Headers[HubProtocol.AgentIdHeader].ToString() is { Length: > 0 } agentId
+            ? agentId
+            : context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 30,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0,
+            AutoReplenishment = true
+        }));
     options.AddPolicy("admin-login", context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions
@@ -332,6 +352,7 @@ app.MapPut("/api/v1/agent/capabilities", async (
             agent.AgentId,
             capabilities.Displays,
             capabilities.DisplayName,
+            capabilities.ClientVersion,
             cancellationToken)
         ? Results.NoContent()
         : Results.NotFound();
@@ -1094,6 +1115,27 @@ app.MapGet("/api/v1/lessons/{lessonId:guid}/screens/{agentId:guid}", (
         : Results.NoContent();
 }).RequireRateLimiting("teacher");
 
+app.MapGet("/api/v1/lessons/{lessonId:guid}/thumbnails/{agentId:guid}", (
+    Guid lessonId,
+    Guid agentId,
+    HttpRequest request,
+    LessonRegistry lessonRegistry,
+    StudentScreenStore screens,
+    IConfiguration configuration) =>
+{
+    if (!TryGetTeacher(request, configuration, out var teacher) || teacher is null ||
+        !lessonRegistry.TryGet(lessonId, out var lesson) || lesson is null ||
+        !string.Equals(lesson.TeacherId, teacher.TeacherId, StringComparison.Ordinal) ||
+        !lesson.MemberAgentIds.Contains(agentId))
+    {
+        return Results.Unauthorized();
+    }
+
+    return screens.TryGetThumbnail(lessonId, agentId, out var frame) && frame is not null
+        ? Results.File(frame.Jpeg, "image/jpeg", enableRangeProcessing: false)
+        : Results.NoContent();
+}).RequireRateLimiting("preview");
+
 app.MapPost("/api/v1/lessons/{lessonId:guid}/media", async (
     Guid lessonId,
     HttpRequest request,
@@ -1185,7 +1227,7 @@ app.MapGet("/api/v1/agent/media/{lessonId:guid}/{mediaId:guid}", (
         return Results.Unauthorized();
     }
     return Results.File(entry.Path, entry.ContentType, entry.FileName, enableRangeProcessing: true);
-}).RequireRateLimiting("teacher");
+}).RequireRateLimiting("agent-media");
 
 app.MapPost("/api/v1/agent/media/{lessonId:guid}/{mediaId:guid}/status", async (
     Guid lessonId,

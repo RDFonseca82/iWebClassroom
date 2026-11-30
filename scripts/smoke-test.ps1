@@ -60,6 +60,7 @@ try {
     $teacherAgentHeaders = @{ 'X-Agent-Id' = $teacher.agentId; 'X-Agent-Token' = $teacher.agentToken }
     Invoke-RestMethod -Method Put -Uri "$baseUrl/api/v1/agent/capabilities" -Headers $teacherAgentHeaders -ContentType 'application/json' -Body (@{
         displayName = 'Smoke Teacher Host'
+        clientVersion = '0.14.10-smoke'
         displays = @(@{ index = 0; name = 'Monitor principal'; width = 1920; height = 1080; isPrimary = $true })
     } | ConvertTo-Json -Depth 5)
     $outsideStudent = Invoke-RestMethod -Method Post -Uri "$baseUrl/api/v1/enrollment" -ContentType 'application/json' -Body (@{
@@ -185,6 +186,7 @@ try {
         'X-Agent-Id' = $student.agentId; 'X-Agent-Token' = $student.agentToken
     } -SkipHttpErrorCheck
     $screenWithoutFrame = Invoke-WebRequest -Uri "$baseUrl/api/v1/lessons/$($lesson.lessonId)/screens/$($student.agentId)" -Headers $teacherHeaders -SkipHttpErrorCheck
+    $thumbnailWithoutFrame = Invoke-WebRequest -Uri "$baseUrl/api/v1/lessons/$($lesson.lessonId)/thumbnails/$($student.agentId)" -Headers $teacherHeaders -SkipHttpErrorCheck
     $oldExpiry = [DateTimeOffset]$lesson.expiresAtUtc
     $extendedLesson = Invoke-RestMethod -Method Post -Uri "$baseUrl/api/v1/lessons/$($lesson.lessonId)/extend" -Headers $teacherHeaders -ContentType 'application/json' -Body (@{
         minutes = 15
@@ -231,10 +233,12 @@ try {
         $mediaDownload.StatusCode -ne 200 -or
         $mediaDownload.RawContentLength -lt 1 -or
         $screenWithoutFrame.StatusCode -ne 204 -or
+        $thumbnailWithoutFrame.StatusCode -ne 204 -or
         -not $extensionAdvanced -or
         $overview.applications.Count -lt 2 -or
         $teacherOverviewAgent.displays.Count -ne 1 -or
         $teacherOverviewAgent.displayName -ne 'Smoke Teacher Host' -or
+        $teacherOverviewAgent.clientVersion -ne '0.14.10-smoke' -or
         @($finalOverview.lessons | Where-Object roomId -eq $roomId).Count -ne 0 -or
         $overview.teacher.teacherId -ne 'local-administrator' -or
         $temporaryLesson.joinCode -notmatch '^\d{6}$' -or

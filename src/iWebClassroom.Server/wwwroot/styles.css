@@ -111,14 +111,19 @@ button.text-button { min-height: 0; padding: 5px; color: var(--blue); background
 .layout { display: grid; grid-template-columns: minmax(0,1fr) minmax(400px,460px); gap: 20px; align-items: start; }
 .devices-card, .actions-card, .admin-section { padding: 26px; }
 .selection-tools { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 13px; }
-.agent-list { display: grid; grid-template-columns: repeat(auto-fill,minmax(230px,1fr)); gap: 12px; margin-top: 20px; }
-.agent { display: flex; align-items: center; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 13px; cursor: pointer; transition: .18s ease; }
+.agent-list { display: grid; grid-template-columns: repeat(auto-fill,minmax(240px,1fr)); gap: 12px; margin-top: 20px; }
+.agent { display: block; min-width: 0; overflow: hidden; padding: 0; border: 1px solid var(--line); border-radius: 13px; cursor: pointer; transition: .18s ease; }
 .agent:hover { border-color: #bfd0e8; transform: translateY(-1px); }
 .agent:has(input:checked) { background: #edf3ff; border-color: var(--blue); }
 .agent input { width: 17px; height: 17px; min-height: 0; accent-color: var(--blue); }
+.agent-thumbnail { position: relative; display: grid; width: 100%; aspect-ratio: 16/9; overflow: hidden; place-items: center; color: #7890ad; background: #eaf0f8; font-size: 11px; }
+.agent-thumbnail img { width: 100%; height: 100%; object-fit: cover; }
+.agent-thumbnail > span { position: absolute; }
+.agent-summary { display: flex; align-items: center; gap: 10px; padding: 12px 13px 13px; }
 .agent-details { min-width: 0; flex: 1; }
 .agent-name { display: block; overflow: hidden; font-weight: 750; text-overflow: ellipsis; white-space: nowrap; }
 .agent-meta { color: var(--muted); font-size: 12px; }
+.agent-version { display: block; margin-top: 2px; color: #7a8aa0; font-size: 10px; font-weight: 700; }
 .status-dot { width: 8px; height: 8px; flex: 0 0 auto; border-radius: 50%; background: #aeb8c6; }
 .status-dot.online { background: var(--mint); box-shadow: 0 0 0 4px rgba(18,185,129,.1); }
 .actions-card { position: sticky; top: 96px; }
