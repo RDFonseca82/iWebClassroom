@@ -2,7 +2,7 @@ import CoreImage
 import ReplayKit
 import UIKit
 
-final class SampleHandler: RPBroadcastSampleHandler {
+final class SampleHandler: RPBroadcastSampleHandler, @unchecked Sendable {
     private let settingsStore = AgentSettingsStore()
     private let imageContext = CIContext()
     private let stateLock = NSLock()
@@ -44,8 +44,9 @@ final class SampleHandler: RPBroadcastSampleHandler {
             hub = nil
             return value
         }
+        let targetViewers = viewers
         Task {
-            try? await currentHub?.publishStopped(viewers: viewers)
+            try? await currentHub?.publishStopped(viewers: targetViewers)
             currentHub?.disconnect()
         }
     }
