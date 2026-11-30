@@ -31,6 +31,9 @@ builder.Configuration.AddJsonFile(
 // Environment variables remain the highest-priority local override, including in Windows service deployments.
 builder.Configuration.AddEnvironmentVariables();
 BootstrapSecrets.AddOrCreate(builder);
+builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 105_000_000);
+builder.Services.Configure<Microsoft.AspNetCore.Http.Features.FormOptions>(options =>
+    options.MultipartBodyLengthLimit = 105_000_000);
 builder.Logging.ClearProviders();
 builder.Logging.AddConsole();
 var resolvedDataDirectory = Path.IsPathRooted(configuredDataDirectory)
@@ -539,6 +542,21 @@ app.MapPost("/api/v1/rooms/join", async (
     return Results.Ok(lesson);
 }).RequireRateLimiting("teacher");
 
+app.MapGet("/api/v1/agent/lesson", (
+    HttpRequest request,
+    AgentRegistry agentRegistry,
+    LessonRegistry lessonRegistry) =>
+{
+    if (!TryAuthenticateAgentWithSummary(request, agentRegistry, out var agent) || agent is null)
+    {
+        return Results.Unauthorized();
+    }
+
+    return lessonRegistry.TryGetForAgent(agent, out var lesson) && lesson is not null
+        ? Results.Ok(lesson)
+        : Results.NoContent();
+}).RequireRateLimiting("teacher");
+
 app.MapPost("/api/v1/rooms/resolve", async (
     HttpRequest request,
     ResolveRoomRequest resolve,
@@ -998,6 +1016,8 @@ app.MapDelete("/api/v1/lessons/{lessonId:guid}", async (
 
     await hub.Clients.Group(ClassroomHub.LessonGroup(lessonId))
         .SendAsync(HubProtocol.ScreenStopped, cancellationToken);
+    await hub.Clients.Group(ClassroomHub.LessonGroup(lessonId))
+        .SendAsync(HubProtocol.LessonEnded, lessonId, cancellationToken);
     foreach (var kind in new[] { ClassroomCommandKind.StopBlackout, ClassroomCommandKind.StopStudentView, ClassroomCommandKind.StopMedia })
     {
         var cleanup = new ClassroomCommand(Guid.NewGuid(), kind, JsonSerializer.SerializeToElement(new { }), DateTimeOffset.UtcNow);
@@ -1091,7 +1111,7 @@ app.MapPost("/api/v1/lessons/{lessonId:guid}/media", async (
     {
         return Results.Unauthorized();
     }
-    if (!request.HasFormContentType || request.ContentLength is > 26_000_000)
+    if (!request.HasFormContentType || request.ContentLength is > 101_000_000)
     {
         return Results.BadRequest(new { error = ApiText.Get(request, "InvalidMedia") });
     }
@@ -1109,7 +1129,7 @@ app.MapPost("/api/v1/lessons/{lessonId:guid}/media", async (
     }
     var allowed = lesson.MemberAgentIds.Where(id => id != lesson.TeacherAgentId).ToHashSet();
     var targets = requestedTargets.Distinct().Where(allowed.Contains).Take(200).ToArray();
-    if (file is null || file.Length is < 1 or > 25_000_000 || targets.Length == 0)
+    if (file is null || file.Length is < 1 or > 100_000_000 || targets.Length == 0)
     {
         return Results.BadRequest(new { error = ApiText.Get(request, file is null ? "InvalidMedia" : "NoLessonTarget") });
     }
@@ -1136,6 +1156,7 @@ app.MapPost("/api/v1/lessons/{lessonId:guid}/media", async (
         downloadUrl = $"/api/v1/agent/media/{lessonId:D}/{stored.MediaId:D}"
     });
     var command = new ClassroomCommand(Guid.NewGuid(), ClassroomCommandKind.ShowMedia, payload, DateTimeOffset.UtcNow);
+    await lessonRegistry.SetPresentationAsync(lessonId, "media", cancellationToken);
     foreach (var target in targets)
     {
         await hub.Clients.Group(ClassroomHub.AgentGroup(target)).SendAsync(HubProtocol.ReceiveCommand, command, cancellationToken);
@@ -1166,13 +1187,15 @@ app.MapGet("/api/v1/agent/media/{lessonId:guid}/{mediaId:guid}", (
     return Results.File(entry.Path, entry.ContentType, entry.FileName, enableRangeProcessing: true);
 }).RequireRateLimiting("teacher");
 
-app.MapPost("/api/v1/agent/media/{lessonId:guid}/{mediaId:guid}/status", (
+app.MapPost("/api/v1/agent/media/{lessonId:guid}/{mediaId:guid}/status", async (
     Guid lessonId,
     Guid mediaId,
     MediaDeliveryReport report,
     HttpRequest request,
     AgentRegistry agentRegistry,
-    LessonMediaStore media) =>
+    LessonMediaStore media,
+    LessonRegistry lessonRegistry,
+    CancellationToken cancellationToken) =>
 {
     if (!TryAuthenticateAgentWithSummary(request, agentRegistry, out var agent) || agent is null)
     {
@@ -1195,6 +1218,14 @@ app.MapPost("/api/v1/agent/media/{lessonId:guid}/{mediaId:guid}/status", (
             report.Error))
     {
         return Results.BadRequest();
+    }
+
+    if (media.TryGetDeliveries(mediaId, lessonId, out _, out var deliveries) &&
+        deliveries.Count > 0 &&
+        deliveries.All(item => item.Status is "displayed" or "failed" or "cancelled") &&
+        deliveries.All(item => item.Status != "displayed"))
+    {
+        await lessonRegistry.SetPresentationAsync(lessonId, null, cancellationToken);
     }
 
     return Results.Accepted();
@@ -1372,6 +1403,18 @@ app.MapPost("/api/v1/lessons/{lessonId:guid}/commands", async (
     }
 
     var command = new ClassroomCommand(Guid.NewGuid(), request.Kind, payload, DateTimeOffset.UtcNow);
+    if (request.Kind == ClassroomCommandKind.StopScreenShare)
+    {
+        var viewers = lesson.MemberAgentIds
+            .Where(agentId => agentId != lesson.TeacherAgentId)
+            .Select(ClassroomHub.AgentGroup)
+            .ToArray();
+        if (viewers.Length > 0)
+        {
+            await hub.Clients.Groups(viewers)
+                .SendAsync(HubProtocol.ScreenStopped, cancellationToken);
+        }
+    }
     foreach (var target in targets)
     {
         await hub.Clients.Group(ClassroomHub.AgentGroup(target))
@@ -1380,6 +1423,31 @@ app.MapPost("/api/v1/lessons/{lessonId:guid}/commands", async (
 
     await audit.AppendAsync(command, targets, cancellationToken);
     await statistics.RecordCommandAsync(request.Kind, cancellationToken);
+    var presentation = request.Kind switch
+    {
+        ClassroomCommandKind.StartBlackout => "blackout",
+        ClassroomCommandKind.StartScreenShare => "screen-share",
+        ClassroomCommandKind.StartStudentView => payload.TryGetProperty("viewerAgentIds", out var studentViewers) &&
+                                                  studentViewers.ValueKind == JsonValueKind.Array &&
+                                                  studentViewers.GetArrayLength() > 0
+            ? "student-share"
+            : "student-view",
+        ClassroomCommandKind.StopBlackout or
+        ClassroomCommandKind.StopScreenShare or
+        ClassroomCommandKind.StopStudentView or
+        ClassroomCommandKind.StopMedia => null,
+        _ => lesson.ActivePresentation
+    };
+    if (request.Kind is ClassroomCommandKind.StartBlackout or
+        ClassroomCommandKind.StartScreenShare or
+        ClassroomCommandKind.StartStudentView or
+        ClassroomCommandKind.StopBlackout or
+        ClassroomCommandKind.StopScreenShare or
+        ClassroomCommandKind.StopStudentView or
+        ClassroomCommandKind.StopMedia)
+    {
+        await lessonRegistry.SetPresentationAsync(lessonId, presentation, cancellationToken);
+    }
     return Results.Accepted(value: new { command.CommandId, targetCount = targets.Length });
 }).RequireRateLimiting("teacher");
 

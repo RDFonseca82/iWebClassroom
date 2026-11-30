@@ -108,7 +108,9 @@ public sealed class AgentLogStore
         }
 
         _lastUploadWarningUtc = now;
-        Append("Warning", "Diagnostics", message, exception, "agent_log_upload_failed");
+        // A server or network outage is already tracked by the connection monitor. Keep this
+        // transport detail locally so it does not create a second central incident later.
+        Append("Information", "Diagnostics", message, exception, "agent_log_upload_retry");
     }
 
     private void Append(string level, string category, string message, Exception? exception, string? eventCode)

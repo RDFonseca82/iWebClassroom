@@ -31,9 +31,13 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _profileTimer = new() { Interval = TimeSpan.FromSeconds(30) };
     private readonly DispatcherTimer _logUploadTimer = new() { Interval = TimeSpan.FromMinutes(5) };
     private readonly DispatcherTimer _usageTimer = new() { Interval = TimeSpan.FromMinutes(1) };
+    private readonly DispatcherTimer _screenDisplayTimeout = new() { Interval = TimeSpan.FromSeconds(12) };
     private readonly SemaphoreSlim _teacherConsoleInitialization = new(1, 1);
     private readonly SemaphoreSlim _connectionAttempt = new(1, 1);
     private AgentSettings _settings = AgentSettings.Empty;
+    private AgentSettings _connectionSettings = AgentSettings.Empty;
+    private LessonSessionSummary? _activeLesson;
+    private string _activeStudentName = string.Empty;
     private ScreenDisplayWindow? _screenWindow;
     private readonly List<BlackoutWindow> _blackoutWindows = [];
     private MediaDisplayWindow? _mediaWindow;
@@ -52,6 +56,8 @@ public partial class MainWindow : Window
     private DateTimeOffset _lastProfileWarningUtc = DateTimeOffset.MinValue;
     private DateTimeOffset _lastConnectionErrorUtc = DateTimeOffset.MinValue;
     private int _consecutiveConnectionFailures;
+    private int _consecutiveProfileFailures;
+    private int _consecutiveLessonReconnectFailures;
 
     public MainWindow()
     {
@@ -60,12 +66,19 @@ public partial class MainWindow : Window
         _connection.CommandReceived += HandleCommandAsync;
         _connection.ScreenFrameReceived += HandleScreenFrame;
         _connection.ScreenStopped += HandleScreenStopped;
+        _connection.LessonEnded += lessonId => Dispatcher.BeginInvoke(() => _ = LeaveActiveLessonAsync(lessonId));
         _connection.StateChanged += state => Dispatcher.Invoke(() =>
         {
             StatusText.Text = state;
+            if (!_connection.IsConnected)
+            {
+                CloseScreenDisplay();
+            }
+            UpdateActiveLessonConnectionState();
             UpdateConnectionControls();
             UpdateRolePanels();
         });
+        _screenDisplayTimeout.Tick += (_, _) => CloseScreenDisplay();
         _profileTimer.Tick += async (_, _) => await MaintainConnectionAsync();
         _logUploadTimer.Tick += async (_, _) => await UploadBackgroundDataAsync();
         _usageTimer.Tick += async (_, _) => await RecordUsageMinuteAsync();
@@ -74,6 +87,7 @@ public partial class MainWindow : Window
     internal async Task StartAsync()
     {
         _settings = await _settingsStore.LoadAsync();
+        _connectionSettings = _settings;
         try
         {
             await _usage.RecordStartAsync();
@@ -168,7 +182,8 @@ public partial class MainWindow : Window
                 }
             }
 
-            await _connection.ConnectAsync(_settings, CancellationToken.None);
+            _connectionSettings = _settings;
+            await _connection.ConnectAsync(_connectionSettings, CancellationToken.None);
             try
             {
                 await _enrollmentClient.UpdateCapabilitiesAsync(_settings, CancellationToken.None);
@@ -178,9 +193,10 @@ public partial class MainWindow : Window
                 _logs.Warning("Capabilities", "Display information could not be sent to the server.", capabilityError, "capabilities_failed");
             }
             await RefreshProfileAsync();
+            await RefreshActiveLessonAsync();
             StatusText.Text = AgentStrings.Connected;
             ShareButton.IsEnabled = _settings.Role == AgentRole.Teacher;
-            SharedRoomsPanel.Visibility = _settings.IsShared ? Visibility.Visible : Visibility.Collapsed;
+            UpdateSharedLessonPanels();
             _logs.Information("Connection", $"Connected to {_settings.ServerUrl}.", "server_connected");
             if (_consecutiveConnectionFailures > 0)
             {
@@ -237,10 +253,18 @@ public partial class MainWindow : Window
 
         if (_connection.IsDisconnected)
         {
-            await ConnectAsync(reenroll: false);
+            if (_activeLesson is not null && !SameServer(_connectionSettings.ServerUrl, _settings.ServerUrl))
+            {
+                await ReconnectActiveLessonAsync();
+            }
+            else
+            {
+                await ConnectAsync(reenroll: false);
+            }
         }
         else if (_connection.IsConnected)
         {
+            await RefreshActiveLessonAsync();
             await RefreshProfileAsync();
         }
     }
@@ -255,6 +279,14 @@ public partial class MainWindow : Window
         try
         {
             var profile = await _enrollmentClient.GetProfileAsync(_settings, CancellationToken.None);
+            if (_consecutiveProfileFailures > 0)
+            {
+                _logs.Information(
+                    "Profile",
+                    $"The agent profile refresh recovered after {_consecutiveProfileFailures} failed attempts.",
+                    "profile_refresh_recovered");
+                _consecutiveProfileFailures = 0;
+            }
             _profileIsAssigned = profile.IsAssigned;
             var updated = _settings with
             {
@@ -273,11 +305,26 @@ public partial class MainWindow : Window
         }
         catch (Exception exception)
         {
-            // The current connection remains usable; retry on the next interval.
-            if (DateTimeOffset.UtcNow - _lastProfileWarningUtc >= TimeSpan.FromMinutes(5))
+            _consecutiveProfileFailures++;
+            // The current SignalR connection remains usable; retry on the next interval and
+            // only surface a central warning when the HTTP profile endpoint stays unavailable.
+            if (_consecutiveProfileFailures >= 3 &&
+                DateTimeOffset.UtcNow - _lastProfileWarningUtc >= TimeSpan.FromMinutes(10))
             {
                 _lastProfileWarningUtc = DateTimeOffset.UtcNow;
-                _logs.Warning("Profile", "The agent profile could not be refreshed.", exception, "profile_refresh_failed");
+                _logs.Warning(
+                    "Profile",
+                    $"The agent profile could not be refreshed after {_consecutiveProfileFailures} attempts.",
+                    exception,
+                    "profile_refresh_failed");
+            }
+            else
+            {
+                _logs.Information(
+                    "Profile",
+                    $"The agent profile endpoint is temporarily unavailable (attempt {_consecutiveProfileFailures}).",
+                    exception,
+                    "profile_refresh_retry");
             }
         }
     }
@@ -369,6 +416,8 @@ public partial class MainWindow : Window
                 {
                     _screenWindow.Show();
                 }
+                _screenDisplayTimeout.Stop();
+                _screenDisplayTimeout.Start();
             }
             finally
             {
@@ -381,6 +430,7 @@ public partial class MainWindow : Window
 
     private void CloseScreenDisplay()
     {
+        _screenDisplayTimeout.Stop();
         _screenWindow?.CloseFromAgent();
         _screenWindow = null;
     }
@@ -500,35 +550,38 @@ public partial class MainWindow : Window
             path = Path.Combine(directory, $"{Guid.NewGuid():N}-{fileName}");
 
             await TryReportMediaStatusAsync(lessonId, mediaId, "downloading", 0, expectedLength, null, cancellation.Token);
-            using var client = new HttpClient { BaseAddress = new Uri(_settings.ServerUrl), Timeout = TimeSpan.FromMinutes(10) };
-            client.DefaultRequestHeaders.Add(HubProtocol.AgentIdHeader, _settings.AgentId.ToString());
-            client.DefaultRequestHeaders.Add(HubProtocol.AgentTokenHeader, _settings.AgentToken);
+            var deliverySettings = _connectionSettings;
+            using var client = new HttpClient { BaseAddress = new Uri(deliverySettings.ServerUrl), Timeout = TimeSpan.FromMinutes(10) };
+            client.DefaultRequestHeaders.Add(HubProtocol.AgentIdHeader, deliverySettings.AgentId.ToString());
+            client.DefaultRequestHeaders.Add(HubProtocol.AgentTokenHeader, deliverySettings.AgentToken);
             using var response = await client.GetAsync(downloadUrl, HttpCompletionOption.ResponseHeadersRead, cancellation.Token);
             response.EnsureSuccessStatusCode();
             var total = response.Content.Headers.ContentLength ?? expectedLength;
-            await using var input = await response.Content.ReadAsStreamAsync(cancellation.Token);
-            await using var output = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, 81920, true);
-            var buffer = new byte[81920];
-            var lastReportedPercent = -10;
-            while (true)
+            await using (var input = await response.Content.ReadAsStreamAsync(cancellation.Token))
+            await using (var output = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, 81920, true))
             {
-                var count = await input.ReadAsync(buffer, cancellation.Token);
-                if (count == 0)
+                var buffer = new byte[81920];
+                var lastReportedPercent = -10;
+                while (true)
                 {
-                    break;
+                    var count = await input.ReadAsync(buffer, cancellation.Token);
+                    if (count == 0)
+                    {
+                        break;
+                    }
+                    await output.WriteAsync(buffer.AsMemory(0, count), cancellation.Token);
+                    received += count;
+                    var percent = total > 0 ? (int)(received * 100 / total) : 0;
+                    if (percent >= lastReportedPercent + 10)
+                    {
+                        lastReportedPercent = percent;
+                        await TryReportMediaStatusAsync(
+                            lessonId, mediaId, "downloading", received, total, null, cancellation.Token);
+                    }
                 }
-                await output.WriteAsync(buffer.AsMemory(0, count), cancellation.Token);
-                received += count;
-                var percent = total > 0 ? (int)(received * 100 / total) : 0;
-                if (percent >= lastReportedPercent + 10)
-                {
-                    lastReportedPercent = percent;
-                    await TryReportMediaStatusAsync(
-                        lessonId, mediaId, "downloading", received, total, null, cancellation.Token);
-                }
-            }
 
-            await output.FlushAsync(cancellation.Token);
+                await output.FlushAsync(cancellation.Token);
+            }
             await using (var stream = File.OpenRead(path))
             {
                 var actualHash = Convert.ToHexString(await SHA256.HashDataAsync(stream, cancellation.Token));
@@ -594,9 +647,10 @@ public partial class MainWindow : Window
     {
         try
         {
-            using var client = new HttpClient { BaseAddress = new Uri(_settings.ServerUrl), Timeout = TimeSpan.FromSeconds(5) };
-            client.DefaultRequestHeaders.Add(HubProtocol.AgentIdHeader, _settings.AgentId.ToString());
-            client.DefaultRequestHeaders.Add(HubProtocol.AgentTokenHeader, _settings.AgentToken);
+            var deliverySettings = _connectionSettings;
+            using var client = new HttpClient { BaseAddress = new Uri(deliverySettings.ServerUrl), Timeout = TimeSpan.FromSeconds(5) };
+            client.DefaultRequestHeaders.Add(HubProtocol.AgentIdHeader, deliverySettings.AgentId.ToString());
+            client.DefaultRequestHeaders.Add(HubProtocol.AgentTokenHeader, deliverySettings.AgentToken);
             using var response = await client.PostAsJsonAsync(
                 $"/api/v1/agent/media/{lessonId:D}/{mediaId:D}/status",
                 new MediaDeliveryReport(status, bytesReceived, totalBytes, error),
@@ -686,8 +740,189 @@ public partial class MainWindow : Window
             RoleCombo.SelectedIndex = 0;
         }
 
-        SharedRoomsPanel.Visibility = shared && _connection.IsConnected ? Visibility.Visible : Visibility.Collapsed;
+        UpdateSharedLessonPanels();
     }
+
+    private void UpdateSharedLessonPanels()
+    {
+        if (SharedRoomsPanel is null || ActiveLessonPanel is null)
+        {
+            return;
+        }
+
+        var sharedStudent = _settings.IsShared && _settings.Role == AgentRole.Student;
+        SharedRoomsPanel.Visibility = sharedStudent && _activeLesson is null && _connection.IsConnected
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        ActiveLessonPanel.Visibility = sharedStudent && _activeLesson is not null
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        UpdateActiveLessonConnectionState();
+    }
+
+    private void SetActiveLesson(LessonSessionSummary lesson, string? studentName = null)
+    {
+        _activeLesson = lesson;
+        var participantName = lesson.Participants
+            .FirstOrDefault(item => item.AgentId == _connectionSettings.AgentId)?.StudentName;
+        _activeStudentName = string.IsNullOrWhiteSpace(studentName)
+            ? participantName ?? _activeStudentName
+            : studentName.Trim();
+        ActiveLessonRoomText.Text = string.IsNullOrWhiteSpace(lesson.JoinCode)
+            ? lesson.RoomName
+            : $"{lesson.RoomName} · {AgentStrings.RoomCode}: {lesson.JoinCode}";
+        ActiveLessonTeacherText.Text = lesson.TeacherDisplayName;
+        ActiveLessonEmailText.Text = string.IsNullOrWhiteSpace(lesson.TeacherEmail)
+            ? AgentStrings.NotAvailable
+            : lesson.TeacherEmail;
+        ActiveLessonStudentText.Text = string.IsNullOrWhiteSpace(_activeStudentName)
+            ? AgentStrings.NotAvailable
+            : _activeStudentName;
+        ActiveLessonEndsText.Text = lesson.ExpiresAtUtc.ToLocalTime().ToString("g", System.Globalization.CultureInfo.CurrentCulture);
+        UpdateSharedLessonPanels();
+    }
+
+    private void ClearActiveLesson()
+    {
+        _activeLesson = null;
+        _activeStudentName = string.Empty;
+        RoomCodeText.Clear();
+        StudentNameText.Clear();
+        StopBlackout();
+        StopMedia();
+        CloseScreenDisplay();
+        UpdateSharedLessonPanels();
+    }
+
+    private void UpdateActiveLessonConnectionState()
+    {
+        if (ActiveLessonConnectionText is null)
+        {
+            return;
+        }
+
+        ActiveLessonConnectionText.Text = _connection.IsConnected
+            ? AgentStrings.ConnectedToLesson
+            : AgentStrings.ReconnectingToLesson;
+    }
+
+    private async Task RefreshActiveLessonAsync()
+    {
+        if (!_settings.IsShared || _settings.Role != AgentRole.Student ||
+            _connectionSettings.AgentId == Guid.Empty || string.IsNullOrWhiteSpace(_connectionSettings.AgentToken))
+        {
+            return;
+        }
+
+        try
+        {
+            var lesson = await _roomJoinClient.GetActiveLessonAsync(_connectionSettings, CancellationToken.None);
+            if (lesson is not null)
+            {
+                SetActiveLesson(lesson);
+            }
+            else if (_activeLesson is not null)
+            {
+                await LeaveActiveLessonAsync(_activeLesson.LessonId);
+            }
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or JsonException)
+        {
+            // Keep the active lesson visible during a transient outage. The SignalR connection
+            // and the next 30-second refresh independently confirm when the lesson has ended.
+            UpdateActiveLessonConnectionState();
+            _logs.Information("Room", "The active lesson could not be refreshed immediately.", exception, "lesson_status_retry");
+        }
+    }
+
+    private async Task LeaveActiveLessonAsync(Guid lessonId)
+    {
+        if (_activeLesson is null || _activeLesson.LessonId != lessonId)
+        {
+            return;
+        }
+
+        var wasRoaming = !SameServer(_connectionSettings.ServerUrl, _settings.ServerUrl);
+        ClearActiveLesson();
+        ActivityText.Text = string.Empty;
+        if (wasRoaming)
+        {
+            _connectionSettings = _settings;
+            await Task.Delay(150);
+            await ConnectAsync(reenroll: false);
+        }
+    }
+
+    private async Task ReconnectActiveLessonAsync()
+    {
+        if (!await _connectionAttempt.WaitAsync(0))
+        {
+            return;
+        }
+
+        SetBusy(true, AgentStrings.ReconnectingToLesson);
+        try
+        {
+            await _connection.ConnectAsync(_connectionSettings, CancellationToken.None);
+            var lesson = await _roomJoinClient.GetActiveLessonAsync(_connectionSettings, CancellationToken.None);
+            if (lesson is null)
+            {
+                ClearActiveLesson();
+                _connectionSettings = _settings;
+                await _connection.ConnectAsync(_connectionSettings, CancellationToken.None);
+                await RefreshProfileAsync();
+            }
+            else
+            {
+                _consecutiveLessonReconnectFailures = 0;
+                SetActiveLesson(lesson);
+                StatusText.Text = AgentStrings.Connected;
+            }
+        }
+        catch (Exception exception)
+        {
+            _consecutiveLessonReconnectFailures++;
+            StatusText.Text = AgentStrings.ConnectionError;
+            UpdateActiveLessonConnectionState();
+            if (_consecutiveLessonReconnectFailures >= 3)
+            {
+                _logs.Warning(
+                    "Room",
+                    "The roaming lesson server remained unreachable; the computer returned to its usual server.",
+                    exception,
+                    "lesson_roaming_unreachable");
+                _consecutiveLessonReconnectFailures = 0;
+                ClearActiveLesson();
+                _connectionSettings = _settings;
+                try
+                {
+                    await _connection.ConnectAsync(_connectionSettings, CancellationToken.None);
+                    await RefreshProfileAsync();
+                    StatusText.Text = AgentStrings.Connected;
+                }
+                catch (Exception homeException)
+                {
+                    _logs.Information(
+                        "Connection",
+                        "The usual local server is also temporarily unavailable.",
+                        homeException,
+                        "home_server_retry");
+                }
+            }
+            else
+            {
+                _logs.Information("Room", "The active lesson connection will be retried automatically.", exception, "lesson_reconnect_retry");
+            }
+        }
+        finally
+        {
+            SetBusy(false, string.Empty);
+            _connectionAttempt.Release();
+        }
+    }
+
+    private static bool SameServer(string left, string right) =>
+        string.Equals(left.TrimEnd('/'), right.TrimEnd('/'), StringComparison.OrdinalIgnoreCase);
 
     private async void JoinRoomButton_Click(object sender, RoutedEventArgs e)
     {
@@ -706,7 +941,8 @@ public partial class MainWindow : Window
             LessonSessionSummary joined;
             if (resolution.IsLocal && resolution.Lesson is not null)
             {
-                await _connection.ConnectAsync(_settings, CancellationToken.None);
+                _connectionSettings = _settings;
+                await _connection.ConnectAsync(_connectionSettings, CancellationToken.None);
                 joined = resolution.Lesson;
             }
             else
@@ -715,6 +951,7 @@ public partial class MainWindow : Window
             }
 
             RoomCodeText.Clear();
+            SetActiveLesson(joined, studentName);
             ActivityText.Text = AgentStrings.Format(nameof(AgentStrings.RoomJoined), joined.RoomName);
             _logs.Information("Room", $"Joined room {joined.RoomName} ({roomCode}).", "room_joined");
         }
@@ -760,6 +997,7 @@ public partial class MainWindow : Window
                     IsShared = true
                 };
                 await _connection.ConnectAsync(roamingSettings, CancellationToken.None);
+                _connectionSettings = roamingSettings;
                 return roaming.Lesson;
             }
             catch (Exception exception)
@@ -821,7 +1059,7 @@ public partial class MainWindow : Window
                            !string.Equals(_settings.ClassroomId, "PENDENTE", StringComparison.OrdinalIgnoreCase);
         UpdateAgentChrome(fixedTeacher);
         TeacherConsolePanel.Visibility = fixedTeacher ? Visibility.Visible : Visibility.Collapsed;
-        SharedRoomsPanel.Visibility = _settings.IsShared ? Visibility.Visible : Visibility.Collapsed;
+        UpdateSharedLessonPanels();
         if (fixedTeacher && _connection.IsConnected && IsVisible)
         {
             _ = EnsureTeacherConsoleAsync();

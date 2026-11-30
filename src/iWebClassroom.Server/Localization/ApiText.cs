@@ -28,7 +28,7 @@ public static class ApiText
         ["NoLessonTarget"] = ["Nenhum dos computadores selecionados pertence a esta aula.", "None of the selected computers belongs to this lesson.", "Ninguno de los equipos seleccionados pertenece a esta clase."],
         ["UnexpectedError"] = ["O servidor não conseguiu concluir o pedido. Referência: {0}", "The server could not complete the request. Reference: {0}", "El servidor no pudo completar la solicitud. Referencia: {0}"],
         ["InvalidExtension"] = ["O prolongamento deve estar entre 5 e 240 minutos.", "The extension must be between 5 and 240 minutes.", "La ampliación debe estar entre 5 y 240 minutos."],
-        ["InvalidMedia"] = ["Selecione uma imagem ou vídeo compatível com um máximo de 25 MB.", "Select a supported image or video up to 25 MB.", "Seleccione una imagen o vídeo compatible de hasta 25 MB."],
+        ["InvalidMedia"] = ["Selecione uma imagem ou vídeo compatível com um máximo de 100 MB.", "Select a supported image or video up to 100 MB.", "Seleccione una imagen o vídeo compatible de hasta 100 MB."],
         ["InvalidMonitor"] = ["O monitor ou os destinatários do espelhamento não são válidos.", "The display or mirroring recipients are invalid.", "El monitor o los destinatarios de la duplicación no son válidos."]
     };
 

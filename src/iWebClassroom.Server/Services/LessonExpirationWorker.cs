@@ -32,6 +32,8 @@ public sealed class LessonExpirationWorker(
                 }
                 await hub.Clients.Group(ClassroomHub.LessonGroup(lesson.LessonId))
                     .SendAsync(HubProtocol.ScreenStopped, stoppingToken);
+                await hub.Clients.Group(ClassroomHub.LessonGroup(lesson.LessonId))
+                    .SendAsync(HubProtocol.LessonEnded, lesson.LessonId, stoppingToken);
                 foreach (var kind in new[] { ClassroomCommandKind.StopBlackout, ClassroomCommandKind.StopStudentView, ClassroomCommandKind.StopMedia })
                 {
                     var cleanup = new ClassroomCommand(Guid.NewGuid(), kind, System.Text.Json.JsonSerializer.SerializeToElement(new { }), DateTimeOffset.UtcNow);

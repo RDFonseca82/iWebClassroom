@@ -142,7 +142,9 @@ public sealed class LessonRegistry(
                 pin.Hash,
                 members,
                 null,
-                isCloudRouted);
+                isCloudRouted,
+                teacherIdentity.Email,
+                null);
             _lessons[lesson.LessonId] = lesson;
             try
             {
@@ -295,6 +297,50 @@ public sealed class LessonRegistry(
         }
     }
 
+    public async Task<bool> SetPresentationAsync(
+        Guid lessonId,
+        string? presentation,
+        CancellationToken cancellationToken)
+    {
+        if (presentation is not null && presentation is not ("blackout" or "screen-share" or "student-view" or "student-share" or "media"))
+        {
+            throw new ArgumentOutOfRangeException(nameof(presentation));
+        }
+
+        await _stateLock.WaitAsync(cancellationToken);
+        try
+        {
+            if (!_lessons.TryGetValue(lessonId, out var lesson) || !IsActive(lesson))
+            {
+                return false;
+            }
+
+            if (string.Equals(lesson.ActivePresentation, presentation, StringComparison.Ordinal))
+            {
+                return true;
+            }
+
+            _lessons[lessonId] = lesson with { ActivePresentation = presentation };
+            try
+            {
+                await PersistAsync(cancellationToken);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                logger.LogError(
+                    exception,
+                    "Presentation state {Presentation} for lesson {LessonId} could not be persisted.",
+                    presentation ?? "none",
+                    lessonId);
+            }
+            return true;
+        }
+        finally
+        {
+            _stateLock.Release();
+        }
+    }
+
     public bool IsMember(Guid lessonId, Guid agentId) =>
         TryGet(lessonId, out var lesson) && lesson!.MemberAgentIds.Contains(agentId);
 
@@ -325,7 +371,9 @@ public sealed class LessonRegistry(
                 .Where(item => members.Contains(item.Key))
                 .OrderBy(item => item.Value, StringComparer.CurrentCultureIgnoreCase)
                 .Select(item => new LessonParticipantSummary(item.Key, item.Value))
-                .ToArray());
+                .ToArray(),
+            lesson.TeacherEmail,
+            lesson.ActivePresentation);
     }
 
     private string CreateUniqueJoinCode()
@@ -378,5 +426,7 @@ public sealed class LessonRegistry(
         string? JoinPinHash = null,
         IReadOnlyCollection<Guid>? MemberAgentIds = null,
         IReadOnlyDictionary<Guid, string>? ParticipantNames = null,
-        bool IsCloudRouted = false);
+        bool IsCloudRouted = false,
+        string? TeacherEmail = null,
+        string? ActivePresentation = null);
 }

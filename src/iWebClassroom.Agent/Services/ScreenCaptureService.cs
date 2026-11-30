@@ -56,16 +56,19 @@ public sealed class ScreenCaptureService : IAsyncDisposable
     private static async Task CaptureLoopAsync(int displayIndex, Func<byte[], CancellationToken, Task> publishFrame, CancellationToken cancellationToken)
     {
         byte[]? previousFrame = null;
+        var lastPublishedUtc = DateTimeOffset.MinValue;
         using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(170));
         while (await timer.WaitForNextTickAsync(cancellationToken))
         {
             var frame = CaptureJpeg(displayIndex);
-            if (previousFrame is not null && previousFrame.AsSpan().SequenceEqual(frame))
+            var unchanged = previousFrame is not null && previousFrame.AsSpan().SequenceEqual(frame);
+            if (unchanged && DateTimeOffset.UtcNow - lastPublishedUtc < TimeSpan.FromSeconds(5))
             {
                 continue;
             }
             previousFrame = frame;
             await publishFrame(frame, cancellationToken);
+            lastPublishedUtc = DateTimeOffset.UtcNow;
         }
     }
 

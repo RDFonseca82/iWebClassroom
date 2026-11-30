@@ -52,7 +52,7 @@ public sealed record TeacherSessionResponse(
     string TeacherName,
     DateTimeOffset ExpiresAtUtc);
 
-public sealed record TeacherIdentity(string TeacherId, string DisplayName);
+public sealed record TeacherIdentity(string TeacherId, string DisplayName, string? Email = null);
 
 public sealed record ClassroomDefinition(
     string ClassroomId,
@@ -131,7 +131,9 @@ public sealed record LessonSessionSummary(
     DateTimeOffset StartedAtUtc,
     DateTimeOffset ExpiresAtUtc,
     IReadOnlyCollection<Guid> MemberAgentIds,
-    IReadOnlyCollection<LessonParticipantSummary> Participants);
+    IReadOnlyCollection<LessonParticipantSummary> Participants,
+    string? TeacherEmail = null,
+    string? ActivePresentation = null);
 
 public sealed record TeacherOverview(
     IReadOnlyCollection<AgentSummary> Agents,
