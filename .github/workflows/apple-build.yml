@@ -90,13 +90,19 @@ jobs:
         if: steps.xcodebuild.outputs.status != '0'
         shell: bash
         run: |
+          diagnostics="$(grep -E '(^|[[:space:]])(error:|warning:)|BUILD FAILED|The following build commands failed' "$RUNNER_TEMP/${{ matrix.result }}.log" | tail -n 200 || true)"
           {
             echo "## ${{ matrix.name }} build diagnostics"
             echo
             echo '~~~text'
-            grep -E '(^|[[:space:]])(error:|warning:)|BUILD FAILED|The following build commands failed' "$RUNNER_TEMP/${{ matrix.result }}.log" | tail -n 200 || true
+            printf '%s\n' "$diagnostics"
             echo '~~~'
           } >> "$GITHUB_STEP_SUMMARY"
+          while IFS= read -r line; do
+            if [[ -n "$line" ]]; then
+              echo "::error::$line"
+            fi
+          done <<< "$diagnostics"
 
       - name: Upload Xcode result
         if: always()
