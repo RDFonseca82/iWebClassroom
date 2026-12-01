@@ -20,6 +20,7 @@ Este repositório contém um MVP funcional com:
 - visualização temporária do ecrã de um aluno escolhido, sem gravação no servidor;
 - partilha do ecrã de um aluno escolhido com todos ou apenas com os computadores selecionados;
 - apresentação de imagens ou vídeos em ecrã inteiro nos computadores escolhidos, com progresso de envio e confirmação por computador;
+- distribuição temporária de documentos PDF, Word, Excel e PowerPoint durante a aula, com download para uma pasta escolhida pelo aluno;
 - aviso de fim de aula e prolongamento imediato em 15, 30 ou 60 minutos;
 - registo de auditoria dos comandos, sem guardar o conteúdo das mensagens;
 - atualização do agente e atualização coordenada dos servidores por pacote MSI assinado, SHA-256, certificado Authenticode e aprovação explícita da escola;
@@ -29,6 +30,7 @@ Este repositório contém um MVP funcional com:
 - ligação inicial com as credenciais técnicas do servidor e início de sessão posterior com uma conta de administrador da escola validada pela cloud;
 - HTTPS local gerido, certificado renovado automaticamente e escuta em todas as placas de rede IPv4/IPv6;
 - versão do servidor sempre visível nas consolas web.
+- monitorização local em tempo real de CPU, RAM, processo do servidor, agentes online e aulas ativas;
 - ícone do servidor na área de notificação do Windows, com atalhos para administração, consola do professor, estado, versão e cópia do endereço seguro;
 - sincronização leve de professores, salas e atribuições de computadores a cada 20–60 segundos, separada da sincronização completa.
 - deteção da versão publicada no catálogo local da Cloud e aprovação única, por escola, antes de atualizar todos os servidores locais quando estiverem sem computadores ligados.
@@ -81,15 +83,25 @@ Um cursor durável percorre os registos locais e envia até 250 erros ou avisos 
 
 Nas salas fixas, o administrador cria a sala no portal cloud e associa-a a um servidor local. Os agentes fixos usam o código dessa sala e ligam-se sempre à mesma sala. Só pode existir um professor ativo por sala e cada professor só pode dirigir uma aula de cada vez.
 
+Quando uma aula fixa está ativa, o agente de cada aluno apresenta a sala, o nome e e-mail do professor, a identificação do aluno/computador e a hora prevista de fim. O formulário de entrada por nome e código é reservado aos computadores partilhados e só reaparece quando a aula temporária termina ou o agente deixa efetivamente de pertencer à sessão.
+
 O espelhamento adaptado à rede local usa JPEG com resolução máxima de 1024 × 720, qualidade 44 e um intervalo mínimo de aproximadamente 170 ms. Frames idênticos são suprimidos, exceto um frame de manutenção a cada cinco segundos que permite distinguir um ecrã intencionalmente estático de uma transmissão interrompida. O agente descarta frames de apresentação atrasados, privilegiando fluidez em vez de qualidade fotográfica. É adequado para demonstrações de aplicações e explicações; WebRTC continuará a ser necessário para vídeo fluido com áudio.
 
 O professor escolhe o monitor a partilhar e os destinatários. Durante uma aula, cada cartão de aluno apresenta a versão do agente e uma miniatura JPEG de baixa resolução do monitor, renovada aproximadamente a cada 15 segundos. Estas miniaturas são enviadas apenas na rede local, ficam em memória no servidor local durante no máximo 45 segundos, nunca seguem para a cloud e não constituem uma gravação. O ritmo, a resolução máxima de 360×203 e a qualidade reduzida limitam o consumo de largura de banda; a consola obtém as imagens em pequenos grupos para não criar picos na rede. A passagem direta entre agentes e navegador não é usada porque exigiria WebRTC, negociação adicional e certificados em cada posto; o servidor local funciona como relé autenticado e mantém o funcionamento previsível em redes escolares com VLAN ou firewall.
+
+A consulta da aula ativa, do perfil e dos restantes estados recorrentes tem um limite independente por identidade do agente, e não pelo IP de origem. Assim, dezenas ou centenas de computadores atrás do mesmo router não se bloqueiam mutuamente com respostas HTTP 429. A captura da miniatura é efetuada no contexto gráfico da sessão Windows do utilizador; se não existir uma aula ativa ou a sessão estiver bloqueada, a consola conserva o estado **A aguardar miniatura** sem reutilizar imagens antigas.
 
 A visualização em tamanho grande do ecrã de um aluno só começa após uma ação explícita do professor, termina ao fechar a janela e é autorizada apenas dentro da aula ativa. O servidor mantém somente o último frame em memória durante cinco segundos; não cria gravações nem envia estas imagens para a cloud. Ao parar o espelhamento, o próprio servidor ordena imediatamente o fecho a todos os alunos, sem depender da confirmação do agente do professor. Como segurança adicional, uma janela de espelhamento no aluno fecha-se após 12 segundos sem receber frames e volta a abrir apenas se a transmissão regressar.
 
 O mesmo aluno pode ser escolhido como origem de uma apresentação para a turma. O professor seleciona separadamente o **Aluno a apresentar** e os destinatários — todos ou apenas os computadores marcados. O agente do aluno envia os frames diretamente ao servidor local da aula, que os retransmite exclusivamente aos membros autorizados. Parar a partilha fecha a apresentação nos destinatários; esta função não cria gravações e continua a funcionar sem acesso à cloud.
 
 Imagens JPEG, PNG, GIF ou BMP e vídeos MP4/WMV até 100 MB podem ser enviados aos computadores escolhidos e apresentados em ecrã inteiro. A consola mostra separadamente o progresso do navegador para o servidor e a distribuição para os agentes, incluindo bytes recebidos, percentagem e quantos computadores estão pendentes, a descarregar, já apresentaram o ficheiro ou falharam. Se o servidor não começar a enviar dados em 20 segundos ou uma leitura ficar parada por 30 segundos, o agente tenta novamente até três vezes e retoma a partir do último byte através de HTTP Range. Os downloads usam HTTP/1.1 e um limite separado do acesso do professor, evitando que a atualização da consola consuma a quota destinada à multimédia. A consola identifica explicitamente uma transferência sem progresso em vez de permanecer silenciosamente nos 0%. Um vídeo só passa ao estado **apresentado** depois de o componente multimédia do Windows confirmar que conseguiu abri-lo; formatos ou codecs incompatíveis são comunicados como falha. O professor pode cancelar em qualquer fase. Os agentes fecham o ficheiro transferido antes de validar o SHA-256 e só depois abrem a apresentação; por isso, a validação não entra em conflito com o bloqueio do ficheiro no Windows. Blackout, visualização/partilha do aluno, espelhamento do professor e multimédia são estados exclusivos guardados na própria aula. Enquanto um deles está ativo, a consola mostra apenas o separador e o comando de paragem aplicáveis; as restantes funções de apresentação ficam ocultas até o estado atual terminar. O ficheiro circula apenas pelo servidor local da aula e é removido quando a aula termina.
+
+No separador **Documentos**, o professor pode acrescentar ou apagar ficheiros PDF, DOC/DOCX, XLS/XLSX e PPT/PPTX até 100 MB. Todos os agentes dos alunos da aula recebem a lista atualizada; cada aluno escolhe a pasta e o nome com que pretende guardar o documento, acompanhado por indicação de progresso. Os originais ficam exclusivamente no servidor local, sobrevivem a um reinício do serviço enquanto a aula estiver ativa e são eliminados quando a aula termina ou expira. Esta distribuição é independente das ações exclusivas de apresentação, pelo que o professor pode gerir documentos mesmo durante um blackout ou espelhamento.
+
+### Monitorização local do servidor
+
+Depois de iniciar sessão em `/admin.html`, o administrador vê um painel atualizado de três em três segundos com utilização total de CPU e RAM, CPU e memória do processo iWebClassroom, processadores lógicos, threads, tempo de atividade, agentes online/registados e aulas ativas. O endpoint é protegido pela mesma sessão administrativa ou token local de recuperação e não fica acessível publicamente. Estes valores são instantâneos e destinam-se a diagnóstico e dimensionamento; não substituem a monitorização histórica do Windows Server.
 
 ### Estatísticas de utilização
 
@@ -202,6 +214,8 @@ Depois de receber a aprovação, cada servidor:
 Os servidores ocupados podem atualizar mais tarde do que os restantes, mas todos recebem exatamente a mesma versão aprovada. Aulas em curso nunca são interrompidas. Cancelar uma aprovação impede servidores que ainda não começaram; não interrompe uma instalação já iniciada. Se não estiver configurada uma impressão digital Authenticode, o portal mostra **Falta certificado de assinatura** e o servidor não instala o pacote.
 
 Cada tag `vX.Y.Z` executa a GitHub Action, cria os MSI e manifestos e publica-os primeiro numa release em rascunho. A release só fica pública depois de todos os assets terem sido enviados. O portal exige os dois MSI e os dois manifestos com os nomes esperados; releases incompletas, rascunhos e pré-releases são ignoradas.
+
+O ficheiro `RELEASE_NOTES.md` contém o resumo apresentado na release e deve ser atualizado antes de criar a tag. O mesmo texto é incluído como `releaseSummary` nos manifestos `agent-stable.json` e `server-stable.json`, permitindo à página **Transferências** mostrar as novidades sem descarregar ou instalar o MSI. Desta forma o portal pode usar o corpo da release devolvido pela API GitHub ou o manifesto, mantendo uma única origem para as notas da versão.
 
 Os endpoints autenticados da Cloud continuam a autorizar apenas a versão aprovada para a escola, mas o MSI é descarregado diretamente da release pública. A página **Transferências** redireciona os administradores autenticados para os mesmos assets GitHub. Como o repositório é público, não é necessário `PLATFORM_GITHUB_TOKEN`; pode ser configurado opcionalmente para aumentar o limite da API.
 

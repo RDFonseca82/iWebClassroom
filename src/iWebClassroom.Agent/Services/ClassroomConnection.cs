@@ -19,6 +19,8 @@ public sealed class ClassroomConnection : IAsyncDisposable
 
     public event Action<Guid>? LessonEnded;
 
+    public event Action<Guid>? DocumentsChanged;
+
     public event Action<string>? StateChanged;
 
     public bool IsConnected => _connection?.State == HubConnectionState.Connected;
@@ -54,6 +56,7 @@ public sealed class ClassroomConnection : IAsyncDisposable
         _connection.On<byte[]>(HubProtocol.ScreenFrame, frame => ScreenFrameReceived?.Invoke(frame));
         _connection.On(HubProtocol.ScreenStopped, () => ScreenStopped?.Invoke());
         _connection.On<Guid>(HubProtocol.LessonEnded, lessonId => LessonEnded?.Invoke(lessonId));
+        _connection.On<Guid>(HubProtocol.DocumentsChanged, lessonId => DocumentsChanged?.Invoke(lessonId));
         _connection.Reconnecting += _ => { StateChanged?.Invoke(AgentStrings.Reconnecting); return Task.CompletedTask; };
         _connection.Reconnected += _ => { StateChanged?.Invoke(AgentStrings.Connected); return Task.CompletedTask; };
         _connection.Closed += _ => { StateChanged?.Invoke(AgentStrings.Disconnected); return Task.CompletedTask; };

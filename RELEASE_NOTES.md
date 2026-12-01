@@ -1,0 +1,13 @@
+## Novidades
+
+- Corrigida a publicação das miniaturas dos ecrãs dos alunos, incluindo computadores de salas fixas e turmas com muitos agentes no mesmo endereço de rede.
+- Os agentes dos alunos em salas fixas passam a apresentar a aula ativa, professor, e-mail, nome do aluno e hora prevista de fim.
+- O professor pode disponibilizar e apagar documentos PDF, Word, Excel e PowerPoint até 100 MB durante a aula; cada aluno escolhe onde guardar o ficheiro no seu computador.
+- A administração local apresenta, em tempo real, CPU, RAM, memória do processo, agentes online, aulas ativas, threads e tempo de atividade do servidor.
+- Os manifestos e a release do GitHub incluem este resumo para a página **Transferências** da gestão cloud.
+
+## Correções técnicas
+
+- A captura das miniaturas passou a ser executada no contexto gráfico correto do Windows.
+- A consulta do estado da aula e restantes pedidos recorrentes usam limites independentes por agente, evitando bloqueios HTTP 429 em escolas com muitos computadores.
+- Os documentos da aula sobrevivem a um reinício do serviço local e são eliminados automaticamente quando a aula termina.

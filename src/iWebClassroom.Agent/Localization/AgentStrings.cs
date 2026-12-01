@@ -50,6 +50,12 @@ public static class AgentStrings
         [nameof(TeacherEmail)] = ["E-mail do professor", "Teacher email", "Correo del profesor"],
         [nameof(LessonEnds)] = ["Termina", "Ends", "Finaliza"],
         [nameof(NotAvailable)] = ["Não disponível", "Not available", "No disponible"],
+        [nameof(LessonDocuments)] = ["DOCUMENTOS DA AULA", "LESSON DOCUMENTS", "DOCUMENTOS DE LA CLASE"],
+        [nameof(NoLessonDocuments)] = ["O professor ainda não disponibilizou documentos.", "The teacher has not shared any documents yet.", "El profesor aún no ha compartido documentos."],
+        [nameof(DownloadDocument)] = ["Descarregar", "Download", "Descargar"],
+        [nameof(DocumentSaved)] = ["Documento guardado em {0}.", "Document saved to {0}.", "Documento guardado en {0}."],
+        [nameof(DocumentDownloadFailed)] = ["Não foi possível descarregar o documento.", "The document could not be downloaded.", "No se pudo descargar el documento."],
+        [nameof(DownloadingDocument)] = ["A descarregar {0}: {1}%", "Downloading {0}: {1}%", "Descargando {0}: {1}%"],
         [nameof(Student)] = ["Aluno", "Student", "Alumno"],
         [nameof(Teacher)] = ["Professor", "Teacher", "Profesor"],
         [nameof(Identity)] = ["Identidade", "Identity", "Identidad"],
@@ -148,6 +154,12 @@ public static class AgentStrings
     public static string TeacherEmail => Text(nameof(TeacherEmail));
     public static string LessonEnds => Text(nameof(LessonEnds));
     public static string NotAvailable => Text(nameof(NotAvailable));
+    public static string LessonDocuments => Text(nameof(LessonDocuments));
+    public static string NoLessonDocuments => Text(nameof(NoLessonDocuments));
+    public static string DownloadDocument => Text(nameof(DownloadDocument));
+    public static string DocumentSaved => Text(nameof(DocumentSaved));
+    public static string DocumentDownloadFailed => Text(nameof(DocumentDownloadFailed));
+    public static string DownloadingDocument => Text(nameof(DownloadingDocument));
     public static string Student => Text(nameof(Student));
     public static string Teacher => Text(nameof(Teacher));
     public static string Identity => Text(nameof(Identity));

@@ -11,6 +11,7 @@ public sealed class LessonExpirationWorker(
     CloudRoomService cloudRooms,
     StudentScreenStore studentScreens,
     LessonMediaStore media,
+    LessonDocumentStore documents,
     UsageStatisticsStore statistics,
     IHubContext<ClassroomHub> hub,
     ILogger<LessonExpirationWorker> logger) : BackgroundService
@@ -26,6 +27,7 @@ public sealed class LessonExpirationWorker(
             {
                 studentScreens.RemoveLesson(lesson.LessonId);
                 media.RemoveLesson(lesson.LessonId);
+                documents.RemoveLesson(lesson.LessonId);
                 if (lesson.IsTemporary)
                 {
                     await cloudRooms.EndAsync(lesson.LessonId, stoppingToken);

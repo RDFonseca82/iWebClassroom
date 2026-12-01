@@ -105,6 +105,12 @@ public sealed record MediaDeliveryReport(
     long TotalBytes,
     string? Error = null);
 
+public sealed record LessonDocumentSummary(
+    Guid DocumentId,
+    string FileName,
+    long FileSize,
+    DateTimeOffset UploadedAtUtc);
+
 public sealed record ExtendLessonRequest(int Minutes);
 
 public sealed record ClassroomApplication(
@@ -153,4 +159,5 @@ public sealed record UpdateManifest(
     string Sha256,
     string SignerThumbprint,
     bool Mandatory,
-    DateTimeOffset PublishedAtUtc);
+    DateTimeOffset PublishedAtUtc,
+    string? ReleaseSummary = null);

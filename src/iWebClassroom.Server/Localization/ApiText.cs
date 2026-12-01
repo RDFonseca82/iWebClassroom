@@ -29,6 +29,7 @@ public static class ApiText
         ["UnexpectedError"] = ["O servidor não conseguiu concluir o pedido. Referência: {0}", "The server could not complete the request. Reference: {0}", "El servidor no pudo completar la solicitud. Referencia: {0}"],
         ["InvalidExtension"] = ["O prolongamento deve estar entre 5 e 240 minutos.", "The extension must be between 5 and 240 minutes.", "La ampliación debe estar entre 5 y 240 minutos."],
         ["InvalidMedia"] = ["Selecione uma imagem ou vídeo compatível com um máximo de 100 MB.", "Select a supported image or video up to 100 MB.", "Seleccione una imagen o vídeo compatible de hasta 100 MB."],
+        ["InvalidDocument"] = ["Selecione um documento PDF ou Office válido com um máximo de 100 MB.", "Select a valid PDF or Office document up to 100 MB.", "Seleccione un documento PDF u Office válido de hasta 100 MB."],
         ["InvalidMonitor"] = ["O monitor ou os destinatários do espelhamento não são válidos.", "The display or mirroring recipients are invalid.", "El monitor o los destinatarios de la duplicación no son válidos."]
     };
 

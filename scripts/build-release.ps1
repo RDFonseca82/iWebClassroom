@@ -139,19 +139,23 @@ if (-not [string]::IsNullOrWhiteSpace($SigningCertificateThumbprint)) {
 }
 
 $publishedAt = [DateTimeOffset]::UtcNow.ToString('o')
+$releaseNotesPath = Join-Path $repositoryRoot 'RELEASE_NOTES.md'
+$releaseSummary = if (Test-Path -LiteralPath $releaseNotesPath) {
+    Get-Content -LiteralPath $releaseNotesPath -Raw
+} else { '' }
 @{
     component = 'agent'; channel = 'stable'; version = $Version
     downloadUrl = "https://github.com/RDFonseca82/iWebClassroom/releases/download/v$Version/$(Split-Path -Leaf $agentInstaller)"
     sha256 = (Get-FileHash -LiteralPath $agentInstaller -Algorithm SHA256).Hash
     signerThumbprint = $SigningCertificateThumbprint.Replace(' ', '')
-    mandatory = $false; publishedAtUtc = $publishedAt
+    mandatory = $false; publishedAtUtc = $publishedAt; releaseSummary = $releaseSummary
 } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $artifactsRoot 'agent-stable.json') -Encoding UTF8
 @{
     component = 'server'; channel = 'stable'; version = $Version
     downloadUrl = "https://github.com/RDFonseca82/iWebClassroom/releases/download/v$Version/$(Split-Path -Leaf $serverInstaller)"
     sha256 = (Get-FileHash -LiteralPath $serverInstaller -Algorithm SHA256).Hash
     signerThumbprint = $SigningCertificateThumbprint.Replace(' ', '')
-    mandatory = $false; publishedAtUtc = $publishedAt
+    mandatory = $false; publishedAtUtc = $publishedAt; releaseSummary = $releaseSummary
 } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $artifactsRoot 'server-stable.json') -Encoding UTF8
 
 Write-Host "Release artifacts created in $artifactsRoot"

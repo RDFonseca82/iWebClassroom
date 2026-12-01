@@ -60,7 +60,7 @@ try {
     $teacherAgentHeaders = @{ 'X-Agent-Id' = $teacher.agentId; 'X-Agent-Token' = $teacher.agentToken }
     Invoke-RestMethod -Method Put -Uri "$baseUrl/api/v1/agent/capabilities" -Headers $teacherAgentHeaders -ContentType 'application/json' -Body (@{
         displayName = 'Smoke Teacher Host'
-        clientVersion = '0.14.10-smoke'
+        clientVersion = '0.14.11-smoke'
         displays = @(@{ index = 0; name = 'Monitor principal'; width = 1920; height = 1080; isPrimary = $true })
     } | ConvertTo-Json -Depth 5)
     $outsideStudent = Invoke-RestMethod -Method Post -Uri "$baseUrl/api/v1/enrollment" -ContentType 'application/json' -Body (@{
@@ -116,6 +116,7 @@ try {
     $teacherHeaders = $headers
     $overview = Invoke-RestMethod -Uri "$baseUrl/api/v1/teacher/overview" -Headers $teacherHeaders
     $settingsBefore = Invoke-RestMethod -Uri "$baseUrl/api/v1/settings" -Headers $headers
+    $serverMetrics = Invoke-RestMethod -Uri "$baseUrl/api/v1/admin/metrics" -Headers $headers
     $invalidCloudLogin = Invoke-WebRequest -Method Post -Uri "$baseUrl/api/v1/admin/cloud-login" -ContentType 'application/json' -SkipHttpErrorCheck -Body (@{
         username = ''; password = ''
     } | ConvertTo-Json)
@@ -185,6 +186,26 @@ try {
     $mediaDownload = Invoke-WebRequest -Uri ($baseUrl + $mediaResult.downloadUrl) -Headers @{
         'X-Agent-Id' = $student.agentId; 'X-Agent-Token' = $student.agentToken
     } -SkipHttpErrorCheck
+    $documentPath = Join-Path $testDataDirectory 'smoke.pdf'
+    [IO.File]::WriteAllText($documentPath, '%PDF-1.4 smoke document')
+    $documentClient = [Net.Http.HttpClient]::new()
+    $documentForm = [Net.Http.MultipartFormDataContent]::new()
+    try {
+        $documentClient.DefaultRequestHeaders.Add('X-Admin-Token', $adminToken)
+        $documentBytes = [Net.Http.ByteArrayContent]::new([IO.File]::ReadAllBytes($documentPath))
+        $documentBytes.Headers.ContentType = [Net.Http.Headers.MediaTypeHeaderValue]::new('application/pdf')
+        $documentForm.Add($documentBytes, 'document', 'smoke.pdf')
+        $documentResponse = $documentClient.PostAsync("$baseUrl/api/v1/lessons/$($lesson.lessonId)/documents", $documentForm).GetAwaiter().GetResult()
+        $documentStatus = [int]$documentResponse.StatusCode
+        $documentResult = $documentResponse.Content.ReadAsStringAsync().GetAwaiter().GetResult() | ConvertFrom-Json
+    }
+    finally {
+        $documentForm.Dispose()
+        $documentClient.Dispose()
+    }
+    $studentAgentHeaders = @{ 'X-Agent-Id' = $student.agentId; 'X-Agent-Token' = $student.agentToken }
+    $studentDocuments = @(Invoke-RestMethod -Uri "$baseUrl/api/v1/agent/lessons/$($lesson.lessonId)/documents" -Headers $studentAgentHeaders)
+    $documentDownload = Invoke-WebRequest -Uri "$baseUrl/api/v1/agent/lessons/$($lesson.lessonId)/documents/$($documentResult.documentId)" -Headers $studentAgentHeaders -SkipHttpErrorCheck
     $screenWithoutFrame = Invoke-WebRequest -Uri "$baseUrl/api/v1/lessons/$($lesson.lessonId)/screens/$($student.agentId)" -Headers $teacherHeaders -SkipHttpErrorCheck
     $thumbnailWithoutFrame = Invoke-WebRequest -Uri "$baseUrl/api/v1/lessons/$($lesson.lessonId)/thumbnails/$($student.agentId)" -Headers $teacherHeaders -SkipHttpErrorCheck
     $oldExpiry = [DateTimeOffset]$lesson.expiresAtUtc
@@ -238,7 +259,14 @@ try {
         $overview.applications.Count -lt 2 -or
         $teacherOverviewAgent.displays.Count -ne 1 -or
         $teacherOverviewAgent.displayName -ne 'Smoke Teacher Host' -or
-        $teacherOverviewAgent.clientVersion -ne '0.14.10-smoke' -or
+        $teacherOverviewAgent.clientVersion -ne '0.14.11-smoke' -or
+        $serverMetrics.totalAgents -lt 4 -or
+        $serverMetrics.memoryTotalBytes -le 0 -or
+        $documentStatus -ne 201 -or
+        $studentDocuments.Count -ne 1 -or
+        $studentDocuments[0].fileName -ne 'smoke.pdf' -or
+        $documentDownload.StatusCode -ne 200 -or
+        $documentDownload.RawContentLength -lt 1 -or
         @($finalOverview.lessons | Where-Object roomId -eq $roomId).Count -ne 0 -or
         $overview.teacher.teacherId -ne 'local-administrator' -or
         $temporaryLesson.joinCode -notmatch '^\d{6}$' -or

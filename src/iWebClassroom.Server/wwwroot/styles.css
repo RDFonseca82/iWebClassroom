@@ -146,6 +146,12 @@ button.text-button { min-height: 0; padding: 5px; color: var(--blue); background
 .media-transfer-heading button { width: auto; flex: 0 0 auto; font-size: 11px; }
 .media-transfer progress { display: block; width: 100%; height: 9px; margin: 10px 0 7px; overflow: hidden; accent-color: var(--blue); }
 .media-transfer small { display: block; overflow-wrap: anywhere; color: var(--muted); font-size: 11px; }
+.document-list { display: grid; gap: .55rem; margin-top: .8rem; }
+.document-row { display: flex; align-items: center; justify-content: space-between; gap: .7rem; padding: .65rem .7rem; border: 1px solid var(--line); border-radius: 11px; background: #f8fbff; }
+.document-row > span { min-width: 0; display: grid; gap: .12rem; }
+.document-row strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.document-row small { color: var(--muted); }
+.document-row .document-delete { width: auto; flex: 0 0 auto; padding: .48rem .7rem; }
 .divider { height: 1px; margin: 22px 0; background: var(--line); }
 .group-label { margin-bottom: 8px; color: var(--ink); font-size: 13px; font-weight: 800; }
 .empty { grid-column: 1/-1; padding: 50px 20px; color: var(--muted); text-align: center; }
@@ -170,6 +176,12 @@ html.embedded-agent .actions-card { top: 12px; min-width: 410px; }
 .admin-summary div { min-width: 0; padding: 11px 0; border-bottom: 1px solid var(--line); }
 .admin-summary span, .settings-grid label > span, .cloud-connect-grid label > span { display: block; margin-bottom: 6px; color: var(--muted); font-size: 11px; font-weight: 750; }
 .admin-summary strong { display: block; overflow-wrap: anywhere; font-size: 13px; }
+.metrics-card { margin-bottom: 20px; }
+.metrics-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 12px; margin-top: 16px; }
+.metrics-grid article { min-width: 0; padding: 15px; border: 1px solid var(--line); border-radius: 13px; background: #f8fbff; }
+.metrics-grid article > span, .metrics-grid article > small { display: block; color: var(--muted); font-size: 11px; font-weight: 720; }
+.metrics-grid article > strong { display: block; margin: 8px 0; font-size: 20px; overflow-wrap: anywhere; }
+.metrics-grid progress { width: 100%; height: 8px; margin: 2px 0 7px; accent-color: var(--blue); }
 .error-message { grid-column: 1/-1; margin: 10px 0 0; padding: 13px; color: var(--red); background: #fff0f2; border-radius: 10px; }
 .cloud-connect-grid { display: grid; grid-template-columns: 1fr 1fr auto; align-items: end; gap: 12px; }
 .admin-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
@@ -187,6 +199,7 @@ html.embedded-agent .actions-card { top: 12px; min-width: 410px; }
 .student-screen-stage span { position: absolute; color: #a9bcd3; }
 
 @media (max-width: 1050px) {
+  .metrics-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .cloud-sidebar { width: 230px; }
   .cloud-workspace { width: calc(100% - 230px); margin-left: 230px; }
   .content-grid, .layout { grid-template-columns: 1fr; }
@@ -196,6 +209,7 @@ html.embedded-agent .actions-card { top: 12px; min-width: 410px; }
 }
 
 @media (max-width: 760px) {
+  .metrics-grid { grid-template-columns: 1fr; }
   .cloud-shell { display: block; }
   .cloud-sidebar { position: static; width: 100%; min-height: auto; overflow: visible; }
   .cloud-brand { padding: 17px 20px; }

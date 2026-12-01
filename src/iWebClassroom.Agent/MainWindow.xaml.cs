@@ -39,6 +39,7 @@ public partial class MainWindow : Window
     private AgentSettings _connectionSettings = AgentSettings.Empty;
     private LessonSessionSummary? _activeLesson;
     private string _activeStudentName = string.Empty;
+    private IReadOnlyCollection<LessonDocumentSummary> _lessonDocuments = [];
     private ScreenDisplayWindow? _screenWindow;
     private readonly List<BlackoutWindow> _blackoutWindows = [];
     private MediaDisplayWindow? _mediaWindow;
@@ -69,6 +70,13 @@ public partial class MainWindow : Window
         _connection.ScreenFrameReceived += HandleScreenFrame;
         _connection.ScreenStopped += HandleScreenStopped;
         _connection.LessonEnded += lessonId => Dispatcher.BeginInvoke(() => _ = LeaveActiveLessonAsync(lessonId));
+        _connection.DocumentsChanged += lessonId => Dispatcher.BeginInvoke(() =>
+        {
+            if (_activeLesson?.LessonId == lessonId)
+            {
+                _ = RefreshLessonDocumentsAsync();
+            }
+        });
         _connection.StateChanged += state => Dispatcher.Invoke(() =>
         {
             StatusText.Text = state;
@@ -505,7 +513,7 @@ public partial class MainWindow : Window
 
         try
         {
-            var frame = await Task.Run(() => ScreenCaptureService.CaptureThumbnailJpeg());
+            var frame = await Dispatcher.InvokeAsync(() => ScreenCaptureService.CaptureThumbnailJpeg());
             await _connection.PublishStudentThumbnailAsync(frame, CancellationToken.None);
         }
         catch (Exception exception)
@@ -889,11 +897,12 @@ public partial class MainWindow : Window
             return;
         }
 
-        var sharedStudent = _settings.IsShared && _settings.Role == AgentRole.Student;
+        var student = _settings.Role == AgentRole.Student;
+        var sharedStudent = _settings.IsShared && student;
         SharedRoomsPanel.Visibility = sharedStudent && _activeLesson is null && _connection.IsConnected
             ? Visibility.Visible
             : Visibility.Collapsed;
-        ActiveLessonPanel.Visibility = sharedStudent && _activeLesson is not null
+        ActiveLessonPanel.Visibility = student && _activeLesson is not null
             ? Visibility.Visible
             : Visibility.Collapsed;
         UpdateActiveLessonConnectionState();
@@ -905,7 +914,7 @@ public partial class MainWindow : Window
         var participantName = lesson.Participants
             .FirstOrDefault(item => item.AgentId == _connectionSettings.AgentId)?.StudentName;
         _activeStudentName = string.IsNullOrWhiteSpace(studentName)
-            ? participantName ?? _activeStudentName
+            ? participantName ?? (_settings.IsShared ? _activeStudentName : _settings.DisplayName)
             : studentName.Trim();
         ActiveLessonRoomText.Text = string.IsNullOrWhiteSpace(lesson.JoinCode)
             ? lesson.RoomName
@@ -922,6 +931,7 @@ public partial class MainWindow : Window
         if (_settings.Role == AgentRole.Student && _connection.IsConnected)
         {
             _ = PublishLessonThumbnailAsync();
+            _ = RefreshLessonDocumentsAsync();
         }
     }
 
@@ -934,8 +944,142 @@ public partial class MainWindow : Window
         StopBlackout();
         StopMedia();
         CloseScreenDisplay();
+        _lessonDocuments = [];
+        RenderLessonDocuments();
         UpdateSharedLessonPanels();
     }
+
+    private async Task RefreshLessonDocumentsAsync()
+    {
+        if (_activeLesson is null || _settings.Role != AgentRole.Student || !_connection.IsConnected)
+        {
+            _lessonDocuments = [];
+            RenderLessonDocuments();
+            return;
+        }
+
+        try
+        {
+            _lessonDocuments = await _roomJoinClient.GetDocumentsAsync(
+                _connectionSettings,
+                _activeLesson.LessonId,
+                CancellationToken.None);
+            RenderLessonDocuments();
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or JsonException)
+        {
+            _logs.Information(
+                "Documents",
+                "The lesson document list could not be refreshed immediately.",
+                exception,
+                "lesson_documents_retry");
+        }
+    }
+
+    private void RenderLessonDocuments()
+    {
+        if (LessonDocumentsPanel is null)
+        {
+            return;
+        }
+
+        LessonDocumentsPanel.Children.Clear();
+        if (_lessonDocuments.Count == 0)
+        {
+            LessonDocumentsPanel.Children.Add(new TextBlock
+            {
+                Text = AgentStrings.NoLessonDocuments,
+                Foreground = (System.Windows.Media.Brush)FindResource("MutedBrush"),
+                TextWrapping = TextWrapping.Wrap
+            });
+            return;
+        }
+
+        foreach (var document in _lessonDocuments)
+        {
+            var row = new Grid { Margin = new Thickness(0, 0, 0, 8) };
+            row.ColumnDefinitions.Add(new ColumnDefinition());
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var description = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            description.Children.Add(new TextBlock
+            {
+                Text = document.FileName,
+                FontWeight = FontWeights.SemiBold,
+                TextTrimming = TextTrimming.CharacterEllipsis
+            });
+            description.Children.Add(new TextBlock
+            {
+                Text = FormatFileSize(document.FileSize),
+                Foreground = (System.Windows.Media.Brush)FindResource("MutedBrush"),
+                FontSize = 11
+            });
+            var button = new Button
+            {
+                Content = AgentStrings.DownloadDocument,
+                Tag = document,
+                MinWidth = 110,
+                Margin = new Thickness(14, 0, 0, 0),
+                Style = (Style)FindResource("SecondaryButtonStyle")
+            };
+            button.Click += async (_, _) => await DownloadLessonDocumentAsync(document, button);
+            Grid.SetColumn(button, 1);
+            row.Children.Add(description);
+            row.Children.Add(button);
+            LessonDocumentsPanel.Children.Add(row);
+        }
+    }
+
+    private async Task DownloadLessonDocumentAsync(LessonDocumentSummary document, Button button)
+    {
+        if (_activeLesson is null)
+        {
+            return;
+        }
+
+        var extension = Path.GetExtension(document.FileName);
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            FileName = document.FileName,
+            AddExtension = true,
+            DefaultExt = extension,
+            Filter = $"{AgentStrings.LessonDocuments}|*{extension}|All files|*.*",
+            OverwritePrompt = true,
+            InitialDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads")
+        };
+        if (dialog.ShowDialog(this) != true)
+        {
+            return;
+        }
+
+        button.IsEnabled = false;
+        try
+        {
+            var progress = new Progress<int>(value =>
+                ActivityText.Text = AgentStrings.Format(nameof(AgentStrings.DownloadingDocument), document.FileName, value));
+            await _roomJoinClient.DownloadDocumentAsync(
+                _connectionSettings,
+                _activeLesson.LessonId,
+                document.DocumentId,
+                dialog.FileName,
+                progress,
+                CancellationToken.None);
+            ActivityText.Text = AgentStrings.Format(nameof(AgentStrings.DocumentSaved), dialog.FileName);
+        }
+        catch (Exception exception) when (exception is HttpRequestException or IOException or TaskCanceledException)
+        {
+            try { File.Delete(dialog.FileName); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+            _logs.Warning("Documents", "A lesson document could not be downloaded.", exception, "lesson_document_download_failed");
+            MessageBox.Show(this, AgentStrings.DocumentDownloadFailed, AgentStrings.AppTitle, MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            button.IsEnabled = true;
+        }
+    }
+
+    private static string FormatFileSize(long bytes) => bytes >= 1_000_000
+        ? $"{bytes / 1_000_000d:0.0} MB"
+        : $"{Math.Max(1, bytes / 1_000d):0} KB";
 
     private void UpdateActiveLessonConnectionState()
     {
@@ -951,7 +1095,7 @@ public partial class MainWindow : Window
 
     private async Task RefreshActiveLessonAsync()
     {
-        if (!_settings.IsShared || _settings.Role != AgentRole.Student ||
+        if (_settings.Role != AgentRole.Student ||
             _connectionSettings.AgentId == Guid.Empty || string.IsNullOrWhiteSpace(_connectionSettings.AgentToken))
         {
             return;
