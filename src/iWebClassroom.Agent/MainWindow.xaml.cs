@@ -1013,7 +1013,7 @@ public partial class MainWindow : Window
                 Foreground = (System.Windows.Media.Brush)FindResource("MutedBrush"),
                 FontSize = 11
             });
-            var button = new Button
+            var button = new System.Windows.Controls.Button
             {
                 Content = AgentStrings.DownloadDocument,
                 Tag = document,
@@ -1029,7 +1029,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private async Task DownloadLessonDocumentAsync(LessonDocumentSummary document, Button button)
+    private async Task DownloadLessonDocumentAsync(LessonDocumentSummary document, System.Windows.Controls.Button button)
     {
         if (_activeLesson is null)
         {
