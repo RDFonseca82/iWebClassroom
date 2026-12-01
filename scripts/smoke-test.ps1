@@ -309,7 +309,7 @@ try {
         $todayUsage.agentOnlineSeconds -lt 120 -or
         -not $joinedTemporaryLesson.memberAgentIds.Contains($sharedStudent.agentId) -or
         $joinedTemporaryLesson.participants[0].studentName -ne 'Aluno Smoke') {
-        throw ("Uma ou mais verificações do protocolo falharam: health={0}; agents={1}; overviewAgents={2}; members={3}; unauthorized={4}; duplicate={5}; outside={6}; cloudLogin={7}; cloudConnected={8}; duration={9}; liveDuration={10}; adminTargets={11}; lessonTargets={12}; activeLessons={13}; teacher={14}; joinCode={15}; local={16}; joined={17}; participant={18}; blackout={19}; share={20}; studentView={21}; app={22}; media={23}/{24}/{25}; screen={26}; extended={27}; apps={28}; displays={29}; studentShare={30}; usageStatus={31}; lessons={32}; completed={33}; starts={34}; seconds={35}." -f
+        throw ("Uma ou mais verificações do protocolo falharam: health={0}; agents={1}; overviewAgents={2}; members={3}; unauthorized={4}; duplicate={5}; outside={6}; cloudLogin={7}; cloudConnected={8}; duration={9}; liveDuration={10}; adminTargets={11}; lessonTargets={12}; activeLessons={13}; teacher={14}; joinCode={15}; local={16}; joined={17}; participant={18}; blackout={19}; share={20}; studentView={21}; app={22}; media={23}/{24}/{25}; screen={26}; extended={27}; apps={28}; displays={29}; studentShare={30}; usageStatus={31}; lessons={32}; completed={33}; starts={34}; seconds={35}; submission={36}; teacherDocuments={37}; submissionCount={38}; submittedBy={39}; submissionDownload={40}/{41}." -f
             $health.status,
             $agents.Count,
             $overview.agents.Count,
@@ -345,7 +345,13 @@ try {
             $todayUsage.lessonsCreated,
             $todayUsage.completedLessons,
             $todayUsage.agentStarts,
-            $todayUsage.agentOnlineSeconds)
+            $todayUsage.agentOnlineSeconds,
+            $submissionStatus,
+            $teacherDocuments.Count,
+            @($teacherDocuments | Where-Object isSubmission -eq $true).Count,
+            $submissionResult.submittedByName,
+            $submissionDownload.StatusCode,
+            $submissionDownload.RawContentLength)
     }
     Write-Host 'Smoke test passed.'
 }
