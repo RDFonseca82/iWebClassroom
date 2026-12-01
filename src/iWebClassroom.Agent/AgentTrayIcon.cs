@@ -65,6 +65,15 @@ internal sealed class AgentTrayIcon : IDisposable
         _notifyIcon.ShowBalloonTip(4000);
     }
 
+    public void NotifyDocumentsAvailable()
+    {
+        _notifyIcon.BalloonTipTitle = "iWebClassroom";
+        _notifyIcon.BalloonTipText = AgentStrings.NewDocumentsAvailable;
+        _notifyIcon.BalloonTipIcon = Forms.ToolTipIcon.Info;
+        _notifyIcon.ShowBalloonTip(7000);
+        ShowWindow();
+    }
+
     private void ShowWindow() => _window.Dispatcher.Invoke(_window.ShowFromTray);
 
     private async Task RefreshAsync()

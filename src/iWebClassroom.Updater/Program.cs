@@ -68,6 +68,17 @@ if (installer.ExitCode != 0)
     return installer.ExitCode;
 }
 
+if (arguments.TryGetValue("restart-executable", out var restartExecutable) &&
+    Path.IsPathFullyQualified(restartExecutable) && File.Exists(restartExecutable))
+{
+    Process.Start(new ProcessStartInfo
+    {
+        FileName = restartExecutable,
+        WorkingDirectory = Path.GetDirectoryName(restartExecutable)!,
+        UseShellExecute = true
+    });
+}
+
 if (arguments.TryGetValue("scheduled-task", out var scheduledTask) && !string.IsNullOrWhiteSpace(scheduledTask))
 {
     using var taskStarter = Process.Start(new ProcessStartInfo

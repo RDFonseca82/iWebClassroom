@@ -40,6 +40,7 @@ public partial class MainWindow : Window
     private LessonSessionSummary? _activeLesson;
     private string _activeStudentName = string.Empty;
     private IReadOnlyCollection<LessonDocumentSummary> _lessonDocuments = [];
+    private readonly HashSet<Guid> _knownTeacherDocumentIds = [];
     private ScreenDisplayWindow? _screenWindow;
     private readonly List<BlackoutWindow> _blackoutWindows = [];
     private MediaDisplayWindow? _mediaWindow;
@@ -74,7 +75,7 @@ public partial class MainWindow : Window
         {
             if (_activeLesson?.LessonId == lessonId)
             {
-                _ = RefreshLessonDocumentsAsync();
+                _ = RefreshLessonDocumentsAsync(notifyNew: true);
             }
         });
         _connection.StateChanged += state => Dispatcher.Invoke(() =>
@@ -931,7 +932,7 @@ public partial class MainWindow : Window
         if (_settings.Role == AgentRole.Student && _connection.IsConnected)
         {
             _ = PublishLessonThumbnailAsync();
-            _ = RefreshLessonDocumentsAsync();
+            _ = RefreshLessonDocumentsAsync(notifyNew: true);
         }
     }
 
@@ -945,11 +946,12 @@ public partial class MainWindow : Window
         StopMedia();
         CloseScreenDisplay();
         _lessonDocuments = [];
+        _knownTeacherDocumentIds.Clear();
         RenderLessonDocuments();
         UpdateSharedLessonPanels();
     }
 
-    private async Task RefreshLessonDocumentsAsync()
+    private async Task RefreshLessonDocumentsAsync(bool notifyNew = false)
     {
         if (_activeLesson is null || _settings.Role != AgentRole.Student || !_connection.IsConnected)
         {
@@ -960,11 +962,22 @@ public partial class MainWindow : Window
 
         try
         {
-            _lessonDocuments = await _roomJoinClient.GetDocumentsAsync(
+            var documents = await _roomJoinClient.GetDocumentsAsync(
                 _connectionSettings,
                 _activeLesson.LessonId,
                 CancellationToken.None);
+            var newCount = documents.Count(document => !_knownTeacherDocumentIds.Contains(document.DocumentId));
+            _lessonDocuments = documents;
+            _knownTeacherDocumentIds.Clear();
+            foreach (var document in documents)
+            {
+                _knownTeacherDocumentIds.Add(document.DocumentId);
+            }
             RenderLessonDocuments();
+            if (notifyNew && newCount > 0)
+            {
+                ((App)System.Windows.Application.Current).NotifyDocumentsAvailable();
+            }
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or JsonException)
         {
@@ -1074,6 +1087,53 @@ public partial class MainWindow : Window
         finally
         {
             button.IsEnabled = true;
+        }
+    }
+
+    private async void StudentDocumentUploadButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_activeLesson is null)
+        {
+            return;
+        }
+
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            CheckFileExists = true,
+            Multiselect = false,
+            Filter = $"{AgentStrings.LessonDocuments}|*.pdf;*.doc;*.docx;*.xls;*.xlsx;*.ppt;*.pptx|All files|*.*"
+        };
+        if (dialog.ShowDialog(this) != true)
+        {
+            return;
+        }
+        var file = new FileInfo(dialog.FileName);
+        if (file.Length is < 1 or > 100_000_000)
+        {
+            MessageBox.Show(this, AgentStrings.DocumentUploadFailed, AgentStrings.AppTitle, MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        StudentDocumentUploadButton.IsEnabled = false;
+        ActivityText.Text = AgentStrings.SendDocumentToTeacher;
+        try
+        {
+            await _roomJoinClient.UploadDocumentAsync(
+                _connectionSettings,
+                _activeLesson.LessonId,
+                dialog.FileName,
+                CancellationToken.None);
+            ActivityText.Text = AgentStrings.DocumentUploaded;
+            MessageBox.Show(this, AgentStrings.DocumentUploaded, AgentStrings.AppTitle, MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception exception) when (exception is HttpRequestException or IOException or TaskCanceledException)
+        {
+            _logs.Warning("Documents", "A student document could not be uploaded.", exception, "lesson_document_upload_failed");
+            MessageBox.Show(this, AgentStrings.DocumentUploadFailed, AgentStrings.AppTitle, MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            StudentDocumentUploadButton.IsEnabled = true;
         }
     }
 

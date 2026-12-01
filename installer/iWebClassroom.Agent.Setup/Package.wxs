@@ -42,10 +42,19 @@
 
     <CustomAction Id="RequireServerUrl"
                   Error="Specify SERVERURL, for example SERVERURL=https://classroom.school.local. / Indique SERVERURL. / Indique SERVERURL." />
+    <CustomAction Id="LaunchAgentAfterInteractiveInstall"
+                  FileRef="AgentExecutable"
+                  ExeCommand="--background"
+                  Execute="immediate"
+                  Impersonate="yes"
+                  Return="asyncNoWait" />
     <InstallExecuteSequence>
       <Custom Action="RequireServerUrl"
               Before="InstallInitialize"
               Condition="NOT Installed AND NOT SERVERURL" />
+      <Custom Action="LaunchAgentAfterInteractiveInstall"
+              After="InstallFinalize"
+              Condition="NOT REMOVE~=&quot;ALL&quot; AND UILevel &gt;= 4" />
     </InstallExecuteSequence>
 
     <UI Id="AgentInstallerUI">

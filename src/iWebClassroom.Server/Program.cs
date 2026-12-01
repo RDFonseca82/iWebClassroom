@@ -1248,6 +1248,25 @@ app.MapDelete("/api/v1/lessons/{lessonId:guid}/documents/{documentId:guid}", asy
     return Results.NoContent();
 }).RequireRateLimiting("teacher");
 
+app.MapGet("/api/v1/lessons/{lessonId:guid}/documents/{documentId:guid}", (
+    Guid lessonId,
+    Guid documentId,
+    HttpRequest request,
+    LessonRegistry lessonRegistry,
+    LessonDocumentStore documents,
+    IConfiguration configuration) =>
+{
+    if (!TryGetTeacher(request, configuration, out var teacher) || teacher is null ||
+        !lessonRegistry.TryGet(lessonId, out var lesson) || lesson is null ||
+        !string.Equals(lesson.TeacherId, teacher.TeacherId, StringComparison.Ordinal) ||
+        !documents.TryOpen(lessonId, documentId, out var entry) || entry is null)
+    {
+        return Results.Unauthorized();
+    }
+
+    return Results.File(entry.Path, entry.ContentType, entry.FileName, enableRangeProcessing: true);
+}).RequireRateLimiting("teacher");
+
 app.MapGet("/api/v1/agent/lessons/{lessonId:guid}/documents", (
     Guid lessonId,
     HttpRequest request,
@@ -1262,7 +1281,58 @@ app.MapGet("/api/v1/agent/lessons/{lessonId:guid}/documents", (
         return Results.Unauthorized();
     }
 
-    return Results.Ok(documents.List(lessonId));
+    return Results.Ok(documents.ListMaterials(lessonId));
+}).RequireRateLimiting("agent-media");
+
+app.MapPost("/api/v1/agent/lessons/{lessonId:guid}/documents", async (
+    Guid lessonId,
+    HttpRequest request,
+    AgentRegistry agentRegistry,
+    LessonRegistry lessonRegistry,
+    LessonDocumentStore documents,
+    IHubContext<ClassroomHub> hub,
+    CancellationToken cancellationToken) =>
+{
+    if (!TryAuthenticateAgentWithSummary(request, agentRegistry, out var agent) || agent is null ||
+        !lessonRegistry.TryGetForAgent(agent, out var lesson) || lesson is null || lesson.LessonId != lessonId ||
+        agent.Role != AgentRole.Student || !lesson.MemberAgentIds.Contains(agent.AgentId))
+    {
+        return Results.Unauthorized();
+    }
+    if (!request.HasFormContentType || request.ContentLength is > 101_000_000)
+    {
+        return Results.BadRequest(new { error = ApiText.Get(request, "InvalidDocument") });
+    }
+
+    var form = await request.ReadFormAsync(cancellationToken);
+    var file = form.Files.GetFile("document");
+    if (file is null || file.Length is < 1 or > 100_000_000)
+    {
+        return Results.BadRequest(new { error = ApiText.Get(request, "InvalidDocument") });
+    }
+
+    var participantName = lesson.Participants
+        .FirstOrDefault(participant => participant.AgentId == agent.AgentId)?.StudentName;
+    try
+    {
+        await using var input = file.OpenReadStream();
+        var stored = await documents.CreateAsync(
+            lessonId,
+            file.FileName,
+            file.ContentType,
+            input,
+            cancellationToken,
+            isSubmission: true,
+            submittedByAgentId: agent.AgentId,
+            submittedByName: string.IsNullOrWhiteSpace(participantName) ? agent.DisplayName : participantName);
+        await hub.Clients.Group(ClassroomHub.LessonGroup(lessonId))
+            .SendAsync(HubProtocol.DocumentsChanged, lessonId, cancellationToken);
+        return Results.Created($"/api/v1/agent/lessons/{lessonId:D}/documents/{stored.DocumentId:D}", stored);
+    }
+    catch (InvalidOperationException)
+    {
+        return Results.BadRequest(new { error = ApiText.Get(request, "InvalidDocument") });
+    }
 }).RequireRateLimiting("agent-media");
 
 app.MapGet("/api/v1/agent/lessons/{lessonId:guid}/documents/{documentId:guid}", (
@@ -1276,7 +1346,7 @@ app.MapGet("/api/v1/agent/lessons/{lessonId:guid}/documents/{documentId:guid}", 
     if (!TryAuthenticateAgentWithSummary(request, agentRegistry, out var agent) || agent is null ||
         !lessonRegistry.TryGetForAgent(agent, out var lesson) || lesson is null || lesson.LessonId != lessonId ||
         agent.Role != AgentRole.Student || !lesson.MemberAgentIds.Contains(agent.AgentId) ||
-        !documents.TryOpen(lessonId, documentId, out var entry) || entry is null)
+        !documents.TryOpen(lessonId, documentId, out var entry) || entry is null || entry.IsSubmission)
     {
         return Results.Unauthorized();
     }

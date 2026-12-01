@@ -109,7 +109,10 @@ public sealed record LessonDocumentSummary(
     Guid DocumentId,
     string FileName,
     long FileSize,
-    DateTimeOffset UploadedAtUtc);
+    DateTimeOffset UploadedAtUtc,
+    bool IsSubmission = false,
+    Guid? SubmittedByAgentId = null,
+    string? SubmittedByName = null);
 
 public sealed record ExtendLessonRequest(int Minutes);
 

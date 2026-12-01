@@ -206,6 +206,24 @@ try {
     $studentAgentHeaders = @{ 'X-Agent-Id' = $student.agentId; 'X-Agent-Token' = $student.agentToken }
     $studentDocuments = @(Invoke-RestMethod -Uri "$baseUrl/api/v1/agent/lessons/$($lesson.lessonId)/documents" -Headers $studentAgentHeaders)
     $documentDownload = Invoke-WebRequest -Uri "$baseUrl/api/v1/agent/lessons/$($lesson.lessonId)/documents/$($documentResult.documentId)" -Headers $studentAgentHeaders -SkipHttpErrorCheck
+    $submissionClient = [Net.Http.HttpClient]::new()
+    $submissionForm = [Net.Http.MultipartFormDataContent]::new()
+    try {
+        $submissionClient.DefaultRequestHeaders.Add('X-Agent-Id', $student.agentId)
+        $submissionClient.DefaultRequestHeaders.Add('X-Agent-Token', $student.agentToken)
+        $submissionBytes = [Net.Http.ByteArrayContent]::new([IO.File]::ReadAllBytes($documentPath))
+        $submissionBytes.Headers.ContentType = [Net.Http.Headers.MediaTypeHeaderValue]::new('application/pdf')
+        $submissionForm.Add($submissionBytes, 'document', 'student-work.pdf')
+        $submissionResponse = $submissionClient.PostAsync("$baseUrl/api/v1/agent/lessons/$($lesson.lessonId)/documents", $submissionForm).GetAwaiter().GetResult()
+        $submissionStatus = [int]$submissionResponse.StatusCode
+        $submissionResult = $submissionResponse.Content.ReadAsStringAsync().GetAwaiter().GetResult() | ConvertFrom-Json
+    }
+    finally {
+        $submissionForm.Dispose()
+        $submissionClient.Dispose()
+    }
+    $teacherDocuments = @(Invoke-RestMethod -Uri "$baseUrl/api/v1/lessons/$($lesson.lessonId)/documents" -Headers $teacherHeaders)
+    $submissionDownload = Invoke-WebRequest -Uri "$baseUrl/api/v1/lessons/$($lesson.lessonId)/documents/$($submissionResult.documentId)" -Headers $teacherHeaders -SkipHttpErrorCheck
     $screenWithoutFrame = Invoke-WebRequest -Uri "$baseUrl/api/v1/lessons/$($lesson.lessonId)/screens/$($student.agentId)" -Headers $teacherHeaders -SkipHttpErrorCheck
     $thumbnailWithoutFrame = Invoke-WebRequest -Uri "$baseUrl/api/v1/lessons/$($lesson.lessonId)/thumbnails/$($student.agentId)" -Headers $teacherHeaders -SkipHttpErrorCheck
     $oldExpiry = [DateTimeOffset]$lesson.expiresAtUtc
@@ -267,6 +285,12 @@ try {
         $studentDocuments[0].fileName -ne 'smoke.pdf' -or
         $documentDownload.StatusCode -ne 200 -or
         $documentDownload.RawContentLength -lt 1 -or
+        $submissionStatus -ne 201 -or
+        $teacherDocuments.Count -ne 2 -or
+        @($teacherDocuments | Where-Object isSubmission -eq $true).Count -ne 1 -or
+        $submissionResult.submittedByName -ne 'Smoke Student' -or
+        $submissionDownload.StatusCode -ne 200 -or
+        $submissionDownload.RawContentLength -lt 1 -or
         @($finalOverview.lessons | Where-Object roomId -eq $roomId).Count -ne 0 -or
         $overview.teacher.teacherId -ne 'local-administrator' -or
         $temporaryLesson.joinCode -notmatch '^\d{6}$' -or

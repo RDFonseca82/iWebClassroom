@@ -78,7 +78,7 @@
                 <button type="button" role="tab" id="action-tab-message" aria-controls="action-panel-message" aria-selected="true" data-action-tab="message" data-i18n="messagesTab">Mensagem</button>
                 <button type="button" role="tab" id="action-tab-attention" aria-controls="action-panel-attention" aria-selected="false" tabindex="-1" data-action-tab="attention" data-i18n="attention">Atenção</button>
                 <button type="button" role="tab" id="action-tab-applications" aria-controls="action-panel-applications" aria-selected="false" tabindex="-1" data-action-tab="applications" data-i18n="applicationsTab">Aplicações</button>
-                <button type="button" role="tab" id="action-tab-documents" aria-controls="action-panel-documents" aria-selected="false" tabindex="-1" data-action-tab="documents" data-i18n="documentsTab">Documentos</button>
+                <button type="button" role="tab" id="action-tab-documents" aria-controls="action-panel-documents" aria-selected="false" tabindex="-1" data-action-tab="documents"><span data-i18n="documentsTab">Documentos</span><span id="submission-badge" class="submission-badge" hidden>0</span></button>
                 <button type="button" role="tab" id="action-tab-screens" aria-controls="action-panel-screens" aria-selected="false" tabindex="-1" data-action-tab="screens" data-i18n="screensMediaTab">Ecrãs e multimédia</button>
               </div>
 
@@ -104,7 +104,11 @@
                 <p class="action-help" data-i18n="documentsHelp">Disponibilize documentos PDF ou Office aos alunos durante esta aula.</p>
                 <input id="document-file" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx">
                 <button id="document-upload" type="button" data-i18n="addDocument">Adicionar documento</button>
-                <div id="lesson-documents" class="document-list"></div>
+                <h3 class="document-heading" data-i18n="materialsTitle">Documentos para os alunos</h3>
+                <div id="lesson-materials" class="document-list"></div>
+                <div id="submission-alert" class="submission-alert" hidden><strong data-i18n="newSubmissions">Existem documentos enviados pelos alunos para descarregar.</strong></div>
+                <h3 class="document-heading" data-i18n="submissionsTitle">Documentos enviados pelos alunos</h3>
+                <div id="student-submissions" class="document-list"></div>
               </div>
 
               <div class="action-panel action-panel-screens" id="action-panel-screens" role="tabpanel" aria-labelledby="action-tab-screens" data-action-panel="screens" hidden>

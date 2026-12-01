@@ -37,7 +37,8 @@ public sealed class LessonDocumentStore
                 {
                     _entries[persisted.DocumentId] = new LessonDocumentEntry(
                         persisted.DocumentId, persisted.LessonId, persisted.FileName, persisted.ContentType,
-                        path, new FileInfo(path).Length, persisted.UploadedAtUtc);
+                        path, new FileInfo(path).Length, persisted.UploadedAtUtc, persisted.IsSubmission,
+                        persisted.SubmittedByAgentId, persisted.SubmittedByName);
                 }
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
@@ -52,7 +53,10 @@ public sealed class LessonDocumentStore
         string fileName,
         string contentType,
         Stream content,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool isSubmission = false,
+        Guid? submittedByAgentId = null,
+        string? submittedByName = null)
     {
         var safeName = Path.GetFileName(fileName).Trim();
         var extension = Path.GetExtension(safeName);
@@ -83,12 +87,16 @@ public sealed class LessonDocumentStore
                 string.IsNullOrWhiteSpace(contentType) ? "application/octet-stream" : contentType,
                 path,
                 length,
-                DateTimeOffset.UtcNow);
+                DateTimeOffset.UtcNow,
+                isSubmission,
+                submittedByAgentId,
+                string.IsNullOrWhiteSpace(submittedByName) ? null : submittedByName.Trim());
             _entries[id] = entry;
             await File.WriteAllTextAsync(
                 MetadataPath(id),
                 JsonSerializer.Serialize(new PersistedLessonDocument(
-                    id, lessonId, safeName, entry.ContentType, extension.ToLowerInvariant(), entry.UploadedAtUtc)),
+                    id, lessonId, safeName, entry.ContentType, extension.ToLowerInvariant(), entry.UploadedAtUtc,
+                    entry.IsSubmission, entry.SubmittedByAgentId, entry.SubmittedByName)),
                 cancellationToken);
             return ToSummary(entry);
         }
@@ -104,6 +112,13 @@ public sealed class LessonDocumentStore
     public IReadOnlyCollection<LessonDocumentSummary> List(Guid lessonId) =>
         _entries.Values
             .Where(item => item.LessonId == lessonId)
+            .OrderBy(item => item.UploadedAtUtc)
+            .Select(ToSummary)
+            .ToArray();
+
+    public IReadOnlyCollection<LessonDocumentSummary> ListMaterials(Guid lessonId) =>
+        _entries.Values
+            .Where(item => item.LessonId == lessonId && !item.IsSubmission)
             .OrderBy(item => item.UploadedAtUtc)
             .Select(ToSummary)
             .ToArray();
@@ -144,7 +159,8 @@ public sealed class LessonDocumentStore
     }
 
     private static LessonDocumentSummary ToSummary(LessonDocumentEntry entry) =>
-        new(entry.DocumentId, entry.FileName, entry.FileSize, entry.UploadedAtUtc);
+        new(entry.DocumentId, entry.FileName, entry.FileSize, entry.UploadedAtUtc,
+            entry.IsSubmission, entry.SubmittedByAgentId, entry.SubmittedByName);
 
     private string MetadataPath(Guid documentId) => Path.Combine(_directory, documentId.ToString("N") + ".json");
 
@@ -162,7 +178,10 @@ public sealed record LessonDocumentEntry(
     string ContentType,
     string Path,
     long FileSize,
-    DateTimeOffset UploadedAtUtc);
+    DateTimeOffset UploadedAtUtc,
+    bool IsSubmission,
+    Guid? SubmittedByAgentId,
+    string? SubmittedByName);
 
 public sealed record PersistedLessonDocument(
     Guid DocumentId,
@@ -170,4 +189,7 @@ public sealed record PersistedLessonDocument(
     string FileName,
     string ContentType,
     string Extension,
-    DateTimeOffset UploadedAtUtc);
+    DateTimeOffset UploadedAtUtc,
+    bool IsSubmission = false,
+    Guid? SubmittedByAgentId = null,
+    string? SubmittedByName = null);

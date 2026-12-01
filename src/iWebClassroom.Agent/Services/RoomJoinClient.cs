@@ -82,6 +82,26 @@ public sealed class RoomJoinClient
         progress?.Report(100);
     }
 
+    public async Task UploadDocumentAsync(
+        AgentSettings settings,
+        Guid lessonId,
+        string sourcePath,
+        CancellationToken cancellationToken)
+    {
+        using var client = CreateClient(settings);
+        client.Timeout = TimeSpan.FromMinutes(10);
+        await using var input = new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, true);
+        using var file = new StreamContent(input);
+        file.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
+        using var form = new MultipartFormDataContent();
+        form.Add(file, "document", Path.GetFileName(sourcePath));
+        using var response = await client.PostAsync(
+            $"/api/v1/agent/lessons/{lessonId:D}/documents",
+            form,
+            cancellationToken);
+        response.EnsureSuccessStatusCode();
+    }
+
     public async Task<ResolveRoomResponse> ResolveAsync(
         AgentSettings settings,
         string roomCode,

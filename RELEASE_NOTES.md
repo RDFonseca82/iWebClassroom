@@ -1,5 +1,8 @@
 ## Novidades
 
+- Os alunos podem enviar documentos PDF ou Office ao professor; a consola apresenta um aviso, identifica o aluno e permite descarregar ou apagar cada entrega.
+- Novos documentos do professor geram uma notificação no Windows e abrem automaticamente o agente do aluno na área da aula.
+- Depois de uma instalação ou atualização, o agente volta a arrancar automaticamente na sessão do utilizador, sem exigir reinício do computador.
 - Corrigida a publicação das miniaturas dos ecrãs dos alunos, incluindo computadores de salas fixas e turmas com muitos agentes no mesmo endereço de rede.
 - Os agentes dos alunos em salas fixas passam a apresentar a aula ativa, professor, e-mail, nome do aluno e hora prevista de fim.
 - O professor pode disponibilizar e apagar documentos PDF, Word, Excel e PowerPoint até 100 MB durante a aula; cada aluno escolhe onde guardar o ficheiro no seu computador.

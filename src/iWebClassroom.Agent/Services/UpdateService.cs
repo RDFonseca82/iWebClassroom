@@ -87,7 +87,8 @@ public sealed class UpdateService
                 "--package", packagePath,
                 "--sha256", manifest.Sha256,
                 "--signer", policy.SignerThumbprint,
-                "--wait-pid", Environment.ProcessId.ToString()
+                "--wait-pid", Environment.ProcessId.ToString(),
+                "--restart-executable", Path.Combine(AppContext.BaseDirectory, "iWebClassroom.Agent.exe")
             }
         });
         return true;
