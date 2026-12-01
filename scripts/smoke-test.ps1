@@ -222,7 +222,8 @@ try {
         $submissionForm.Dispose()
         $submissionClient.Dispose()
     }
-    $teacherDocuments = @(Invoke-RestMethod -Uri "$baseUrl/api/v1/lessons/$($lesson.lessonId)/documents" -Headers $teacherHeaders)
+    $teacherDocumentsResponse = Invoke-WebRequest -Uri "$baseUrl/api/v1/lessons/$($lesson.lessonId)/documents" -Headers $teacherHeaders
+    $teacherDocuments = @($teacherDocumentsResponse.Content | ConvertFrom-Json)
     $submissionDownload = Invoke-WebRequest -Uri "$baseUrl/api/v1/lessons/$($lesson.lessonId)/documents/$($submissionResult.documentId)" -Headers $teacherHeaders -SkipHttpErrorCheck
     $screenWithoutFrame = Invoke-WebRequest -Uri "$baseUrl/api/v1/lessons/$($lesson.lessonId)/screens/$($student.agentId)" -Headers $teacherHeaders -SkipHttpErrorCheck
     $thumbnailWithoutFrame = Invoke-WebRequest -Uri "$baseUrl/api/v1/lessons/$($lesson.lessonId)/thumbnails/$($student.agentId)" -Headers $teacherHeaders -SkipHttpErrorCheck
