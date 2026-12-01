@@ -8,7 +8,8 @@ public sealed record EnrollmentRequest(
     AgentRole Role,
     string ClassroomId,
     string EnrollmentCode,
-    bool IsShared = false);
+    bool IsShared = false,
+    string ClientPlatform = DevicePlatforms.Windows);
 
 public sealed record EnrollmentResponse(
     Guid AgentId,
@@ -28,7 +29,8 @@ public sealed record AgentSummary(
     bool IsAssigned = true,
     string? SharedZone = null,
     IReadOnlyCollection<DisplayDescriptor>? Displays = null,
-    string? ClientVersion = null);
+    string? ClientVersion = null,
+    string ClientPlatform = DevicePlatforms.Windows);
 
 public sealed record DisplayDescriptor(
     int Index,
@@ -40,7 +42,8 @@ public sealed record DisplayDescriptor(
 public sealed record AgentCapabilitiesRequest(
     IReadOnlyCollection<DisplayDescriptor> Displays,
     string? DisplayName = null,
-    string? ClientVersion = null);
+    string? ClientVersion = null,
+    string? ClientPlatform = null);
 
 public sealed record TeacherAccessRequest(string Email);
 

@@ -23,7 +23,14 @@ public sealed class EnrollmentClient
         serverUri = await _trustBootstrapper.EnsureTrustedAsync(serverUri, enrollmentCode, cancellationToken);
         using var client = new HttpClient { BaseAddress = serverUri, Timeout = TimeSpan.FromSeconds(20) };
         client.DefaultRequestHeaders.AcceptLanguage.Add(new StringWithQualityHeaderValue(CultureInfo.CurrentUICulture.Name));
-        var request = new EnrollmentRequest(MachineIdentity.Get(), displayName, role, classroomId, enrollmentCode, isShared);
+        var request = new EnrollmentRequest(
+            MachineIdentity.Get(),
+            displayName,
+            role,
+            classroomId,
+            enrollmentCode,
+            isShared,
+            DevicePlatforms.Windows);
         using var response = await client.PostAsJsonAsync("/api/v1/enrollment", request, cancellationToken);
         if (!response.IsSuccessStatusCode)
         {
@@ -88,7 +95,8 @@ public sealed class EnrollmentClient
             new AgentCapabilitiesRequest(
                 displays,
                 Environment.MachineName,
-                typeof(EnrollmentClient).Assembly.GetName().Version?.ToString()),
+                typeof(EnrollmentClient).Assembly.GetName().Version?.ToString(),
+                DevicePlatforms.Windows),
             cancellationToken);
         response.EnsureSuccessStatusCode();
     }

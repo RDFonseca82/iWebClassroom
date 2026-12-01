@@ -28,6 +28,11 @@ O servidor mantém a identidade permanente do computador, a sala predefinida, a 
 8. O portal incrementa a revisão ao aceitar uma alteração. Uma revisão central mais recente prevalece sobre uma alteração local desatualizada.
 9. A indisponibilidade da Internet não bloqueia aulas nem agentes; a sincronização volta a tentar em segundo plano e o token administrativo local permite acesso de recuperação.
 10. A sincronização completa inclui a versão de servidor aprovada ao nível da escola. Não existir aprovação equivale a não existir atualização autorizada.
+11. A licença offline inclui módulos opcionais. `windows` não exige módulo; `macos` e `ipados` exigem `agents-macos-ipados`; `android` exige `agents-android`. A decisão é aplicada no registo, perfil, capacidades, API e SignalR, usando a última licença sincronizada quando a Cloud está indisponível.
+
+### Contrato de dispositivos multiplataforma
+
+O registo e as capacidades incluem `clientPlatform`, normalizado para `windows`, `macos`, `ipados` ou `android`. O inventário leve enviado à Cloud inclui `client_platform`, permitindo distinguir os equipamentos e auditar a utilização dos módulos. Uma plataforma desconhecida ou um módulo inativo recebe HTTP 403 com um `ProblemDetails` que contém `code`, `platform` e `requiredModule`. Os futuros agentes Apple e Android devem apresentar o campo `detail` traduzido devolvido pelo servidor e não tentar abrir uma sessão SignalR enquanto a autorização não mudar.
 
 ### Diretório multi-servidor de salas temporárias
 

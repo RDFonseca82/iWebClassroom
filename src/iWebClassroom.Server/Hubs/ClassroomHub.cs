@@ -29,7 +29,7 @@ public sealed class ClassroomHub(
         var idValue = httpContext?.Request.Headers[HubProtocol.AgentIdHeader].ToString();
         var token = httpContext?.Request.Headers[HubProtocol.AgentTokenHeader].ToString();
 
-        if (!Guid.TryParse(idValue, out var agentId) || !registry.TryAuthenticate(agentId, token, out var agent) || agent is null)
+        if (!Guid.TryParse(idValue, out var agentId) || !registry.TryAuthenticateLicensed(agentId, token, out var agent) || agent is null)
         {
             Context.Abort();
             return;

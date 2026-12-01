@@ -175,7 +175,8 @@ public sealed class CloudSyncService(
                         item.MachineId,
                         item.DisplayName,
                         item.IsOnline,
-                        item.LastSeenUtc))
+                        item.LastSeenUtc,
+                        item.ClientPlatform))
                     .ToArray()),
                 _directoryEtag,
                 cancellationToken);

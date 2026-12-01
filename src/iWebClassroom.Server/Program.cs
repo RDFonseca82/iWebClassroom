@@ -340,14 +340,28 @@ app.MapPost("/api/v1/enrollment", async (
         return Results.ValidationProblem(errors);
     }
 
+    var platformLicense = agentRegistry.EvaluateDevicePlatform(normalizedRequest.ClientPlatform);
+    if (!platformLicense.Allowed)
+    {
+        return DevicePlatformLicenseProblem(httpRequest, platformLicense);
+    }
+
     var response = await agentRegistry.EnrollAsync(normalizedRequest, cancellationToken);
     return Results.Ok(response);
 }).RequireRateLimiting("enrollment");
 
 app.MapGet("/api/v1/agent/profile", (HttpRequest request, AgentRegistry agentRegistry) =>
-    TryAuthenticateAgentWithSummary(request, agentRegistry, out var agent) && agent is not null
+{
+    if (!TryAuthenticateAgentWithoutLicense(request, agentRegistry, out var agent) || agent is null)
+    {
+        return Results.Unauthorized();
+    }
+
+    var platformLicense = agentRegistry.EvaluateDevicePlatform(agent.ClientPlatform);
+    return platformLicense.Allowed
         ? Results.Ok(agent)
-        : Results.Unauthorized()).RequireRateLimiting("agent-status");
+        : DevicePlatformLicenseProblem(request, platformLicense);
+}).RequireRateLimiting("agent-status");
 
 app.MapPut("/api/v1/agent/capabilities", async (
     HttpRequest request,
@@ -355,10 +369,16 @@ app.MapPut("/api/v1/agent/capabilities", async (
     AgentRegistry agentRegistry,
     CancellationToken cancellationToken) =>
 {
-    if (!TryAuthenticateAgentWithSummary(request, agentRegistry, out var agent) || agent is null ||
+    if (!TryAuthenticateAgentWithoutLicense(request, agentRegistry, out var agent) || agent is null ||
         capabilities.Displays.Count is < 1 or > 16)
     {
         return Results.Unauthorized();
+    }
+
+    var platformLicense = agentRegistry.EvaluateDevicePlatform(capabilities.ClientPlatform ?? agent.ClientPlatform);
+    if (!platformLicense.Allowed)
+    {
+        return DevicePlatformLicenseProblem(request, platformLicense);
     }
 
     return await agentRegistry.UpdateCapabilitiesAsync(
@@ -366,6 +386,7 @@ app.MapPut("/api/v1/agent/capabilities", async (
             capabilities.Displays,
             capabilities.DisplayName,
             capabilities.ClientVersion,
+            capabilities.ClientPlatform,
             cancellationToken)
         ? Results.NoContent()
         : Results.NotFound();
@@ -1833,7 +1854,29 @@ static bool TryAuthenticateAgentWithSummary(HttpRequest request, AgentRegistry r
 {
     agent = null;
     return Guid.TryParse(request.Headers[HubProtocol.AgentIdHeader].ToString(), out var agentId) &&
+           registry.TryAuthenticateLicensed(agentId, request.Headers[HubProtocol.AgentTokenHeader].ToString(), out agent);
+}
+
+static bool TryAuthenticateAgentWithoutLicense(HttpRequest request, AgentRegistry registry, out AgentSummary? agent)
+{
+    agent = null;
+    return Guid.TryParse(request.Headers[HubProtocol.AgentIdHeader].ToString(), out var agentId) &&
            registry.TryAuthenticate(agentId, request.Headers[HubProtocol.AgentTokenHeader].ToString(), out agent);
+}
+
+static IResult DevicePlatformLicenseProblem(HttpRequest request, DevicePlatformLicenseDecision decision)
+{
+    var extensions = new Dictionary<string, object?>
+    {
+        ["code"] = decision.Code ?? "device_platform_not_licensed",
+        ["platform"] = decision.Platform,
+        ["requiredModule"] = decision.RequiredModule
+    };
+    return Results.Problem(
+        detail: ApiText.Get(request, decision.Code == "invalid_platform" ? "InvalidPlatform" : "DevicePlatformNotLicensed"),
+        statusCode: StatusCodes.Status403Forbidden,
+        title: ApiText.Get(request, "LicenseRequired"),
+        extensions: extensions);
 }
 
 static Dictionary<string, string[]> ValidateEnrollment(HttpRequest httpRequest, EnrollmentRequest request)
@@ -1842,6 +1885,10 @@ static Dictionary<string, string[]> ValidateEnrollment(HttpRequest httpRequest, 
     ValidateText(httpRequest, request.MachineId, nameof(request.MachineId), 1, 200, errors);
     ValidateText(httpRequest, request.DisplayName, nameof(request.DisplayName), 1, 100, errors);
     ValidateText(httpRequest, request.ClassroomId, nameof(request.ClassroomId), 1, 50, errors);
+    if (DevicePlatforms.Normalize(request.ClientPlatform) is null)
+    {
+        errors[nameof(request.ClientPlatform)] = [ApiText.Get(httpRequest, "InvalidPlatform")];
+    }
     if (!Enum.IsDefined(request.Role))
     {
         errors[nameof(request.Role)] = [ApiText.Get(httpRequest, "InvalidRole")];

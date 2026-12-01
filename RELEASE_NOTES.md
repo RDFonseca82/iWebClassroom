@@ -1,5 +1,8 @@
 ## Novidades
 
+- Preparada a infraestrutura para futuros agentes macOS/iPadOS e Android, com identificação da plataforma e módulos anuais opcionais de licenciamento.
+- O servidor local bloqueia agentes Apple ou Android sem o módulo ativo e devolve uma mensagem traduzida que identifica o módulo necessário; a última licença sincronizada continua válida offline.
+- O inventário enviado à Cloud passa a incluir a plataforma do dispositivo e foi acrescentado o SQL Server para catálogo, propostas e ativação dos módulos por escola.
 - Os alunos podem enviar documentos PDF ou Office ao professor; a consola apresenta um aviso, identifica o aluno e permite descarregar ou apagar cada entrega.
 - Novos documentos do professor geram uma notificação no Windows e abrem automaticamente o agente do aluno na área da aula.
 - Depois de uma instalação ou atualização, o agente volta a arrancar automaticamente na sessão do utilizador, sem exigir reinício do computador.

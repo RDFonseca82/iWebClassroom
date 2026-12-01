@@ -65,4 +65,10 @@ Antes de ativar o acesso de professores por email, execute também `database/sql
 - `cloud-settings.json`: definições sincronizadas, sem palavras-passe nem tokens.
 - `cloud-license.json`: última licença offline recebida na sincronização cloud.
 
+## Preparação de agentes Apple e Android
+
+Os agentes macOS/iPadOS e Android ainda não são distribuídos. A infraestrutura usa desde já os identificadores `agents-macos-ipados` e `agents-android`, com um custo anual de 200 € por módulo e por escola. Antes de testar um futuro agente, ative o módulo respetivo na licença da escola e confirme que uma sincronização completa atualizou `cloud-license.json`. Sem essa autorização, o registo recebe HTTP 403 `device_platform_not_licensed`; Windows permanece sempre autorizado pelo plano base.
+
+No SQL Server da Cloud, execute `docs/sql/2026-12-01-license-modules.sql`. Na API, inclua os módulos ativos no objeto `license` e aceite `client_platform` no inventário enviado pelos servidores. A validade do módulo deve ser avaliada na Cloud e é novamente validada pelo servidor local para permitir funcionamento offline seguro.
+
 Por omissão estes dados ficam sob o diretório de conteúdo. Na instalação, devem ser redirecionados para `C:\ProgramData\iWebClassroom\Server` em `appsettings.Local.json`.

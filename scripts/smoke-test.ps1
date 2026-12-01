@@ -21,6 +21,16 @@ New-Item -ItemType Directory -Path $testDataDirectory -Force | Out-Null
     classrooms = @()
     updated_at_utc = [DateTimeOffset]::UtcNow.ToString('o')
 } | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $testDataDirectory 'cloud-directory.json') -Encoding UTF8
+@{
+    license = @{
+        modules = @(@{
+            code = 'agents-android'
+            active = $true
+            valid_until = [DateTimeOffset]::UtcNow.AddYears(1).ToString('o')
+        })
+    }
+    receivedAtUtc = [DateTimeOffset]::UtcNow.ToString('o')
+} | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $testDataDirectory 'cloud-license.json') -Encoding UTF8
 
 $startInfo = [Diagnostics.ProcessStartInfo]::new()
 $startInfo.FileName = $dotnet
@@ -49,9 +59,24 @@ try {
     if (-not $health) { throw 'O servidor não ficou disponível dentro do tempo esperado.' }
 
     $roomId = "SALA-$([Guid]::NewGuid().ToString('N').Substring(0, 8))"
+    $unlicensedApple = Invoke-WebRequest -SkipHttpErrorCheck -Method Post -Uri "$baseUrl/api/v1/enrollment" `
+        -Headers @{ 'Accept-Language' = 'pt-PT' } -ContentType 'application/json' -Body (@{
+            machineId = "smoke-ipad-$([Guid]::NewGuid())"; displayName = 'iPad não licenciado'; role = 0
+            classroomId = $roomId; enrollmentCode = $enrollmentCode; clientPlatform = 'ipados'
+        } | ConvertTo-Json)
+    $unlicensedAppleBody = if ($unlicensedApple.Content -is [byte[]]) {
+        [Text.Encoding]::UTF8.GetString($unlicensedApple.Content)
+    } else {
+        [string]$unlicensedApple.Content
+    }
+    $unlicensedAppleProblem = $unlicensedAppleBody | ConvertFrom-Json
+    $licensedAndroid = Invoke-RestMethod -Method Post -Uri "$baseUrl/api/v1/enrollment" -ContentType 'application/json' -Body (@{
+        machineId = "smoke-android-$([Guid]::NewGuid())"; displayName = 'Android licenciado'; role = 0
+        classroomId = 'ANDROID-TEST'; enrollmentCode = $enrollmentCode; clientPlatform = 'android'
+    } | ConvertTo-Json)
     $student = Invoke-RestMethod -Method Post -Uri "$baseUrl/api/v1/enrollment" -ContentType 'application/json' -Body (@{
         machineId = "smoke-student-$([Guid]::NewGuid())"; displayName = 'Smoke Student'; role = 0
-        classroomId = $roomId; enrollmentCode = $enrollmentCode
+        classroomId = $roomId; enrollmentCode = $enrollmentCode; clientPlatform = 'windows'
     } | ConvertTo-Json)
     $teacher = Invoke-RestMethod -Method Post -Uri "$baseUrl/api/v1/enrollment" -ContentType 'application/json' -Body (@{
         machineId = "smoke-teacher-$([Guid]::NewGuid())"; displayName = 'Smoke Teacher'; role = 1
@@ -61,6 +86,7 @@ try {
     Invoke-RestMethod -Method Put -Uri "$baseUrl/api/v1/agent/capabilities" -Headers $teacherAgentHeaders -ContentType 'application/json' -Body (@{
         displayName = 'Smoke Teacher Host'
         clientVersion = '0.14.11-smoke'
+        clientPlatform = 'windows'
         displays = @(@{ index = 0; name = 'Monitor principal'; width = 1920; height = 1080; isPrimary = $true })
     } | ConvertTo-Json -Depth 5)
     $outsideStudent = Invoke-RestMethod -Method Post -Uri "$baseUrl/api/v1/enrollment" -ContentType 'application/json' -Body (@{
@@ -249,6 +275,12 @@ try {
     Invoke-RestMethod -Method Delete -Uri "$baseUrl/api/v1/lessons/$($temporaryLesson.lessonId)" -Headers $teacherSessionHeaders
     $usageStatistics = Get-Content -LiteralPath (Join-Path $testDataDirectory 'usage-statistics.json') | ConvertFrom-Json
     $todayUsage = $usageStatistics.days.([DateTime]::Today.ToString('yyyy-MM-dd'))
+    Write-Host ("Platform licensing: denied={0}; problem={1}; androidToken={2}; teacherPlatform={3}; cachedModule={4}" -f
+        $unlicensedApple.StatusCode,
+        $unlicensedAppleBody,
+        (-not [string]::IsNullOrWhiteSpace($licensedAndroid.agentToken)),
+        $teacherOverviewAgent.clientPlatform,
+        $settingsBefore.license.license.modules[0].code)
 
     if ($health.status -ne 'healthy' -or
         $agents.Count -lt 1 -or
@@ -259,7 +291,7 @@ try {
         $outsideCommand.StatusCode -ne 400 -or
         $invalidCloudLogin.StatusCode -ne 400 -or
         $settingsBefore.cloud.connected -ne $false -or
-        $null -ne $settingsBefore.license.license -or
+        $settingsBefore.license.license.modules[0].code -ne 'agents-android' -or
         $settingsAfter.configuration.classroom.default_lesson_duration_minutes -ne 75 -or
         $overviewAfterSettings.defaultLessonDurationMinutes -ne 75 -or
         $command.targetCount -ne 1 -or
@@ -279,6 +311,11 @@ try {
         $teacherOverviewAgent.displays.Count -ne 1 -or
         $teacherOverviewAgent.displayName -ne 'Smoke Teacher Host' -or
         $teacherOverviewAgent.clientVersion -ne '0.14.11-smoke' -or
+        $teacherOverviewAgent.clientPlatform -ne 'windows' -or
+        $unlicensedApple.StatusCode -ne 403 -or
+        $unlicensedAppleProblem.code -ne 'device_platform_not_licensed' -or
+        $unlicensedAppleProblem.requiredModule -ne 'agents-macos-ipados' -or
+        [string]::IsNullOrWhiteSpace($licensedAndroid.agentToken) -or
         $serverMetrics.totalAgents -lt 4 -or
         $serverMetrics.memoryTotalBytes -le 0 -or
         $documentStatus -ne 201 -or

@@ -197,6 +197,36 @@ São sincronizados HTTPS, limites do espelhamento, duração predefinida das aul
 
 O portal cloud é mantido no seu projeto de implantação próprio. Este repositório contém apenas o cliente da API no servidor Windows; as alterações de base de dados e do portal são entregues diretamente nesse projeto.
 
+### Módulos de agentes multiplataforma
+
+Todas as licenças base podem receber módulos anuais opcionais, faturados por escola:
+
+| Módulo | Preço anual | Disponibilidade |
+| --- | ---: | --- |
+| Agentes macOS/iPadOS | 200 € | Brevemente disponível |
+| Agentes Android | 200 € | Brevemente disponível |
+
+O preço do módulo é independente do plano base e é incluído como linha própria nas propostas. A indicação **Brevemente disponível** é apresentada no portal institucional e na proposta enquanto os agentes não forem publicados. Adicionar um módulo a uma proposta não o ativa automaticamente: a autorização só existe quando o módulo da escola passa ao estado `active` e está dentro das datas de validade.
+
+O servidor recebe os módulos ativos dentro da licença offline e guarda-os em `cloud-license.json`. Os identificadores estáveis são `agents-macos-ipados` e `agents-android`. O Windows continua incluído em todos os planos. Um agente macOS, iPadOS ou Android identifica a sua plataforma durante o registo e em cada atualização de capacidades. Sem o módulo respetivo, o servidor devolve HTTP 403 com o código `device_platform_not_licensed`, a plataforma e o módulo necessário, permitindo ao agente mostrar em Português, Inglês ou Espanhol que o licenciamento atual não autoriza esse dispositivo. A mesma verificação é aplicada a agentes já registados quando voltam a ligar.
+
+Exemplo do fragmento devolvido pela API Cloud dentro de `license`:
+
+```json
+{
+  "modules": [
+    {
+      "code": "agents-macos-ipados",
+      "active": true,
+      "valid_from": "2026-12-01",
+      "valid_until": "2027-11-30"
+    }
+  ]
+}
+```
+
+O servidor mantém esta decisão durante uma falha da Internet usando a última licença sincronizada. Se nunca tiver recebido uma licença válida, aceita apenas agentes Windows. Execute [docs/sql/2026-12-01-license-modules.sql](docs/sql/2026-12-01-license-modules.sql) na base SQL Server do portal para criar o catálogo, a disponibilidade para todos os planos, os módulos por escola, as linhas de proposta e o campo de plataforma dos dispositivos.
+
 A versão 0.9.0 acrescenta a tabela `active_room_routes` ao SQL Server do portal. Antes de instalar os novos servidores e agentes, execute `database/sql/2026-11-25_active_room_routes_sqlserver.sql` no projeto do portal ou aplique a migration Laravel `2026_11_25_000011_create_active_room_routes.php`.
 
 ## Atualizações dos servidores aprovadas pela escola

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using IWebClassroom.Contracts;
 using IWebClassroom.Server.Configuration;
 using Microsoft.Extensions.Options;
 
@@ -37,6 +38,29 @@ public sealed class CloudLicenseStore(
 
     public CloudLicenseState Snapshot() => _state;
 
+    public DevicePlatformLicenseDecision EvaluateDevicePlatform(string? platform)
+    {
+        var normalized = DevicePlatforms.Normalize(platform);
+        if (normalized is null)
+        {
+            return new DevicePlatformLicenseDecision(false, platform?.Trim() ?? string.Empty, null, "invalid_platform");
+        }
+
+        var requiredModule = DevicePlatforms.RequiredModule(normalized);
+        if (requiredModule is null)
+        {
+            return new DevicePlatformLicenseDecision(true, normalized, null, null);
+        }
+
+        var enabled = _state.License is { } license &&
+                      CloudLicenseModuleReader.IsEnabled(license, requiredModule, DateTimeOffset.UtcNow);
+        return new DevicePlatformLicenseDecision(
+            enabled,
+            normalized,
+            requiredModule,
+            enabled ? null : "device_platform_not_licensed");
+    }
+
     public async Task ApplyAsync(JsonElement? license, CancellationToken cancellationToken)
     {
         if (license is null || license.Value.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
@@ -73,3 +97,9 @@ public sealed record CloudLicenseState(JsonElement? License, DateTimeOffset? Rec
 {
     public static CloudLicenseState Empty { get; } = new(null, null);
 }
+
+public sealed record DevicePlatformLicenseDecision(
+    bool Allowed,
+    string Platform,
+    string? RequiredModule,
+    string? Code);
