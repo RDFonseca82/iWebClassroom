@@ -131,6 +131,17 @@ jobs:
           )
           xcodebuild "${args[@]}"
 
+      - name: Embed macOS entitlements in archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          macos_app="$RUNNER_TEMP/iWebClassroom-macOS.xcarchive/Products/Applications/iWebClassroom.app"
+          macos_entitlements="src/iWebClassroom.Apple/Sources/macOS/iWebClassroom-macOS.entitlements"
+          codesign --force --sign - --entitlements "$macos_entitlements" "$macos_app"
+          codesign --verify --strict "$macos_app"
+          signed_entitlements="$(codesign --display --entitlements :- "$macos_app" 2>&1)"
+          grep -q '<key>com.apple.security.app-sandbox</key>' <<< "$signed_entitlements"
+
       - name: Prepare export options
         shell: bash
         run: |
