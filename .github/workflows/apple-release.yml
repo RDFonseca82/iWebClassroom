@@ -122,8 +122,9 @@ jobs:
             -authenticationKeyID "$APP_STORE_CONNECT_KEY_ID"
             -authenticationKeyIssuerID "$APP_STORE_CONNECT_ISSUER_ID"
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID"
-            CODE_SIGN_STYLE=Automatic
+            CODE_SIGN_STYLE=Manual
             CODE_SIGN_IDENTITY="Apple Distribution"
+            PROVISIONING_PROFILE_SPECIFIER=""
             MARKETING_VERSION="$RELEASE_VERSION"
             CURRENT_PROJECT_VERSION="$RELEASE_BUILD_NUMBER"
             clean archive
