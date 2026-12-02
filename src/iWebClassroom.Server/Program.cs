@@ -690,13 +690,20 @@ app.MapPost("/api/v1/rooms/roam", async (
         return Results.Unauthorized();
     }
 
+    var platformLicense = agentRegistry.EvaluateDevicePlatform(roaming.ClientPlatform);
+    if (!platformLicense.Allowed)
+    {
+        return DevicePlatformLicenseProblem(request, platformLicense);
+    }
+
     var enrollment = await agentRegistry.EnrollRoamingAsync(new EnrollmentRequest(
         claims.MachineId,
         claims.ComputerName,
         AgentRole.Student,
         "PARTILHADO",
         string.Empty,
-        true), cancellationToken);
+        true,
+        roaming.ClientPlatform), cancellationToken);
     if (!agentRegistry.TryAuthenticate(enrollment.AgentId, enrollment.AgentToken, out var roamingAgent) || roamingAgent is null)
     {
         return Results.Problem(ApiText.Get(request, "RoamingUnavailable"), statusCode: StatusCodes.Status503ServiceUnavailable);

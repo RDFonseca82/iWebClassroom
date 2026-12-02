@@ -27,6 +27,8 @@ O projeto está preparado com estes valores:
 | Aplicação iPadOS e macOS | `app.iwebclassroom.agent` |
 | Extensão ReplayKit | `app.iwebclassroom.agent.broadcast` |
 | App Group partilhado | `group.app.iwebclassroom.agent` |
+| SKU App Store Connect | `IWEBCLASSROOM-APPLE` |
+| Apple ID numérico | `6840894875` |
 
 Não altere estes valores depois de publicar uma primeira versão. Se a Apple indicar que o
 identificador principal já está ocupado, pare antes de criar os registos e altere os três valores
@@ -91,8 +93,12 @@ O Team ID costuma ter dez caracteres e não é o mesmo que o Apple Account, o Ke
 5. Nome: `iWebClassroom`.
 6. Idioma principal: **Portuguese (Portugal)**.
 7. Bundle ID: selecione `app.iwebclassroom.agent`.
-8. SKU: use um valor interno permanente, por exemplo `IWEBCLASSROOM-AGENT-001`.
+8. SKU: `IWEBCLASSROOM-APPLE`.
 9. Crie o registo.
+
+O registo criado tem o Apple ID numérico `6840894875`. Este valor não é secreto e serve para
+identificar a aplicação em integrações futuras; a associação dos builds continua a ser feita pelo
+Bundle ID `app.iwebclassroom.agent`.
 
 Se o formulário permitir apenas uma plataforma inicialmente, crie o registo iOS com o Bundle ID
 indicado e adicione a plataforma macOS dentro da página da aplicação.

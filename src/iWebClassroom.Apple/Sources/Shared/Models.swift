@@ -30,6 +30,7 @@ struct EnrollmentRequest: Codable, Sendable {
     let classroomId: String
     let enrollmentCode: String
     let isShared: Bool
+    let clientPlatform: String
 }
 
 struct EnrollmentResponse: Codable, Sendable {
@@ -49,9 +50,9 @@ struct DisplayDescriptor: Codable, Hashable, Sendable {
 struct AgentCapabilitiesRequest: Codable, Sendable {
     let displays: [DisplayDescriptor]
     let displayName: String
-    let platform: String
-    let capabilities: [String]
     let clientVersion: String
+    let clientPlatform: String
+    let capabilities: [String]
 }
 
 struct AgentSummary: Codable, Sendable {
@@ -67,9 +68,9 @@ struct AgentSummary: Codable, Sendable {
     let isAssigned: Bool
     let sharedZone: String?
     let displays: [DisplayDescriptor]?
-    let platform: String?
-    let capabilities: [String]?
     let clientVersion: String?
+    let clientPlatform: String
+    let capabilities: [String]?
 }
 
 struct ResolveRoomRequest: Codable, Sendable {
@@ -79,6 +80,7 @@ struct ResolveRoomRequest: Codable, Sendable {
 
 struct RoamingJoinRequest: Codable, Sendable {
     let handoffToken: String
+    let clientPlatform: String
 }
 
 struct ResolveRoomResponse: Codable, Sendable {

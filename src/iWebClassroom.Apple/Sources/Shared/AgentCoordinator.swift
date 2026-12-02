@@ -103,7 +103,8 @@ final class AgentCoordinator: ObservableObject {
                     role: .student,
                     classroomId: "PENDENTE",
                     enrollmentCode: enrollmentCode,
-                    isShared: false
+                    isShared: false,
+                    clientPlatform: currentPlatform().rawValue
                 )
             )
             settings.serverURL = normalizedServerURL(trust.secureURL)
@@ -169,7 +170,10 @@ final class AgentCoordinator: ObservableObject {
                         delegateQueue: nil
                     )
                     let roamingAPI = AgentAPIClient(baseURL: trust.secureURL, session: session, settings: nil)
-                    let roaming = try await roamingAPI.roam(handoffToken: token)
+                    let roaming = try await roamingAPI.roam(
+                        handoffToken: token,
+                        clientPlatform: currentPlatform().rawValue
+                    )
                     var roamingSettings = settings
                     roamingSettings.serverURL = trust.secureURL.absoluteString
                     roamingSettings.agentId = roaming.enrollment.agentId
@@ -237,9 +241,9 @@ final class AgentCoordinator: ObservableObject {
             AgentCapabilitiesRequest(
                 displays: currentDisplays(),
                 displayName: activeSettings.displayName,
-                platform: currentPlatform().rawValue,
-                capabilities: AgentCapability.allCases.map(\.rawValue),
-                clientVersion: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.0"
+                clientVersion: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.0",
+                clientPlatform: currentPlatform().rawValue,
+                capabilities: AgentCapability.allCases.map(\.rawValue)
             )
         )
         await refreshProfile()

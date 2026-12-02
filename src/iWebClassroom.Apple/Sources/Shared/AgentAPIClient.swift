@@ -33,11 +33,11 @@ struct AgentAPIClient: Sendable {
         )
     }
 
-    func roam(handoffToken: String) async throws -> RoamingJoinResponse {
+    func roam(handoffToken: String, clientPlatform: String) async throws -> RoamingJoinResponse {
         try await send(
             "/api/v1/rooms/roam",
             method: "POST",
-            body: RoamingJoinRequest(handoffToken: handoffToken),
+            body: RoamingJoinRequest(handoffToken: handoffToken, clientPlatform: clientPlatform),
             authenticated: false,
             extraHeaders: ["X-Room-Handoff": handoffToken]
         )

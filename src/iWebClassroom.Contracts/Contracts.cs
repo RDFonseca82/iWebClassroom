@@ -84,7 +84,9 @@ public sealed record ResolveRoomResponse(
     string? HandoffToken,
     LessonSessionSummary? Lesson);
 
-public sealed record RoamingJoinRequest(string HandoffToken);
+public sealed record RoamingJoinRequest(
+    string HandoffToken,
+    string ClientPlatform = DevicePlatforms.Windows);
 
 public sealed record RoamingJoinResponse(
     string ServerUrl,
