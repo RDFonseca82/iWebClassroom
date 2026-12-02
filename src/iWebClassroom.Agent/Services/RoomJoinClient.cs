@@ -135,7 +135,7 @@ public sealed class RoomJoinClient
         client.DefaultRequestHeaders.AcceptLanguage.Add(new StringWithQualityHeaderValue(CultureInfo.CurrentUICulture.Name));
         using var response = await client.PostAsJsonAsync(
             "/api/v1/rooms/roam",
-            new RoamingJoinRequest(handoffToken),
+            new RoamingJoinRequest(handoffToken, DevicePlatforms.Windows),
             cancellationToken);
         if (!response.IsSuccessStatusCode)
         {

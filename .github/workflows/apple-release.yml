@@ -1,0 +1,196 @@
+name: Apple TestFlight release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: App version, for example 0.1.0
+        required: true
+        type: string
+      build_number:
+        description: Unique integer build number
+        required: true
+        type: string
+      upload_to_testflight:
+        description: Upload both platform builds to TestFlight
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apple-testflight-release
+  cancel-in-progress: false
+
+jobs:
+  archive-and-publish:
+    runs-on: macos-15
+    timeout-minutes: 90
+    environment: apple-production
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+      APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+      APP_STORE_CONNECT_PRIVATE_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY_BASE64 }}
+      RELEASE_VERSION: ${{ inputs.version }}
+      RELEASE_BUILD_NUMBER: ${{ inputs.build_number }}
+      UPLOAD_TO_TESTFLIGHT: ${{ inputs.upload_to_testflight }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate release inputs and secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
+            echo "version must use the form 1.2.3"
+            exit 1
+          }
+          [[ "$RELEASE_BUILD_NUMBER" =~ ^[1-9][0-9]*$ ]] || {
+            echo "build_number must be a positive integer"
+            exit 1
+          }
+          for name in APPLE_TEAM_ID APP_STORE_CONNECT_ISSUER_ID APP_STORE_CONNECT_KEY_ID APP_STORE_CONNECT_PRIVATE_KEY_BASE64; do
+            [[ -n "${!name}" ]] || {
+              echo "Missing GitHub environment secret: $name"
+              exit 1
+            }
+          done
+
+      - name: Show Apple toolchain
+        run: |
+          sw_vers
+          xcodebuild -version
+          swift --version
+
+      - name: Install XcodeGen
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+
+      - name: Prepare App Store Connect key
+        shell: bash
+        run: |
+          set -euo pipefail
+          key_path="$RUNNER_TEMP/AuthKey_$APP_STORE_CONNECT_KEY_ID.p8"
+          printf '%s' "$APP_STORE_CONNECT_PRIVATE_KEY_BASE64" | /usr/bin/base64 -D > "$key_path"
+          chmod 600 "$key_path"
+          echo "APPLE_API_KEY_PATH=$key_path" >> "$GITHUB_ENV"
+
+      - name: Generate Xcode project
+        working-directory: src/iWebClassroom.Apple
+        run: xcodegen generate --spec project.yml
+
+      - name: Archive iPadOS
+        working-directory: src/iWebClassroom.Apple
+        run: |
+          args=(
+            -project iWebClassroom.xcodeproj
+            -scheme iWebClassroom-iPadOS
+            -configuration Release
+            -destination 'generic/platform=iOS'
+            -archivePath "$RUNNER_TEMP/iWebClassroom-iPadOS.xcarchive"
+            -allowProvisioningUpdates
+            -authenticationKeyPath "$APPLE_API_KEY_PATH"
+            -authenticationKeyID "$APP_STORE_CONNECT_KEY_ID"
+            -authenticationKeyIssuerID "$APP_STORE_CONNECT_ISSUER_ID"
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID"
+            CODE_SIGN_STYLE=Automatic
+            MARKETING_VERSION="$RELEASE_VERSION"
+            CURRENT_PROJECT_VERSION="$RELEASE_BUILD_NUMBER"
+            clean archive
+          )
+          xcodebuild "${args[@]}"
+
+      - name: Archive macOS
+        working-directory: src/iWebClassroom.Apple
+        run: |
+          args=(
+            -project iWebClassroom.xcodeproj
+            -scheme iWebClassroom-macOS
+            -configuration Release
+            -destination 'generic/platform=macOS'
+            -archivePath "$RUNNER_TEMP/iWebClassroom-macOS.xcarchive"
+            -allowProvisioningUpdates
+            -authenticationKeyPath "$APPLE_API_KEY_PATH"
+            -authenticationKeyID "$APP_STORE_CONNECT_KEY_ID"
+            -authenticationKeyIssuerID "$APP_STORE_CONNECT_ISSUER_ID"
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID"
+            CODE_SIGN_STYLE=Automatic
+            MARKETING_VERSION="$RELEASE_VERSION"
+            CURRENT_PROJECT_VERSION="$RELEASE_BUILD_NUMBER"
+            clean archive
+          )
+          xcodebuild "${args[@]}"
+
+      - name: Prepare export options
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp src/iWebClassroom.Apple/ExportOptions-AppStore.plist "$RUNNER_TEMP/ExportOptions-iPadOS.plist"
+          cp src/iWebClassroom.Apple/ExportOptions-AppStore.plist "$RUNNER_TEMP/ExportOptions-macOS.plist"
+          destination=export
+          if [[ "$UPLOAD_TO_TESTFLIGHT" == "true" ]]; then
+            destination=upload
+          fi
+          for plist in "$RUNNER_TEMP/ExportOptions-iPadOS.plist" "$RUNNER_TEMP/ExportOptions-macOS.plist"; do
+            /usr/libexec/PlistBuddy -c "Set :teamID $APPLE_TEAM_ID" "$plist"
+            /usr/libexec/PlistBuddy -c "Set :destination $destination" "$plist"
+          done
+
+      - name: Export or upload iPadOS
+        run: |
+          args=(
+            -exportArchive
+            -archivePath "$RUNNER_TEMP/iWebClassroom-iPadOS.xcarchive"
+            -exportPath "$RUNNER_TEMP/export-iPadOS"
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions-iPadOS.plist"
+            -allowProvisioningUpdates
+            -authenticationKeyPath "$APPLE_API_KEY_PATH"
+            -authenticationKeyID "$APP_STORE_CONNECT_KEY_ID"
+            -authenticationKeyIssuerID "$APP_STORE_CONNECT_ISSUER_ID"
+          )
+          xcodebuild "${args[@]}"
+
+      - name: Export or upload macOS
+        run: |
+          args=(
+            -exportArchive
+            -archivePath "$RUNNER_TEMP/iWebClassroom-macOS.xcarchive"
+            -exportPath "$RUNNER_TEMP/export-macOS"
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions-macOS.plist"
+            -allowProvisioningUpdates
+            -authenticationKeyPath "$APPLE_API_KEY_PATH"
+            -authenticationKeyID "$APP_STORE_CONNECT_KEY_ID"
+            -authenticationKeyIssuerID "$APP_STORE_CONNECT_ISSUER_ID"
+          )
+          xcodebuild "${args[@]}"
+
+      - name: Upload signed iPadOS artifact
+        if: ${{ !inputs.upload_to_testflight }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: iWebClassroom-iPadOS-${{ inputs.version }}-${{ inputs.build_number }}
+          path: ${{ runner.temp }}/export-iPadOS
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload signed macOS artifact
+        if: ${{ !inputs.upload_to_testflight }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: iWebClassroom-macOS-${{ inputs.version }}-${{ inputs.build_number }}
+          path: ${{ runner.temp }}/export-macOS
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Remove private authentication key
+        if: always()
+        shell: bash
+        run: rm -f "${APPLE_API_KEY_PATH:-}"

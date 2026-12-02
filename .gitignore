@@ -23,9 +23,18 @@ appsettings.Local.json
 *.suo
 .DS_Store
 Thumbs.db
+*.xcresult
+*.xcarchive
+*.ipa
+*.p8
+*.p12
+*.mobileprovision
+*.provisionprofile
+src/iWebClassroom.Apple/iWebClassroom.xcodeproj/
 
 # Installer and release output
 *.msi
 *.msix
 *.nupkg
+*.pkg
 releases/*.json

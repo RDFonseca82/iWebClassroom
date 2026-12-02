@@ -96,7 +96,11 @@ public sealed class EnrollmentClient
                 displays,
                 Environment.MachineName,
                 typeof(EnrollmentClient).Assembly.GetName().Version?.ToString(),
-                DevicePlatforms.Windows),
+                DevicePlatforms.Windows,
+                [
+                    "show_message", "launch_application", "screen_share", "receive_screen",
+                    "student_view", "blackout", "show_media", "self_update", "teacher_console"
+                ]),
             cancellationToken);
         response.EnsureSuccessStatusCode();
     }
