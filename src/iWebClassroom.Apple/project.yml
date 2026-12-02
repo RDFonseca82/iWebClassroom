@@ -24,16 +24,18 @@ targets:
         excludes:
           - Info.plist
           - iWebClassroom-iPadOS.entitlements
-    info:
-      path: Sources/iPadOS/Info.plist
+      - path: Resources
     entitlements:
       path: Sources/iPadOS/iWebClassroom-iPadOS.entitlements
     settings:
       base:
+        INFOPLIST_FILE: Sources/iPadOS/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
         PRODUCT_BUNDLE_IDENTIFIER: app.iwebclassroom.agent
         PRODUCT_NAME: iWebClassroom
         TARGETED_DEVICE_FAMILY: "2"
         SUPPORTS_MACCATALYST: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     dependencies:
       - target: iWebClassroom-Broadcast
         embed: true
@@ -49,12 +51,12 @@ targets:
         excludes:
           - Info.plist
           - iWebClassroom-Broadcast.entitlements
-    info:
-      path: Sources/BroadcastUploadExtension/Info.plist
     entitlements:
       path: Sources/BroadcastUploadExtension/iWebClassroom-Broadcast.entitlements
     settings:
       base:
+        INFOPLIST_FILE: Sources/BroadcastUploadExtension/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
         PRODUCT_BUNDLE_IDENTIFIER: app.iwebclassroom.agent.broadcast
         PRODUCT_NAME: iWebClassroom Broadcast
         SKIP_INSTALL: YES
@@ -68,14 +70,16 @@ targets:
         excludes:
           - Info.plist
           - iWebClassroom-macOS.entitlements
-    info:
-      path: Sources/macOS/Info.plist
+      - path: Resources
     entitlements:
       path: Sources/macOS/iWebClassroom-macOS.entitlements
     settings:
       base:
+        INFOPLIST_FILE: Sources/macOS/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
         PRODUCT_BUNDLE_IDENTIFIER: app.iwebclassroom.agent
         PRODUCT_NAME: iWebClassroom
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
 schemes:
   iWebClassroom-iPadOS:
     build:
