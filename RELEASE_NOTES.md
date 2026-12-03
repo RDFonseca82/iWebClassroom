@@ -1,5 +1,9 @@
 ## Novidades
 
+- Novo perfil de licenciamento Cloud, limitado inicialmente a 60 computadores e com preço sob consulta no processo comercial.
+- O mesmo servidor passa a ser compilado como Servidor Local e Cloud Node, com serviços, pastas de dados, `UpgradeCode` e modos de licenciamento separados.
+- A pipeline compila e valida o MSI privado `iWebClassroom-CloudNode`, mas não o publica na release pública nem nas transferências das escolas.
+- A licença sincronizada identifica `deployment_mode`; instalações locais recusam licenças Cloud e o Cloud Node recusa licenças locais.
 - Preparada a infraestrutura para futuros agentes macOS/iPadOS e Android, com identificação da plataforma e módulos anuais opcionais de licenciamento.
 - O servidor local bloqueia agentes Apple ou Android sem o módulo ativo e devolve uma mensagem traduzida que identifica o módulo necessário; a última licença sincronizada continua válida offline.
 - O inventário enviado à Cloud passa a incluir a plataforma do dispositivo e foi acrescentado o SQL Server para catálogo, propostas e ativação dos módulos por escola.
@@ -14,6 +18,7 @@
 
 ## Correções técnicas
 
+- O endpoint de versão e o `health check` identificam agora o perfil de produto e o modo de alojamento em execução.
 - A captura das miniaturas passou a ser executada no contexto gráfico correto do Windows.
 - A consulta do estado da aula e restantes pedidos recorrentes usam limites independentes por agente, evitando bloqueios HTTP 429 em escolas com muitos computadores.
 - Os documentos da aula sobrevivem a um reinício do serviço local e são eliminados automaticamente quando a aula termina.

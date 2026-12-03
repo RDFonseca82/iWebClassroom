@@ -1,6 +1,6 @@
 # iWebClassroom
 
-Plataforma de gestão de sala de aula com servidor local Windows e agentes para Windows, macOS e iPadOS. Uma escola executa um ou mais servidores locais e instala a mesma aplicação de agente nos equipamentos de professores e alunos.
+Plataforma de gestão de sala de aula com servidor Windows local ou alojado e agentes para Windows, macOS e iPadOS. Uma escola pode executar um ou mais servidores locais ou contratar o plano Cloud, limitado inicialmente a 60 computadores, sem instalar um servidor próprio.
 
 ## Estado atual
 
@@ -124,6 +124,39 @@ Para instalar as tabelas no SQL Server do portal, execute [docs/sql/2026-11-27-s
 | `iWebClassroom.Apple` | aplicação SwiftUI para professor ou aluno em macOS/iPadOS e extensão ReplayKit |
 | `iWebClassroom.Contracts` | contratos partilhados e protocolo de comandos |
 | `iWebClassroom.Updater` | instalador auxiliar que valida e aplica atualizações assinadas |
+
+O projeto `iWebClassroom.Server` é compilado com dois perfis imutáveis: `Local` e
+`CloudNode`. Não existem duas aplicações servidor nem é possível transformar o
+MSI público num Cloud Node por configuração. Cada perfil tem nome de serviço,
+pasta de dados e identidade de licenciamento próprios.
+
+## Plano Cloud e separação dos instaladores
+
+O plano **Cloud** destina-se a escolas sem condições para manter um servidor
+local. Inclui até 60 computadores e, nesta primeira fase, herda provisoriamente
+as funcionalidades do Professional. O preço fica **sob consulta** e é registado
+na proposta comercial; os módulos macOS/iPadOS e Android continuam opcionais.
+
+São produzidos dois MSI de servidor a partir do mesmo código:
+
+| Instalador | Serviço Windows | Dados | Distribuição |
+| --- | --- | --- | --- |
+| `iWebClassroom-Server-<versão>-win-x64.msi` | `iWebClassroom.Server` | `C:\ProgramData\iWebClassroom\Server` | Público para administradores escolares |
+| `iWebClassroom-CloudNode-<versão>-win-x64.msi` | `iWebClassroom.CloudNode` | `C:\ProgramData\iWebClassroom\CloudNode` | Privado, apenas para operadores iWebClassroom |
+
+Os dois pacotes usam `UpgradeCode` diferentes. O Servidor Local aceita apenas
+licenças com `deployment_mode=local`; o Cloud Node aceita apenas licenças com
+`deployment_mode=cloud`. O MSI do Cloud Node é compilado e validado pela pipeline,
+mas fica em `artifacts/private` e não é anexado à release pública nem apresentado
+na página de transferências das escolas.
+
+O Cloud Node continua self-contained e usa Kestrel, sem exigir IIS. A separação
+de produto, serviço, dados e licenciamento fica concluída nesta fase. O
+aprovisionamento automático de vários tenants isolados por processo, o
+encaminhamento HTTPS de `srv01.iwebclassroom.app` e a gestão automática do
+certificado Let's Encrypt constituem a fase seguinte antes da entrada em produção
+multi-escola. Até essa fase estar concluída, o pacote privado não deve ser
+instalado em produção nem disponibilizado a escolas.
 
 O desenvolvimento Apple pode ser administrado integralmente a partir de Windows: os workflows
 GitHub usam runners macOS para gerar o projeto Xcode, compilar, assinar e enviar para TestFlight.
@@ -258,12 +291,17 @@ Os endpoints autenticados da Cloud continuam a autorizar apenas a versão aprova
 
 ## Instaladores Windows
 
-Cada release produz dois MSI self-contained, sem necessidade de instalar previamente o .NET:
+Cada release pública produz dois MSI self-contained, sem necessidade de instalar previamente o .NET:
 
 - `iWebClassroom-Agent-<versão>-win-x64.msi`
 - `iWebClassroom-Server-<versão>-win-x64.msi`
 
 Os administradores de escola podem descarregar estes ficheiros no portal Cloud em **Escola → Transferências**, onde também encontram os comandos de instalação normal, silenciosa, para computadores partilhados e para salas fixas.
+
+A mesma compilação cria ainda o MSI privado do Cloud Node em
+`artifacts/private`. Os padrões `artifacts/*.msi` e `artifacts/*.zip` usados na
+GitHub Release não percorrem essa subpasta, evitando a publicação acidental do
+instalador alojado no repositório público.
 
 O primeiro ecrã do instalador permite escolher Português de Portugal, Inglês ou Espanhol. A partir daí, todos os textos são apresentados apenas no idioma escolhido. No servidor, a escolha define ainda o idioma inicial das consolas. No agente é pedido apenas o endereço HTTPS do servidor local; o nome comunicado ao servidor e à Cloud é sempre o `hostname` do próprio computador Windows. Em cada ligação, o agente volta a confirmar esse nome, corrigindo automaticamente registos antigos que tenham ficado com o nome do servidor local.
 
@@ -321,7 +359,7 @@ O MSI do servidor instala ainda `iWebClassroom.Server.Tray`, iniciado quando um 
 ./scripts/build-release.ps1 -Version 1.0.0
 ```
 
-O resultado fica em `artifacts/`, incluindo os MSI, ZIP e manifestos de atualização. Os scripts `install-server.ps1` e `install-agent.ps1` continuam disponíveis como alternativa para instalações a partir dos ZIP.
+O resultado fica em `artifacts/`, incluindo os MSI, ZIP e manifestos públicos. O Cloud Node fica em `artifacts/private/`. Os scripts `install-server.ps1` e `install-agent.ps1` continuam disponíveis como alternativa para instalações a partir dos ZIP.
 
 Para assinar os MSI com um certificado já instalado no armazém do Windows:
 

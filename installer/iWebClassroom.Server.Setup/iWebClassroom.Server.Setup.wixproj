@@ -3,10 +3,32 @@
     <AcceptEula>wix7</AcceptEula>
     <InstallerPlatform>x64</InstallerPlatform>
     <OutputType>Package</OutputType>
-    <OutputName>iWebClassroom-Server-$(ProductVersion)-win-x64</OutputName>
+    <InstallerFlavor Condition="'$(InstallerFlavor)' == ''">Local</InstallerFlavor>
+    <OutputName Condition="'$(InstallerFlavor)' == 'Local'">iWebClassroom-Server-$(ProductVersion)-win-x64</OutputName>
+    <OutputName Condition="'$(InstallerFlavor)' == 'CloudNode'">iWebClassroom-CloudNode-$(ProductVersion)-win-x64</OutputName>
     <ProductVersion Condition="'$(ProductVersion)' == ''">1.0.0</ProductVersion>
     <PublishDir Condition="'$(PublishDir)' == ''">$(MSBuildThisFileDirectory)..\..\artifacts\server</PublishDir>
-    <DefineConstants>ProductVersion=$(ProductVersion);PublishDir=$(PublishDir);InstallerSourceDir=$(MSBuildProjectDirectory)</DefineConstants>
+    <ProductName Condition="'$(InstallerFlavor)' == 'Local'">iWebClassroom Server</ProductName>
+    <ProductName Condition="'$(InstallerFlavor)' == 'CloudNode'">iWebClassroom Cloud Node</ProductName>
+    <PackageId Condition="'$(InstallerFlavor)' == 'Local'">IWebClassroom.Server</PackageId>
+    <PackageId Condition="'$(InstallerFlavor)' == 'CloudNode'">IWebClassroom.CloudNode</PackageId>
+    <UpgradeCode Condition="'$(InstallerFlavor)' == 'Local'">{F68834C1-FCB7-4825-A6AA-E9B96E3F897D}</UpgradeCode>
+    <UpgradeCode Condition="'$(InstallerFlavor)' == 'CloudNode'">{2E19FE61-1237-4F86-96DF-26FF1632048B}</UpgradeCode>
+    <ServiceName Condition="'$(InstallerFlavor)' == 'Local'">iWebClassroom.Server</ServiceName>
+    <ServiceName Condition="'$(InstallerFlavor)' == 'CloudNode'">iWebClassroom.CloudNode</ServiceName>
+    <ServiceDescription Condition="'$(InstallerFlavor)' == 'Local'">iWebClassroom local classroom management server</ServiceDescription>
+    <ServiceDescription Condition="'$(InstallerFlavor)' == 'CloudNode'">iWebClassroom managed cloud classroom node</ServiceDescription>
+    <InstallDirectoryName Condition="'$(InstallerFlavor)' == 'Local'">Server</InstallDirectoryName>
+    <InstallDirectoryName Condition="'$(InstallerFlavor)' == 'CloudNode'">CloudNode</InstallDirectoryName>
+    <DataDirectoryName Condition="'$(InstallerFlavor)' == 'Local'">Server</DataDirectoryName>
+    <DataDirectoryName Condition="'$(InstallerFlavor)' == 'CloudNode'">CloudNode</DataDirectoryName>
+    <RegistryProductName Condition="'$(InstallerFlavor)' == 'Local'">Server</RegistryProductName>
+    <RegistryProductName Condition="'$(InstallerFlavor)' == 'CloudNode'">CloudNode</RegistryProductName>
+    <IncludeTray Condition="'$(InstallerFlavor)' == 'Local'">1</IncludeTray>
+    <IncludeTray Condition="'$(InstallerFlavor)' == 'CloudNode'">0</IncludeTray>
+    <SettingsFile Condition="'$(InstallerFlavor)' == 'Local'">$(MSBuildProjectDirectory)\appsettings.Installer.json</SettingsFile>
+    <SettingsFile Condition="'$(InstallerFlavor)' == 'CloudNode'">$(MSBuildProjectDirectory)\appsettings.CloudNode.json</SettingsFile>
+    <DefineConstants>ProductVersion=$(ProductVersion);PublishDir=$(PublishDir);InstallerSourceDir=$(MSBuildProjectDirectory);ProductName=$(ProductName);PackageId=$(PackageId);UpgradeCode=$(UpgradeCode);ServiceName=$(ServiceName);ServiceDescription=$(ServiceDescription);InstallDirectoryName=$(InstallDirectoryName);DataDirectoryName=$(DataDirectoryName);RegistryProductName=$(RegistryProductName);IncludeTray=$(IncludeTray);SettingsFile=$(SettingsFile)</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="WixToolset.Util.wixext" Version="7.0.1" />

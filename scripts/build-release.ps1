@@ -26,17 +26,21 @@ if (Test-Path -LiteralPath $artifactsRoot) {
 
 $agentOutput = Join-Path $artifactsRoot 'agent'
 $serverOutput = Join-Path $artifactsRoot 'server'
+$cloudNodeOutput = Join-Path $artifactsRoot 'cloud-node'
+$privateArtifactsRoot = Join-Path $artifactsRoot 'private'
 $serverTrayOutput = Join-Path $artifactsRoot 'server-tray'
 $updaterOutput = Join-Path $artifactsRoot 'updater'
 $installerBuildRoot = Join-Path $artifactsRoot 'installer-build'
-New-Item -ItemType Directory -Path $agentOutput, $serverOutput, $serverTrayOutput, $updaterOutput, $installerBuildRoot | Out-Null
+New-Item -ItemType Directory -Path $agentOutput, $serverOutput, $cloudNodeOutput, $privateArtifactsRoot, $serverTrayOutput, $updaterOutput, $installerBuildRoot | Out-Null
 
 & $dotnet publish (Join-Path $repositoryRoot 'src\iWebClassroom.Updater\iWebClassroom.Updater.csproj') -c Release -r $Runtime --self-contained true -p:Version=$Version -p:NuGetAudit=false -o $updaterOutput
 if ($LASTEXITCODE -ne 0) { throw 'Publishing the updater failed.' }
 & $dotnet publish (Join-Path $repositoryRoot 'src\iWebClassroom.Agent\iWebClassroom.Agent.csproj') -c Release -r $Runtime --self-contained true -p:Version=$Version -p:NuGetAudit=false -o $agentOutput
 if ($LASTEXITCODE -ne 0) { throw 'Publishing the agent failed.' }
-& $dotnet publish (Join-Path $repositoryRoot 'src\iWebClassroom.Server\iWebClassroom.Server.csproj') -c Release -r $Runtime --self-contained true -p:Version=$Version -p:NuGetAudit=false -o $serverOutput
+& $dotnet publish (Join-Path $repositoryRoot 'src\iWebClassroom.Server\iWebClassroom.Server.csproj') -c Release -r $Runtime --self-contained true -p:Version=$Version -p:ProductFlavor=Local -p:NuGetAudit=false -o $serverOutput
 if ($LASTEXITCODE -ne 0) { throw 'Publishing the server failed.' }
+& $dotnet publish (Join-Path $repositoryRoot 'src\iWebClassroom.Server\iWebClassroom.Server.csproj') -c Release -r $Runtime --self-contained true -p:Version=$Version -p:ProductFlavor=CloudNode -p:NuGetAudit=false -o $cloudNodeOutput
+if ($LASTEXITCODE -ne 0) { throw 'Publishing the cloud node failed.' }
 & $dotnet publish (Join-Path $repositoryRoot 'src\iWebClassroom.Server.Tray\iWebClassroom.Server.Tray.csproj') -c Release -r $Runtime --self-contained true -p:Version=$Version -p:NuGetAudit=false -o $serverTrayOutput
 if ($LASTEXITCODE -ne 0) { throw 'Publishing the server tray application failed.' }
 Copy-Item -Path (Join-Path $serverTrayOutput '*') -Destination $serverOutput -Recurse -Force
@@ -52,27 +56,36 @@ foreach ($name in $updaterFiles) {
     if (-not (Test-Path -LiteralPath $source)) { throw "Missing updater output: $source" }
     Copy-Item -LiteralPath $source -Destination $agentOutput -Force
     Copy-Item -LiteralPath $source -Destination $serverOutput -Force
+    Copy-Item -LiteralPath $source -Destination $cloudNodeOutput -Force
 }
 
 Compress-Archive -Path (Join-Path $agentOutput '*') -DestinationPath (Join-Path $artifactsRoot "iWebClassroom-Agent-$Version-$Runtime.zip") -CompressionLevel Optimal
 Compress-Archive -Path (Join-Path $serverOutput '*') -DestinationPath (Join-Path $artifactsRoot "iWebClassroom-Server-$Version-$Runtime.zip") -CompressionLevel Optimal
+Compress-Archive -Path (Join-Path $cloudNodeOutput '*') -DestinationPath (Join-Path $privateArtifactsRoot "iWebClassroom-CloudNode-$Version-$Runtime.zip") -CompressionLevel Optimal
 
 $agentInstallerOutput = Join-Path $installerBuildRoot 'agent'
 $serverInstallerOutput = Join-Path $installerBuildRoot 'server'
+$cloudNodeInstallerOutput = Join-Path $installerBuildRoot 'cloud-node'
 & $dotnet build (Join-Path $repositoryRoot 'installer\iWebClassroom.Agent.Setup\iWebClassroom.Agent.Setup.wixproj') -t:Rebuild -c Release -p:ProductVersion=$Version -p:PublishDir=$agentOutput -p:OutputPath=$agentInstallerOutput -p:NuGetAudit=false
 if ($LASTEXITCODE -ne 0) { throw 'Building the agent MSI failed.' }
-& $dotnet build (Join-Path $repositoryRoot 'installer\iWebClassroom.Server.Setup\iWebClassroom.Server.Setup.wixproj') -t:Rebuild -c Release -p:ProductVersion=$Version -p:PublishDir=$serverOutput -p:OutputPath=$serverInstallerOutput -p:NuGetAudit=false
+& $dotnet build (Join-Path $repositoryRoot 'installer\iWebClassroom.Server.Setup\iWebClassroom.Server.Setup.wixproj') -t:Rebuild -c Release -p:InstallerFlavor=Local -p:ProductVersion=$Version -p:PublishDir=$serverOutput -p:OutputPath=$serverInstallerOutput -p:NuGetAudit=false
 if ($LASTEXITCODE -ne 0) { throw 'Building the server MSI failed.' }
+& $dotnet build (Join-Path $repositoryRoot 'installer\iWebClassroom.Server.Setup\iWebClassroom.Server.Setup.wixproj') -t:Rebuild -c Release -p:InstallerFlavor=CloudNode -p:ProductVersion=$Version -p:PublishDir=$cloudNodeOutput -p:OutputPath=$cloudNodeInstallerOutput -p:NuGetAudit=false
+if ($LASTEXITCODE -ne 0) { throw 'Building the private cloud node MSI failed.' }
 
 $agentInstaller = Join-Path $artifactsRoot "iWebClassroom-Agent-$Version-win-x64.msi"
 $serverInstaller = Join-Path $artifactsRoot "iWebClassroom-Server-$Version-win-x64.msi"
+$cloudNodeInstaller = Join-Path $privateArtifactsRoot "iWebClassroom-CloudNode-$Version-win-x64.msi"
 $agentInstallerSource = Join-Path $agentInstallerOutput (Split-Path -Leaf $agentInstaller)
 $serverInstallerSource = Join-Path $serverInstallerOutput (Split-Path -Leaf $serverInstaller)
+$cloudNodeInstallerSource = Join-Path $cloudNodeInstallerOutput (Split-Path -Leaf $cloudNodeInstaller)
 if (-not (Test-Path -LiteralPath $agentInstallerSource)) { throw "Missing agent installer: $agentInstallerSource" }
 if (-not (Test-Path -LiteralPath $serverInstallerSource)) { throw "Missing server installer: $serverInstallerSource" }
+if (-not (Test-Path -LiteralPath $cloudNodeInstallerSource)) { throw "Missing cloud node installer: $cloudNodeInstallerSource" }
 Copy-Item -LiteralPath $agentInstallerSource -Destination $agentInstaller -Force
 Copy-Item -LiteralPath $serverInstallerSource -Destination $serverInstaller -Force
-$installerFiles = @($agentInstaller, $serverInstaller)
+Copy-Item -LiteralPath $cloudNodeInstallerSource -Destination $cloudNodeInstaller -Force
+$installerFiles = @($agentInstaller, $serverInstaller, $cloudNodeInstaller)
 
 function Get-MsiPayloadStatistics {
     param([Parameter(Mandatory)] [string]$Path)
@@ -125,6 +138,8 @@ function Assert-MsiPayload {
 Assert-MsiPayload -InstallerPath $agentInstaller -PublishPath $agentOutput
 $serverSettingsTemplate = Join-Path $repositoryRoot 'installer\iWebClassroom.Server.Setup\appsettings.Installer.json'
 Assert-MsiPayload -InstallerPath $serverInstaller -PublishPath $serverOutput -AdditionalFileCount 1 -AdditionalBytes (Get-Item -LiteralPath $serverSettingsTemplate).Length
+$cloudNodeSettingsTemplate = Join-Path $repositoryRoot 'installer\iWebClassroom.Server.Setup\appsettings.CloudNode.json'
+Assert-MsiPayload -InstallerPath $cloudNodeInstaller -PublishPath $cloudNodeOutput -AdditionalFileCount 1 -AdditionalBytes (Get-Item -LiteralPath $cloudNodeSettingsTemplate).Length
 
 if (-not [string]::IsNullOrWhiteSpace($SigningCertificateThumbprint)) {
     $normalizedThumbprint = $SigningCertificateThumbprint.Replace(' ', '')
@@ -159,3 +174,4 @@ $releaseSummary = if (Test-Path -LiteralPath $releaseNotesPath) {
 } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $artifactsRoot 'server-stable.json') -Encoding UTF8
 
 Write-Host "Release artifacts created in $artifactsRoot"
+Write-Host "Private Cloud Node artifacts created in $privateArtifactsRoot and deliberately excluded from public release uploads."

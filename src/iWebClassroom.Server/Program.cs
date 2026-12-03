@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text.Json;
 using System.Threading.RateLimiting;
+using IWebClassroom.Server;
 using IWebClassroom.Contracts;
 using IWebClassroom.Server.Configuration;
 using IWebClassroom.Server.Hubs;
@@ -16,10 +17,10 @@ using Microsoft.Extensions.Options;
 var builder = WindowsServiceHelpers.IsWindowsService()
     ? WebApplication.CreateBuilder(new WebApplicationOptions { Args = args, ContentRootPath = AppContext.BaseDirectory })
     : WebApplication.CreateBuilder(args);
-builder.Host.UseWindowsService(options => options.ServiceName = "iWebClassroom.Server");
+builder.Host.UseWindowsService(options => options.ServiceName = ServerProduct.ServiceName);
 builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: true);
 builder.Configuration.AddJsonFile(
-    Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "iWebClassroom", "Server", "appsettings.Local.json"),
+    Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "iWebClassroom", ServerProduct.DataDirectoryName, "appsettings.Local.json"),
     optional: true,
     reloadOnChange: true);
 builder.Configuration.AddEnvironmentVariables();
@@ -238,12 +239,16 @@ app.MapGet("/health", () => Results.Ok(new
 {
     status = "healthy",
     version = Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "0.0.0",
+    productFlavor = ServerProduct.Flavor,
+    deploymentMode = ServerProduct.DeploymentMode,
     utc = DateTimeOffset.UtcNow
 }));
 
 app.MapGet("/api/v1/version", () => Results.Ok(new
 {
-    version = Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "0.0.0"
+    version = Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "0.0.0",
+    productFlavor = ServerProduct.Flavor,
+    deploymentMode = ServerProduct.DeploymentMode
 }));
 
 app.MapGet("/api/v1/certificate/root", async (
@@ -1881,7 +1886,12 @@ static IResult DevicePlatformLicenseProblem(HttpRequest request, DevicePlatformL
         ["requiredModule"] = decision.RequiredModule
     };
     return Results.Problem(
-        detail: ApiText.Get(request, decision.Code == "invalid_platform" ? "InvalidPlatform" : "DevicePlatformNotLicensed"),
+        detail: ApiText.Get(request, decision.Code switch
+        {
+            "invalid_platform" => "InvalidPlatform",
+            "deployment_mode_mismatch" => "DeploymentModeMismatch",
+            _ => "DevicePlatformNotLicensed"
+        }),
         statusCode: StatusCodes.Status403Forbidden,
         title: ApiText.Get(request, "LicenseRequired"),
         extensions: extensions);

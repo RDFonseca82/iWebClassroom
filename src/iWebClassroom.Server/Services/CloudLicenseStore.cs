@@ -1,5 +1,6 @@
 using System.Text.Json;
 using IWebClassroom.Contracts;
+using IWebClassroom.Server;
 using IWebClassroom.Server.Configuration;
 using Microsoft.Extensions.Options;
 
@@ -46,6 +47,11 @@ public sealed class CloudLicenseStore(
             return new DevicePlatformLicenseDecision(false, platform?.Trim() ?? string.Empty, null, "invalid_platform");
         }
 
+        if (!IsDeploymentCompatible())
+        {
+            return new DevicePlatformLicenseDecision(false, normalized, null, "deployment_mode_mismatch");
+        }
+
         var requiredModule = DevicePlatforms.RequiredModule(normalized);
         if (requiredModule is null)
         {
@@ -59,6 +65,24 @@ public sealed class CloudLicenseStore(
             normalized,
             requiredModule,
             enabled ? null : "device_platform_not_licensed");
+    }
+
+    public bool IsDeploymentCompatible()
+    {
+        if (_state.License is not { } license ||
+            license.ValueKind != JsonValueKind.Object ||
+            !license.TryGetProperty("payload", out var payload) ||
+            payload.ValueKind != JsonValueKind.Object ||
+            !payload.TryGetProperty("deployment_mode", out var deploymentMode))
+        {
+            // Leases created before deployment modes are local-server leases.
+            return !ServerProduct.IsCloudNode;
+        }
+
+        return string.Equals(
+            deploymentMode.GetString()?.Trim(),
+            ServerProduct.DeploymentMode,
+            StringComparison.OrdinalIgnoreCase);
     }
 
     public async Task ApplyAsync(JsonElement? license, CancellationToken cancellationToken)
