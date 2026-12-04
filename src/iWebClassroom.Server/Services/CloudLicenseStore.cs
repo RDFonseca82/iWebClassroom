@@ -115,6 +115,7 @@ public sealed class CloudLicenseStore(
         var directory = Path.IsPathRooted(configuredPath) ? configuredPath : Path.Combine(root, configuredPath);
         return Path.Combine(directory, "cloud-license.json");
     }
+
 }
 
 public sealed record CloudLicenseState(JsonElement? License, DateTimeOffset? ReceivedAtUtc)

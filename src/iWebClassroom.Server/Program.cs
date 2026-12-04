@@ -1911,7 +1911,6 @@ static Dictionary<string, string[]> ValidateEnrollment(HttpRequest httpRequest, 
     {
         errors[nameof(request.Role)] = [ApiText.Get(httpRequest, "InvalidRole")];
     }
-
     return errors;
 }
 

@@ -2,7 +2,7 @@ name: build
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'codex/**']
     tags: ['v*']
   pull_request:
     branches: [main]
@@ -27,6 +27,44 @@ jobs:
       - name: Smoke test
         shell: pwsh
         run: ./scripts/smoke-test.ps1
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: '8.13'
+      - name: Build Android agent
+        shell: pwsh
+        run: |
+          $output = & gradle -p android/iWebClassroom.Agent :app:assembleDebug --console=plain 2>&1
+          $exitCode = $LASTEXITCODE
+          $output | ForEach-Object { Write-Host $_ }
+          if ($exitCode -ne 0) {
+            $diagnostic = ($output | Select-Object -Last 80 | ForEach-Object { $_.ToString().Replace('%', '%25') }) -join '%0A'
+            Write-Host "::error title=Android build failed::$diagnostic"
+            exit $exitCode
+          }
+      - name: Validate signed Android release
+        if: github.ref == 'refs/heads/codex/android-agent'
+        shell: pwsh
+        env:
+          ANDROID_SIGNING_KEY_BASE64: ${{ secrets.ANDROID_SIGNING_KEY_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          $env:ANDROID_KEYSTORE_PATH = Join-Path $env:RUNNER_TEMP 'iwebclassroom-android-validation.jks'
+          [IO.File]::WriteAllBytes(
+            $env:ANDROID_KEYSTORE_PATH,
+            [Convert]::FromBase64String($env:ANDROID_SIGNING_KEY_BASE64)
+          )
+          try {
+            ./scripts/build-android-release.ps1 -Version 0.15.0
+          }
+          finally {
+            Remove-Item -LiteralPath $env:ANDROID_KEYSTORE_PATH -Force -ErrorAction SilentlyContinue
+          }
       - name: Create Windows artifacts
         if: startsWith(github.ref, 'refs/tags/v')
         id: release_artifacts
@@ -50,6 +88,30 @@ jobs:
             }
           }
           ./scripts/build-release.ps1 -Version $version -SigningCertificateThumbprint $thumbprint
+      - name: Create signed Android artifact
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          ANDROID_SIGNING_KEY_BASE64: ${{ secrets.ANDROID_SIGNING_KEY_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:ANDROID_SIGNING_KEY_BASE64)) {
+            throw 'ANDROID_SIGNING_KEY_BASE64 is required to publish an installable APK.'
+          }
+          $env:ANDROID_KEYSTORE_PATH = Join-Path $env:RUNNER_TEMP 'iwebclassroom-android-release.jks'
+          [IO.File]::WriteAllBytes(
+            $env:ANDROID_KEYSTORE_PATH,
+            [Convert]::FromBase64String($env:ANDROID_SIGNING_KEY_BASE64)
+          )
+          try {
+            $version = '${{ github.ref_name }}'.TrimStart('v')
+            ./scripts/build-android-release.ps1 -Version $version
+          }
+          finally {
+            Remove-Item -LiteralPath $env:ANDROID_KEYSTORE_PATH -Force -ErrorAction SilentlyContinue
+          }
       - name: Upload build artifacts
         if: startsWith(github.ref, 'refs/tags/v')
         uses: actions/upload-artifact@v4
@@ -58,6 +120,7 @@ jobs:
           path: |
             artifacts/*.zip
             artifacts/*.msi
+            artifacts/*.apk
             artifacts/*-stable.json
       - name: Publish GitHub release
         if: startsWith(github.ref, 'refs/tags/v')
@@ -68,7 +131,7 @@ jobs:
           $tag = '${{ github.ref_name }}'
           gh release create $tag --draft --title "iWebClassroom $tag" --notes-file RELEASE_NOTES.md
           try {
-            gh release upload $tag artifacts/*.zip artifacts/*.msi artifacts/*-stable.json
+            gh release upload $tag artifacts/*.zip artifacts/*.msi artifacts/*.apk artifacts/*-stable.json
             gh release edit $tag --draft=false
           }
           catch {
