@@ -51,8 +51,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.rdfonseca.iwebclassroom.agent.data.AgentConfiguration
-import com.rdfonseca.iwebclassroom.agent.data.AgentPreferences
+import com.rdfonseca.iwebclassroom.agent.storage.AgentConfiguration
+import com.rdfonseca.iwebclassroom.agent.storage.AgentPreferences
 import com.rdfonseca.iwebclassroom.agent.network.AgentApi
 import com.rdfonseca.iwebclassroom.agent.network.CertificateTrust
 import com.rdfonseca.iwebclassroom.agent.protocol.EnrollmentRequest

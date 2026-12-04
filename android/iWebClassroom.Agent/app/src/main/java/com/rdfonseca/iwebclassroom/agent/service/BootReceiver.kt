@@ -3,7 +3,7 @@ package com.rdfonseca.iwebclassroom.agent.service
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import com.rdfonseca.iwebclassroom.agent.data.AgentPreferences
+import com.rdfonseca.iwebclassroom.agent.storage.AgentPreferences
 
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
