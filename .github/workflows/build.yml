@@ -35,7 +35,16 @@ jobs:
         with:
           gradle-version: '8.13'
       - name: Build Android agent
-        run: gradle -p android/iWebClassroom.Agent :app:assembleDebug
+        shell: pwsh
+        run: |
+          $output = & gradle -p android/iWebClassroom.Agent :app:assembleDebug --console=plain 2>&1
+          $exitCode = $LASTEXITCODE
+          $output | ForEach-Object { Write-Host $_ }
+          if ($exitCode -ne 0) {
+            $diagnostic = ($output | Select-Object -Last 80 | ForEach-Object { $_.ToString().Replace('%', '%25') }) -join '%0A'
+            Write-Host "::error title=Android build failed::$diagnostic"
+            exit $exitCode
+          }
       - name: Create Windows artifacts
         if: startsWith(github.ref, 'refs/tags/v')
         id: release_artifacts
