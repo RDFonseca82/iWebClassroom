@@ -1,0 +1,83 @@
+package com.rdfonseca.iwebclassroom.agent.network
+
+import com.google.gson.Gson
+import com.rdfonseca.iwebclassroom.agent.data.AgentConfiguration
+import com.rdfonseca.iwebclassroom.agent.protocol.AgentProfile
+import com.rdfonseca.iwebclassroom.agent.protocol.EnrollmentRequest
+import com.rdfonseca.iwebclassroom.agent.protocol.EnrollmentResponse
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.net.URI
+
+class AgentApi {
+    private val gson = Gson()
+
+    suspend fun enroll(
+        serverInput: String,
+        certificate: ByteArray,
+        request: EnrollmentRequest
+    ): Pair<String, EnrollmentResponse> = withContext(Dispatchers.IO) {
+        val serverUrl = normalizeServerUrl(serverInput)
+        val client = client(certificate)
+        val httpRequest = Request.Builder()
+            .url("$serverUrl/api/v1/enrollment")
+            .post(gson.toJson(request).toRequestBody(JSON))
+            .header("Accept-Language", "pt-PT")
+            .build()
+        client.newCall(httpRequest).execute().use { response ->
+            val body = response.body?.string().orEmpty()
+            if (!response.isSuccessful) {
+                throw IllegalStateException(readError(body, response.code))
+            }
+            serverUrl to gson.fromJson(body, EnrollmentResponse::class.java)
+        }
+    }
+
+    suspend fun profile(configuration: AgentConfiguration): AgentProfile = withContext(Dispatchers.IO) {
+        val request = authenticated(configuration, "/api/v1/agent/profile").get().build()
+        client(configuration.certificate).newCall(request).execute().use { response ->
+            val body = response.body?.string().orEmpty()
+            if (!response.isSuccessful) throw IllegalStateException(readError(body, response.code))
+            gson.fromJson(body, AgentProfile::class.java)
+        }
+    }
+
+    fun authenticated(configuration: AgentConfiguration, path: String): Request.Builder =
+        Request.Builder()
+            .url(configuration.serverUrl + path)
+            .header("X-Agent-Id", configuration.agentId)
+            .header("X-Agent-Token", configuration.agentToken)
+            .header("Accept-Language", "pt-PT")
+
+    fun client(certificate: ByteArray): OkHttpClient {
+        val tls = CertificateTrust.create(certificate)
+        return OkHttpClient.Builder()
+            .sslSocketFactory(tls.socketFactory, tls.trustManager)
+            .build()
+    }
+
+    companion object {
+        val JSON = "application/json; charset=utf-8".toMediaType()
+
+        fun normalizeServerUrl(value: String): String {
+            val prepared = value.trim().trimEnd('/').let {
+                if (it.contains("://")) it else "https://$it"
+            }
+            val uri = URI(prepared)
+            require(uri.scheme.equals("https", ignoreCase = true)) { "O servidor tem de utilizar HTTPS." }
+            require(!uri.host.isNullOrBlank()) { "Indique o endereço do servidor da escola." }
+            val port = if (uri.port > 0) uri.port else 7443
+            return "https://" + uri.host + ":" + port
+        }
+
+        private fun readError(body: String, status: Int): String =
+            runCatching {
+                val json = com.google.gson.JsonParser.parseString(body).asJsonObject
+                json.get("detail")?.asString ?: json.get("error")?.asString
+            }.getOrNull() ?: "O servidor recusou o pedido ($status)."
+    }
+}

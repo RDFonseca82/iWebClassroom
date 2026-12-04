@@ -10,7 +10,8 @@ public sealed record EnrollmentRequest(
     string EnrollmentCode,
     bool IsShared = false,
     string? SchoolIdentifier = null,
-    Guid? SchoolId = null);
+    Guid? SchoolId = null,
+    string Platform = AgentPlatforms.Windows);
 
 public sealed record EnrollmentResponse(
     Guid AgentId,
@@ -30,7 +31,7 @@ public sealed record AgentSummary(
     bool IsAssigned = true,
     string? SharedZone = null,
     IReadOnlyCollection<DisplayDescriptor>? Displays = null,
-    string Platform = "windows",
+    string Platform = AgentPlatforms.Windows,
     IReadOnlyCollection<string>? Capabilities = null,
     string? ClientVersion = null,
     Guid? SchoolId = null,

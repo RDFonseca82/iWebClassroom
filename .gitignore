@@ -8,6 +8,11 @@ artifacts/
 .dotnet-install.ps1
 .tools/
 .packages/
+**/.gradle/
+**/build/
+**/local.properties
+*.jks
+*.keystore
 
 # Runtime data and secrets
 data/
@@ -37,4 +42,5 @@ src/iWebClassroom.Apple/iWebClassroom.xcodeproj/
 *.msix
 *.nupkg
 *.pkg
+*.apk
 releases/*.json

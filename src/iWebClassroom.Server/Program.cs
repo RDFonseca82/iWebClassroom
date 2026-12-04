@@ -365,9 +365,20 @@ app.MapPost("/api/v1/enrollment", async (
     AgentRegistry agentRegistry,
     CloudTenantClient tenants,
     IOptions<CloudNodeOptions> cloudNode,
+    CloudLicenseStore licenseStore,
     IConfiguration configuration,
     CancellationToken cancellationToken) =>
 {
+    var platform = AgentPlatforms.Normalize(request.Platform);
+    if (!cloudNode.Value.Enabled &&
+        platform == AgentPlatforms.Android &&
+        !licenseStore.AllowsModule("agents-android"))
+    {
+        return Results.Problem(
+            ApiText.Get(httpRequest, "AndroidLicenseRequired"),
+            statusCode: StatusCodes.Status403Forbidden);
+    }
+
     var expectedCode = Environment.GetEnvironmentVariable("IWEBCLASSROOM_ENROLLMENT_CODE")
                        ?? configuration["Security:EnrollmentCode"];
     var legacyEnrollment = !string.IsNullOrWhiteSpace(expectedCode) &&
@@ -405,6 +416,12 @@ app.MapPost("/api/v1/enrollment", async (
         if (tenant is null)
         {
             return Results.Json(new { code = "school_not_authorized" }, statusCode: StatusCodes.Status403Forbidden);
+        }
+        if (platform == AgentPlatforms.Android && !tenant.AndroidAgentsAllowed)
+        {
+            return Results.Problem(
+                ApiText.Get(httpRequest, "AndroidLicenseRequired"),
+                statusCode: StatusCodes.Status403Forbidden);
         }
         var tenantAgents = agentRegistry.List(tenant.SchoolId);
         var machineAlreadyRegistered = tenantAgents.Any(agent =>
@@ -1743,6 +1760,10 @@ static Dictionary<string, string[]> ValidateEnrollment(HttpRequest httpRequest, 
     if (!Enum.IsDefined(request.Role))
     {
         errors[nameof(request.Role)] = [ApiText.Get(httpRequest, "InvalidRole")];
+    }
+    if (!AgentPlatforms.IsSupported(request.Platform?.Trim().ToLowerInvariant()))
+    {
+        errors[nameof(request.Platform)] = [ApiText.Get(httpRequest, "InvalidPlatform")];
     }
 
     return errors;

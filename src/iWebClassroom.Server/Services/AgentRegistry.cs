@@ -38,7 +38,11 @@ public sealed class AgentRegistry(
                          ?? [];
             foreach (var agent in agents)
             {
-                _agents[agent.AgentId] = agent with { IsOnline = false };
+                _agents[agent.AgentId] = agent with
+                {
+                    IsOnline = false,
+                    Platform = AgentPlatforms.Normalize(agent.Platform)
+                };
             }
         }
         catch (JsonException exception)
@@ -79,7 +83,7 @@ public sealed class AgentRegistry(
             !string.Equals(request.ClassroomId, "PENDENTE", StringComparison.OrdinalIgnoreCase),
             null,
             existing?.Displays ?? [],
-            existing?.Platform ?? "windows",
+            AgentPlatforms.Normalize(request.Platform),
             existing?.Capabilities ?? [],
             existing?.ClientVersion,
             request.SchoolId,
@@ -177,7 +181,7 @@ public sealed class AgentRegistry(
             .Take(16)
             .ToArray();
         var normalizedDisplayName = NormalizeDisplayName(displayName, agent.DisplayName);
-        var normalizedPlatform = NormalizePlatform(platform);
+        var normalizedPlatform = AgentPlatforms.Normalize(platform);
         var normalizedCapabilities = (capabilities ?? [])
             .Where(value => !string.IsNullOrWhiteSpace(value))
             .Select(value => value.Trim().ToLowerInvariant())
@@ -201,13 +205,6 @@ public sealed class AgentRegistry(
         await PersistAsync(cancellationToken);
         return true;
     }
-
-    private static string NormalizePlatform(string? platform) => platform?.Trim().ToLowerInvariant() switch
-    {
-        "macos" => "macos",
-        "ipados" => "ipados",
-        _ => "windows"
-    };
 
     private static string NormalizeDisplayName(string? displayName, string fallback)
     {
@@ -339,7 +336,7 @@ public sealed class AgentRegistry(
         bool IsAssigned = true,
         string? SharedZone = null,
         IReadOnlyCollection<DisplayDescriptor>? Displays = null,
-        string Platform = "windows",
+        string Platform = AgentPlatforms.Windows,
         IReadOnlyCollection<string>? Capabilities = null,
         string? ClientVersion = null,
         Guid? SchoolId = null,
