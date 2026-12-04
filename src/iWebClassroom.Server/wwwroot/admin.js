@@ -23,7 +23,8 @@ const translations = {
     offlineGrace: "Tolerância offline até", licenseReceived: "Recebida em", active: "Ativa", missing: "Em falta",
     invalid_credentials: "O utilizador ou a palavra-passe do servidor não estão corretos.", inactive_server: "Este servidor ou a escola não estão ativos no portal.",
     instance_mismatch: "Estas credenciais continuam associadas a outra instalação. No portal central, abra este servidor, escolha «Permitir nova instalação» e tente novamente.", cloud_unavailable: "Não foi possível contactar a gestão central.",
-    cloud_request_failed: "A gestão central recusou o pedido.", cloud_configuration_error: "A ligação à gestão central não está corretamente configurada.", invalid_admin_credentials: "O email ou a palavra-passe do administrador não estão corretos.", server_not_connected: "Este servidor ainda não está ligado à gestão central."
+    cloud_request_failed: "A gestão central recusou o pedido.", cloud_configuration_error: "A ligação à gestão central não está corretamente configurada.", invalid_admin_credentials: "O email ou a palavra-passe do administrador não estão corretos.", server_not_connected: "Este servidor ainda não está ligado à gestão central.",
+    monitoringKicker: "ESTADO", serverMonitoring: "Estado do servidor em tempo real", monitoringHelp: "Atualização automática a cada três segundos.", cpuUsage: "Processador do servidor", memoryUsage: "Memória RAM", agentActivity: "Agentes", serverProcess: "Processo do servidor", processCpu: "Processo: {value}% · {cores} processadores lógicos", processMemory: "Processo: {value}", agentsOnline: "{online} online / {total} registados", activeLessons: "{count} aulas ativas", uptime: "Ativo há {value}", threads: "{count} threads", updatedNow: "Agora"
   },
   en: {
     kicker: "LOCAL ADMINISTRATION", teacherConsole: "Teacher console", language: "Language", localServer: "Local server", localManagement: "Manage this installation",
@@ -49,7 +50,8 @@ const translations = {
     offlineGrace: "Offline grace until", licenseReceived: "Received at", active: "Active", missing: "Missing",
     invalid_credentials: "The server username or password is incorrect.", inactive_server: "This server or school is not active in the portal.",
     instance_mismatch: "These credentials are still linked to another installation. In the central portal, open this server, choose “Allow new installation”, and try again.", cloud_unavailable: "Central management could not be reached.",
-    cloud_request_failed: "Central management rejected the request.", cloud_configuration_error: "The central management connection is not configured correctly.", invalid_admin_credentials: "The administrator email or password is incorrect.", server_not_connected: "This server is not yet connected to central management."
+    cloud_request_failed: "Central management rejected the request.", cloud_configuration_error: "The central management connection is not configured correctly.", invalid_admin_credentials: "The administrator email or password is incorrect.", server_not_connected: "This server is not yet connected to central management.",
+    monitoringKicker: "STATUS", serverMonitoring: "Real-time server status", monitoringHelp: "Updates automatically every three seconds.", cpuUsage: "Server processor", memoryUsage: "RAM", agentActivity: "Agents", serverProcess: "Server process", processCpu: "Process: {value}% · {cores} logical processors", processMemory: "Process: {value}", agentsOnline: "{online} online / {total} registered", activeLessons: "{count} active lessons", uptime: "Up for {value}", threads: "{count} threads", updatedNow: "Now"
   },
   es: {
     kicker: "ADMINISTRACIÓN LOCAL", teacherConsole: "Consola del profesor", language: "Idioma", localServer: "Servidor local", localManagement: "Gestión de esta instalación",
@@ -75,7 +77,8 @@ const translations = {
     offlineGrace: "Tolerancia sin conexión hasta", licenseReceived: "Recibida el", active: "Activa", missing: "Ausente",
     invalid_credentials: "El usuario o la contraseña del servidor no son correctos.", inactive_server: "Este servidor o centro no están activos en el portal.",
     instance_mismatch: "Estas credenciales siguen asociadas a otra instalación. En el portal central, abra este servidor, elija «Permitir nueva instalación» y vuelva a intentarlo.", cloud_unavailable: "No se pudo contactar con la gestión central.",
-    cloud_request_failed: "La gestión central rechazó la solicitud.", cloud_configuration_error: "La conexión con la gestión central no está configurada correctamente.", invalid_admin_credentials: "El correo o la contraseña del administrador no son correctos.", server_not_connected: "Este servidor todavía no está conectado con la gestión central."
+    cloud_request_failed: "La gestión central rechazó la solicitud.", cloud_configuration_error: "La conexión con la gestión central no está configurada correctamente.", invalid_admin_credentials: "El correo o la contraseña del administrador no son correctos.", server_not_connected: "Este servidor todavía no está conectado con la gestión central.",
+    monitoringKicker: "ESTADO", serverMonitoring: "Estado del servidor en tiempo real", monitoringHelp: "Actualización automática cada tres segundos.", cpuUsage: "Procesador del servidor", memoryUsage: "Memoria RAM", agentActivity: "Agentes", serverProcess: "Proceso del servidor", processCpu: "Proceso: {value}% · {cores} procesadores lógicos", processMemory: "Proceso: {value}", agentsOnline: "{online} conectados / {total} registrados", activeLessons: "{count} clases activas", uptime: "Activo durante {value}", threads: "{count} hilos", updatedNow: "Ahora"
   }
 };
 
@@ -89,8 +92,13 @@ let language = storedLanguage || detectedLanguage;
 let adminSession = sessionStorage.getItem("iwebclassroom-admin-session") || "";
 let recoveryToken = sessionStorage.getItem("iwebclassroom-admin-recovery-token") || "";
 let currentModel = null;
+let currentMetrics = null;
 
-function t(key) { return translations[language]?.[key] || translations["pt-PT"][key] || key; }
+function t(key, values = {}) {
+  let value = translations[language]?.[key] || translations["pt-PT"][key] || key;
+  Object.entries(values).forEach(([name, replacement]) => { value = value.replace(`{${name}}`, replacement); });
+  return value;
+}
 
 function applyLanguage() {
   document.documentElement.lang = language;
@@ -98,6 +106,7 @@ function applyLanguage() {
   document.querySelectorAll("[data-i18n-placeholder]").forEach(element => { element.placeholder = t(element.dataset.i18nPlaceholder); });
   languageSelect.value = language;
   if (currentModel) render(currentModel);
+  if (currentMetrics) renderMetrics(currentMetrics);
 }
 
 async function applyInstallerLanguage() {
@@ -196,6 +205,41 @@ function formatDate(value) {
   return value ? new Date(value).toLocaleString(language) : "—";
 }
 
+function formatBytes(value) {
+  const bytes = Number(value || 0);
+  if (bytes >= 1073741824) return `${(bytes / 1073741824).toFixed(1)} GB`;
+  if (bytes >= 1048576) return `${(bytes / 1048576).toFixed(1)} MB`;
+  return `${Math.round(bytes / 1024)} KB`;
+}
+
+function formatDuration(seconds) {
+  const total = Math.max(0, Number(seconds || 0));
+  const days = Math.floor(total / 86400);
+  const hours = Math.floor((total % 86400) / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  return days ? `${days}d ${hours}h` : hours ? `${hours}h ${minutes}m` : `${minutes}m`;
+}
+
+function renderMetrics(metrics) {
+  currentMetrics = metrics;
+  document.querySelector("#metric-cpu").textContent = `${metrics.cpuPercent.toFixed(1)}%`;
+  document.querySelector("#metric-cpu-progress").value = metrics.cpuPercent;
+  document.querySelector("#metric-process-cpu").textContent = t("processCpu", { value: metrics.processCpuPercent.toFixed(1), cores: metrics.logicalProcessors });
+  document.querySelector("#metric-memory").textContent = `${formatBytes(metrics.memoryUsedBytes)} / ${formatBytes(metrics.memoryTotalBytes)}`;
+  document.querySelector("#metric-memory-progress").value = metrics.memoryPercent;
+  document.querySelector("#metric-process-memory").textContent = t("processMemory", { value: formatBytes(metrics.processWorkingSetBytes) });
+  document.querySelector("#metric-agents").textContent = t("agentsOnline", { online: metrics.onlineAgents, total: metrics.totalAgents });
+  document.querySelector("#metric-lessons").textContent = t("activeLessons", { count: metrics.activeLessons });
+  document.querySelector("#metric-uptime").textContent = t("uptime", { value: formatDuration(metrics.uptimeSeconds) });
+  document.querySelector("#metric-threads").textContent = t("threads", { count: metrics.processThreads });
+  document.querySelector("#metrics-updated").textContent = t("updatedNow");
+}
+
+async function loadMetrics() {
+  if (workspace.hidden || (!adminSession && !recoveryToken)) return;
+  renderMetrics(await api("/api/v1/admin/metrics"));
+}
+
 function escapeHtml(value) {
   const element = document.createElement("span");
   element.textContent = value;
@@ -207,6 +251,7 @@ async function load() {
   authPanel.hidden = true;
   workspace.hidden = false;
   render(model);
+  await loadMetrics();
 }
 
 document.querySelector("#auth-form").addEventListener("submit", async event => {
@@ -365,3 +410,4 @@ applyLanguage();
 void applyInstallerLanguage();
 void loadBootstrapStatus();
 if (adminSession || recoveryToken) load().catch(error => notify(error.message));
+window.setInterval(() => loadMetrics().catch(() => {}), 3000);

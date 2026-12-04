@@ -5,6 +5,7 @@ namespace IWebClassroom.Server.Services;
 public sealed class StudentScreenStore
 {
     private readonly ConcurrentDictionary<Guid, StudentScreenFrame> _frames = new();
+    private readonly ConcurrentDictionary<Guid, StudentScreenFrame> _thumbnails = new();
     private readonly ConcurrentDictionary<Guid, StudentScreenLease> _leases = new();
 
     public void Authorize(Guid lessonId, Guid agentId, IReadOnlyCollection<Guid>? viewerAgentIds = null) =>
@@ -47,6 +48,9 @@ public sealed class StudentScreenStore
     public void Update(Guid lessonId, Guid agentId, byte[] jpegFrame) =>
         _frames[agentId] = new StudentScreenFrame(lessonId, agentId, jpegFrame.ToArray(), DateTimeOffset.UtcNow);
 
+    public void UpdateThumbnail(Guid lessonId, Guid agentId, byte[] jpegFrame) =>
+        _thumbnails[agentId] = new StudentScreenFrame(lessonId, agentId, jpegFrame.ToArray(), DateTimeOffset.UtcNow);
+
     public bool TryGet(Guid lessonId, Guid agentId, out StudentScreenFrame? frame)
     {
         frame = null;
@@ -60,10 +64,24 @@ public sealed class StudentScreenStore
         return true;
     }
 
+    public bool TryGetThumbnail(Guid lessonId, Guid agentId, out StudentScreenFrame? frame)
+    {
+        frame = null;
+        if (!_thumbnails.TryGetValue(agentId, out var candidate) || candidate.LessonId != lessonId ||
+            DateTimeOffset.UtcNow - candidate.CapturedAtUtc > TimeSpan.FromSeconds(45))
+        {
+            return false;
+        }
+
+        frame = candidate;
+        return true;
+    }
+
     public void Revoke(Guid agentId)
     {
         _leases.TryRemove(agentId, out _);
         _frames.TryRemove(agentId, out _);
+        _thumbnails.TryRemove(agentId, out _);
     }
 
     public void Remove(Guid agentId) => Revoke(agentId);
@@ -77,6 +95,10 @@ public sealed class StudentScreenStore
         foreach (var item in _leases.Where(item => item.Value.LessonId == lessonId).ToArray())
         {
             _leases.TryRemove(item.Key, out _);
+        }
+        foreach (var item in _thumbnails.Where(item => item.Value.LessonId == lessonId).ToArray())
+        {
+            _thumbnails.TryRemove(item.Key, out _);
         }
     }
 }

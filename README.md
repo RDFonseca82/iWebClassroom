@@ -1,6 +1,6 @@
 # iWebClassroom
 
-Plataforma de gestão de sala de aula para redes Windows. Uma escola executa um ou mais servidores locais e instala o mesmo agente nos computadores de professores e alunos.
+Plataforma de gestão de sala de aula com servidor Windows local ou alojado e agentes para Windows, macOS e iPadOS. Uma escola pode executar um ou mais servidores locais ou contratar o plano Cloud, limitado inicialmente a 60 computadores, sem instalar um servidor próprio.
 
 ## Estado atual
 
@@ -20,6 +20,7 @@ Este repositório contém um MVP funcional com:
 - visualização temporária do ecrã de um aluno escolhido, sem gravação no servidor;
 - partilha do ecrã de um aluno escolhido com todos ou apenas com os computadores selecionados;
 - apresentação de imagens ou vídeos em ecrã inteiro nos computadores escolhidos, com progresso de envio e confirmação por computador;
+- distribuição temporária de documentos PDF, Word, Excel e PowerPoint durante a aula, com download para uma pasta escolhida pelo aluno;
 - aviso de fim de aula e prolongamento imediato em 15, 30 ou 60 minutos;
 - registo de auditoria dos comandos, sem guardar o conteúdo das mensagens;
 - atualização do agente e atualização coordenada dos servidores por pacote MSI assinado, SHA-256, certificado Authenticode e aprovação explícita da escola;
@@ -29,6 +30,7 @@ Este repositório contém um MVP funcional com:
 - ligação inicial com as credenciais técnicas do servidor e início de sessão posterior com uma conta de administrador da escola validada pela cloud;
 - HTTPS local gerido, certificado renovado automaticamente e escuta em todas as placas de rede IPv4/IPv6;
 - versão do servidor sempre visível nas consolas web.
+- monitorização local em tempo real de CPU, RAM, processo do servidor, agentes online e aulas ativas;
 - ícone do servidor na área de notificação do Windows, com atalhos para administração, consola do professor, estado, versão e cópia do endereço seguro;
 - sincronização leve de professores, salas e atribuições de computadores a cada 20–60 segundos, separada da sincronização completa.
 - deteção da versão publicada no catálogo local da Cloud e aprovação única, por escola, antes de atualizar todos os servidores locais quando estiverem sem computadores ligados.
@@ -81,13 +83,27 @@ Um cursor durável percorre os registos locais e envia até 250 erros ou avisos 
 
 Nas salas fixas, o administrador cria a sala no portal cloud e associa-a a um servidor local. Os agentes fixos usam o código dessa sala e ligam-se sempre à mesma sala. Só pode existir um professor ativo por sala e cada professor só pode dirigir uma aula de cada vez.
 
+Quando uma aula fixa está ativa, o agente de cada aluno apresenta a sala, o nome e e-mail do professor, a identificação do aluno/computador e a hora prevista de fim. O formulário de entrada por nome e código é reservado aos computadores partilhados e só reaparece quando a aula temporária termina ou o agente deixa efetivamente de pertencer à sessão.
+
 O espelhamento adaptado à rede local usa JPEG com resolução máxima de 1024 × 720, qualidade 44 e um intervalo mínimo de aproximadamente 170 ms. Frames idênticos são suprimidos, exceto um frame de manutenção a cada cinco segundos que permite distinguir um ecrã intencionalmente estático de uma transmissão interrompida. O agente descarta frames de apresentação atrasados, privilegiando fluidez em vez de qualidade fotográfica. É adequado para demonstrações de aplicações e explicações; WebRTC continuará a ser necessário para vídeo fluido com áudio.
 
-O professor escolhe o monitor a partilhar e os destinatários. A visualização do ecrã de um aluno só começa após uma ação explícita do professor, termina ao fechar a janela e é autorizada apenas dentro da aula ativa. O servidor mantém somente o último frame em memória durante cinco segundos; não cria gravações nem envia estas imagens para a cloud. Ao parar o espelhamento, o próprio servidor ordena imediatamente o fecho a todos os alunos, sem depender da confirmação do agente do professor. Como segurança adicional, uma janela de espelhamento no aluno fecha-se após 12 segundos sem receber frames e volta a abrir apenas se a transmissão regressar.
+O professor escolhe o monitor a partilhar e os destinatários. Durante uma aula, cada cartão de aluno apresenta a versão do agente e uma miniatura JPEG de baixa resolução do monitor, renovada aproximadamente a cada 15 segundos. Estas miniaturas são enviadas apenas na rede local, ficam em memória no servidor local durante no máximo 45 segundos, nunca seguem para a cloud e não constituem uma gravação. O ritmo, a resolução máxima de 360×203 e a qualidade reduzida limitam o consumo de largura de banda; a consola obtém as imagens em pequenos grupos para não criar picos na rede. A passagem direta entre agentes e navegador não é usada porque exigiria WebRTC, negociação adicional e certificados em cada posto; o servidor local funciona como relé autenticado e mantém o funcionamento previsível em redes escolares com VLAN ou firewall.
+
+A consulta da aula ativa, do perfil e dos restantes estados recorrentes tem um limite independente por identidade do agente, e não pelo IP de origem. Assim, dezenas ou centenas de computadores atrás do mesmo router não se bloqueiam mutuamente com respostas HTTP 429. A captura da miniatura é efetuada no contexto gráfico da sessão Windows do utilizador; se não existir uma aula ativa ou a sessão estiver bloqueada, a consola conserva o estado **A aguardar miniatura** sem reutilizar imagens antigas.
+
+A visualização em tamanho grande do ecrã de um aluno só começa após uma ação explícita do professor, termina ao fechar a janela e é autorizada apenas dentro da aula ativa. O servidor mantém somente o último frame em memória durante cinco segundos; não cria gravações nem envia estas imagens para a cloud. Ao parar o espelhamento, o próprio servidor ordena imediatamente o fecho a todos os alunos, sem depender da confirmação do agente do professor. Como segurança adicional, uma janela de espelhamento no aluno fecha-se após 12 segundos sem receber frames e volta a abrir apenas se a transmissão regressar.
 
 O mesmo aluno pode ser escolhido como origem de uma apresentação para a turma. O professor seleciona separadamente o **Aluno a apresentar** e os destinatários — todos ou apenas os computadores marcados. O agente do aluno envia os frames diretamente ao servidor local da aula, que os retransmite exclusivamente aos membros autorizados. Parar a partilha fecha a apresentação nos destinatários; esta função não cria gravações e continua a funcionar sem acesso à cloud.
 
-Imagens JPEG, PNG, GIF ou BMP e vídeos MP4/WMV até 100 MB podem ser enviados aos computadores escolhidos e apresentados em ecrã inteiro. A consola mostra separadamente o progresso do navegador para o servidor e a distribuição para os agentes, incluindo quantos computadores estão pendentes, a descarregar, já apresentaram o ficheiro ou falharam. O professor pode cancelar em qualquer fase. Os agentes fecham o ficheiro transferido antes de validar o SHA-256 e só depois abrem a apresentação; por isso, a validação não entra em conflito com o bloqueio do ficheiro no Windows. Blackout, visualização/partilha do aluno, espelhamento do professor e multimédia são estados exclusivos guardados na própria aula. Enquanto um deles está ativo, a consola mostra apenas o separador e o comando de paragem aplicáveis; as restantes funções de apresentação ficam ocultas até o estado atual terminar. O ficheiro circula apenas pelo servidor local da aula e é removido quando a aula termina.
+Imagens JPEG, PNG, GIF ou BMP e vídeos MP4/WMV até 100 MB podem ser enviados aos computadores escolhidos e apresentados em ecrã inteiro. A consola mostra separadamente o progresso do navegador para o servidor e a distribuição para os agentes, incluindo bytes recebidos, percentagem e quantos computadores estão pendentes, a descarregar, já apresentaram o ficheiro ou falharam. Se o servidor não começar a enviar dados em 20 segundos ou uma leitura ficar parada por 30 segundos, o agente tenta novamente até três vezes e retoma a partir do último byte através de HTTP Range. Os downloads usam HTTP/1.1 e um limite separado do acesso do professor, evitando que a atualização da consola consuma a quota destinada à multimédia. A consola identifica explicitamente uma transferência sem progresso em vez de permanecer silenciosamente nos 0%. Um vídeo só passa ao estado **apresentado** depois de o componente multimédia do Windows confirmar que conseguiu abri-lo; formatos ou codecs incompatíveis são comunicados como falha. O professor pode cancelar em qualquer fase. Os agentes fecham o ficheiro transferido antes de validar o SHA-256 e só depois abrem a apresentação; por isso, a validação não entra em conflito com o bloqueio do ficheiro no Windows. Blackout, visualização/partilha do aluno, espelhamento do professor e multimédia são estados exclusivos guardados na própria aula. Enquanto um deles está ativo, a consola mostra apenas o separador e o comando de paragem aplicáveis; as restantes funções de apresentação ficam ocultas até o estado atual terminar. O ficheiro circula apenas pelo servidor local da aula e é removido quando a aula termina.
+
+No separador **Documentos**, o professor pode acrescentar ou apagar ficheiros PDF, DOC/DOCX, XLS/XLSX e PPT/PPTX até 100 MB. Todos os agentes dos alunos da aula recebem a lista atualizada; cada aluno escolhe a pasta e o nome com que pretende guardar o documento, acompanhado por indicação de progresso. Os originais ficam exclusivamente no servidor local, sobrevivem a um reinício do serviço enquanto a aula estiver ativa e são eliminados quando a aula termina ou expira. Esta distribuição é independente das ações exclusivas de apresentação, pelo que o professor pode gerir documentos mesmo durante um blackout ou espelhamento.
+
+Os alunos também podem escolher um documento PDF ou Office no agente e enviá-lo ao professor. A consola identifica separadamente os materiais do professor e as entregas dos alunos, mostra um aviso e um contador quando existem entregas e permite descarregar ou apagar cada ficheiro. O nome do aluno associado à aula acompanha a entrega. Uma nova publicação do professor gera uma notificação do Windows no computador do aluno e abre o agente diretamente na área da aula; os documentos continuam limitados à duração da sessão e ao servidor local.
+
+### Monitorização local do servidor
+
+Depois de iniciar sessão em `/admin.html`, o administrador vê um painel atualizado de três em três segundos com utilização total de CPU e RAM, CPU e memória do processo iWebClassroom, processadores lógicos, threads, tempo de atividade, agentes online/registados e aulas ativas. O endpoint é protegido pela mesma sessão administrativa ou token local de recuperação e não fica acessível publicamente. Estes valores são instantâneos e destinam-se a diagnóstico e dimensionamento; não substituem a monitorização histórica do Windows Server.
 
 ### Estatísticas de utilização
 
@@ -105,8 +121,46 @@ Para instalar as tabelas no SQL Server do portal, execute [docs/sql/2026-11-27-s
 | --- | --- |
 | `iWebClassroom.Server` | API, painel web, SignalR, auditoria, catálogo de atualizações e atualizador do servidor |
 | `iWebClassroom.Agent` | aplicação WPF interativa para professor ou aluno |
+| `iWebClassroom.Apple` | aplicação SwiftUI para professor ou aluno em macOS/iPadOS e extensão ReplayKit |
 | `iWebClassroom.Contracts` | contratos partilhados e protocolo de comandos |
 | `iWebClassroom.Updater` | instalador auxiliar que valida e aplica atualizações assinadas |
+
+O projeto `iWebClassroom.Server` é compilado com dois perfis imutáveis: `Local` e
+`CloudNode`. Não existem duas aplicações servidor nem é possível transformar o
+MSI público num Cloud Node por configuração. Cada perfil tem nome de serviço,
+pasta de dados e identidade de licenciamento próprios.
+
+## Plano Cloud e separação dos instaladores
+
+O plano **Cloud** destina-se a escolas sem condições para manter um servidor
+local. Inclui até 60 computadores e, nesta primeira fase, herda provisoriamente
+as funcionalidades do Professional. O preço fica **sob consulta** e é registado
+na proposta comercial; os módulos macOS/iPadOS e Android continuam opcionais.
+
+São produzidos dois MSI de servidor a partir do mesmo código:
+
+| Instalador | Serviço Windows | Dados | Distribuição |
+| --- | --- | --- | --- |
+| `iWebClassroom-Server-<versão>-win-x64.msi` | `iWebClassroom.Server` | `C:\ProgramData\iWebClassroom\Server` | Público para administradores escolares |
+| `iWebClassroom-CloudNode-<versão>-win-x64.msi` | `iWebClassroom.CloudNode` | `C:\ProgramData\iWebClassroom\CloudNode` | Privado, apenas para operadores iWebClassroom |
+
+Os dois pacotes usam `UpgradeCode` diferentes. O Servidor Local aceita apenas
+licenças com `deployment_mode=local`; o Cloud Node aceita apenas licenças com
+`deployment_mode=cloud`. O MSI do Cloud Node é compilado e validado pela pipeline,
+mas fica em `artifacts/private` e não é anexado à release pública nem apresentado
+na página de transferências das escolas.
+
+O Cloud Node continua self-contained e usa Kestrel, sem exigir IIS. A separação
+de produto, serviço, dados e licenciamento fica concluída nesta fase. O
+aprovisionamento automático de vários tenants isolados por processo, o
+encaminhamento HTTPS de `srv01.iwebclassroom.app` e a gestão automática do
+certificado Let's Encrypt constituem a fase seguinte antes da entrada em produção
+multi-escola. Até essa fase estar concluída, o pacote privado não deve ser
+instalado em produção nem disponibilizado a escolas.
+
+O desenvolvimento Apple pode ser administrado integralmente a partir de Windows: os workflows
+GitHub usam runners macOS para gerar o projeto Xcode, compilar, assinar e enviar para TestFlight.
+Consulte [o guia de configuração Apple e GitHub](docs/apple/APPLE-GITHUB-WINDOWS.md).
 
 ## Dimensionamento recomendado do servidor
 
@@ -181,6 +235,36 @@ São sincronizados HTTPS, limites do espelhamento, duração predefinida das aul
 
 O portal cloud é mantido no seu projeto de implantação próprio. Este repositório contém apenas o cliente da API no servidor Windows; as alterações de base de dados e do portal são entregues diretamente nesse projeto.
 
+### Módulos de agentes multiplataforma
+
+Todas as licenças base podem receber módulos anuais opcionais, faturados por escola:
+
+| Módulo | Preço anual | Disponibilidade |
+| --- | ---: | --- |
+| Agentes macOS/iPadOS | 200 € | Brevemente disponível |
+| Agentes Android | 200 € | Brevemente disponível |
+
+O preço do módulo é independente do plano base e é incluído como linha própria nas propostas. A indicação **Brevemente disponível** é apresentada no portal institucional e na proposta enquanto os agentes não forem publicados. Adicionar um módulo a uma proposta não o ativa automaticamente: a autorização só existe quando o módulo da escola passa ao estado `active` e está dentro das datas de validade.
+
+O servidor recebe os módulos ativos dentro da licença offline e guarda-os em `cloud-license.json`. Os identificadores estáveis são `agents-macos-ipados` e `agents-android`. O Windows continua incluído em todos os planos. Um agente macOS, iPadOS ou Android identifica a sua plataforma durante o registo e em cada atualização de capacidades. Sem o módulo respetivo, o servidor devolve HTTP 403 com o código `device_platform_not_licensed`, a plataforma e o módulo necessário, permitindo ao agente mostrar em Português, Inglês ou Espanhol que o licenciamento atual não autoriza esse dispositivo. A mesma verificação é aplicada a agentes já registados quando voltam a ligar.
+
+Exemplo do fragmento devolvido pela API Cloud dentro de `license`:
+
+```json
+{
+  "modules": [
+    {
+      "code": "agents-macos-ipados",
+      "active": true,
+      "valid_from": "2026-12-01",
+      "valid_until": "2027-11-30"
+    }
+  ]
+}
+```
+
+O servidor mantém esta decisão durante uma falha da Internet usando a última licença sincronizada. Se nunca tiver recebido uma licença válida, aceita apenas agentes Windows. Execute [docs/sql/2026-12-01-license-modules.sql](docs/sql/2026-12-01-license-modules.sql) na base SQL Server do portal para criar o catálogo, a disponibilidade para todos os planos, os módulos por escola, as linhas de proposta e o campo de plataforma dos dispositivos.
+
 A versão 0.9.0 acrescenta a tabela `active_room_routes` ao SQL Server do portal. Antes de instalar os novos servidores e agentes, execute `database/sql/2026-11-25_active_room_routes_sqlserver.sql` no projeto do portal ou aplique a migration Laravel `2026_11_25_000011_create_active_room_routes.php`.
 
 ## Atualizações dos servidores aprovadas pela escola
@@ -201,24 +285,31 @@ Os servidores ocupados podem atualizar mais tarde do que os restantes, mas todos
 
 Cada tag `vX.Y.Z` executa a GitHub Action, cria os MSI e manifestos e publica-os primeiro numa release em rascunho. A release só fica pública depois de todos os assets terem sido enviados. O portal exige os dois MSI e os dois manifestos com os nomes esperados; releases incompletas, rascunhos e pré-releases são ignoradas.
 
+O ficheiro `RELEASE_NOTES.md` contém o resumo apresentado na release e deve ser atualizado antes de criar a tag. O mesmo texto é incluído como `releaseSummary` nos manifestos `agent-stable.json` e `server-stable.json`, permitindo à página **Transferências** mostrar as novidades sem descarregar ou instalar o MSI. Desta forma o portal pode usar o corpo da release devolvido pela API GitHub ou o manifesto, mantendo uma única origem para as notas da versão.
+
 Os endpoints autenticados da Cloud continuam a autorizar apenas a versão aprovada para a escola, mas o MSI é descarregado diretamente da release pública. A página **Transferências** redireciona os administradores autenticados para os mesmos assets GitHub. Como o repositório é público, não é necessário `PLATFORM_GITHUB_TOKEN`; pode ser configurado opcionalmente para aumentar o limite da API.
 
 ## Instaladores Windows
 
-Cada release produz dois MSI self-contained, sem necessidade de instalar previamente o .NET:
+Cada release pública produz dois MSI self-contained, sem necessidade de instalar previamente o .NET:
 
 - `iWebClassroom-Agent-<versão>-win-x64.msi`
 - `iWebClassroom-Server-<versão>-win-x64.msi`
 
 Os administradores de escola podem descarregar estes ficheiros no portal Cloud em **Escola → Transferências**, onde também encontram os comandos de instalação normal, silenciosa, para computadores partilhados e para salas fixas.
 
+A mesma compilação cria ainda o MSI privado do Cloud Node em
+`artifacts/private`. Os padrões `artifacts/*.msi` e `artifacts/*.zip` usados na
+GitHub Release não percorrem essa subpasta, evitando a publicação acidental do
+instalador alojado no repositório público.
+
 O primeiro ecrã do instalador permite escolher Português de Portugal, Inglês ou Espanhol. A partir daí, todos os textos são apresentados apenas no idioma escolhido. No servidor, a escolha define ainda o idioma inicial das consolas. No agente é pedido apenas o endereço HTTPS do servidor local; o nome comunicado ao servidor e à Cloud é sempre o `hostname` do próprio computador Windows. Em cada ligação, o agente volta a confirmar esse nome, corrigindo automaticamente registos antigos que tenham ficado com o nome do servidor local.
 
 Instalação silenciosa:
 
 ```powershell
-msiexec.exe /i iWebClassroom-Server-0.14.9-win-x64.msi /qn INSTALLLANGUAGE=pt-PT /norestart
-msiexec.exe /i iWebClassroom-Agent-0.14.9-win-x64.msi /qn SERVERURL="https://classroom.escola.local:7443" INSTALLLANGUAGE=pt-PT /norestart
+msiexec.exe /i iWebClassroom-Server-0.14.10-win-x64.msi /qn INSTALLLANGUAGE=pt-PT /norestart
+msiexec.exe /i iWebClassroom-Agent-0.14.10-win-x64.msi /qn SERVERURL="https://classroom.escola.local:7443" INSTALLLANGUAGE=pt-PT /norestart
 ```
 
 `INSTALLLANGUAGE` aceita `pt-PT`, `en-US` ou `es-ES` e `SERVERURL` é obrigatório numa primeira instalação silenciosa do agente. A sala, a função aluno/professor e a zona partilhada deixam de ser parâmetros do instalador: o computador regista-se como **Por atribuir** e o administrador configura-o em **Escola → Computadores**. Estes parâmetros podem ser distribuídos por GPO, Intune ou Microsoft Configuration Manager.
@@ -268,7 +359,7 @@ O MSI do servidor instala ainda `iWebClassroom.Server.Tray`, iniciado quando um 
 ./scripts/build-release.ps1 -Version 1.0.0
 ```
 
-O resultado fica em `artifacts/`, incluindo os MSI, ZIP e manifestos de atualização. Os scripts `install-server.ps1` e `install-agent.ps1` continuam disponíveis como alternativa para instalações a partir dos ZIP.
+O resultado fica em `artifacts/`, incluindo os MSI, ZIP e manifestos públicos. O Cloud Node fica em `artifacts/private/`. Os scripts `install-server.ps1` e `install-agent.ps1` continuam disponíveis como alternativa para instalações a partir dos ZIP.
 
 Para assinar os MSI com um certificado já instalado no armazém do Windows:
 

@@ -23,7 +23,14 @@ public sealed class EnrollmentClient
         serverUri = await _trustBootstrapper.EnsureTrustedAsync(serverUri, enrollmentCode, cancellationToken);
         using var client = new HttpClient { BaseAddress = serverUri, Timeout = TimeSpan.FromSeconds(20) };
         client.DefaultRequestHeaders.AcceptLanguage.Add(new StringWithQualityHeaderValue(CultureInfo.CurrentUICulture.Name));
-        var request = new EnrollmentRequest(MachineIdentity.Get(), displayName, role, classroomId, enrollmentCode, isShared);
+        var request = new EnrollmentRequest(
+            MachineIdentity.Get(),
+            displayName,
+            role,
+            classroomId,
+            enrollmentCode,
+            isShared,
+            DevicePlatforms.Windows);
         using var response = await client.PostAsJsonAsync("/api/v1/enrollment", request, cancellationToken);
         if (!response.IsSuccessStatusCode)
         {
@@ -85,7 +92,15 @@ public sealed class EnrollmentClient
         client.DefaultRequestHeaders.Add(HubProtocol.AgentTokenHeader, settings.AgentToken);
         using var response = await client.PutAsJsonAsync(
             "/api/v1/agent/capabilities",
-            new AgentCapabilitiesRequest(displays, Environment.MachineName),
+            new AgentCapabilitiesRequest(
+                displays,
+                Environment.MachineName,
+                typeof(EnrollmentClient).Assembly.GetName().Version?.ToString(),
+                DevicePlatforms.Windows,
+                [
+                    "show_message", "launch_application", "screen_share", "receive_screen",
+                    "student_view", "blackout", "show_media", "self_update", "teacher_console"
+                ]),
             cancellationToken);
         response.EnsureSuccessStatusCode();
     }

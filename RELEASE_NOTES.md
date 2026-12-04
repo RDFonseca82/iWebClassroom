@@ -1,0 +1,24 @@
+## Novidades
+
+- Novo perfil de licenciamento Cloud, limitado inicialmente a 60 computadores e com preço sob consulta no processo comercial.
+- O mesmo servidor passa a ser compilado como Servidor Local e Cloud Node, com serviços, pastas de dados, `UpgradeCode` e modos de licenciamento separados.
+- A pipeline compila e valida o MSI privado `iWebClassroom-CloudNode`, mas não o publica na release pública nem nas transferências das escolas.
+- A licença sincronizada identifica `deployment_mode`; instalações locais recusam licenças Cloud e o Cloud Node recusa licenças locais.
+- Preparada a infraestrutura para futuros agentes macOS/iPadOS e Android, com identificação da plataforma e módulos anuais opcionais de licenciamento.
+- O servidor local bloqueia agentes Apple ou Android sem o módulo ativo e devolve uma mensagem traduzida que identifica o módulo necessário; a última licença sincronizada continua válida offline.
+- O inventário enviado à Cloud passa a incluir a plataforma do dispositivo e foi acrescentado o SQL Server para catálogo, propostas e ativação dos módulos por escola.
+- Os alunos podem enviar documentos PDF ou Office ao professor; a consola apresenta um aviso, identifica o aluno e permite descarregar ou apagar cada entrega.
+- Novos documentos do professor geram uma notificação no Windows e abrem automaticamente o agente do aluno na área da aula.
+- Depois de uma instalação ou atualização, o agente volta a arrancar automaticamente na sessão do utilizador, sem exigir reinício do computador.
+- Corrigida a publicação das miniaturas dos ecrãs dos alunos, incluindo computadores de salas fixas e turmas com muitos agentes no mesmo endereço de rede.
+- Os agentes dos alunos em salas fixas passam a apresentar a aula ativa, professor, e-mail, nome do aluno e hora prevista de fim.
+- O professor pode disponibilizar e apagar documentos PDF, Word, Excel e PowerPoint até 100 MB durante a aula; cada aluno escolhe onde guardar o ficheiro no seu computador.
+- A administração local apresenta, em tempo real, CPU, RAM, memória do processo, agentes online, aulas ativas, threads e tempo de atividade do servidor.
+- Os manifestos e a release do GitHub incluem este resumo para a página **Transferências** da gestão cloud.
+
+## Correções técnicas
+
+- O endpoint de versão e o `health check` identificam agora o perfil de produto e o modo de alojamento em execução.
+- A captura das miniaturas passou a ser executada no contexto gráfico correto do Windows.
+- A consulta do estado da aula e restantes pedidos recorrentes usam limites independentes por agente, evitando bloqueios HTTP 429 em escolas com muitos computadores.
+- Os documentos da aula sobrevivem a um reinício do serviço local e são eliminados automaticamente quando a aula termina.

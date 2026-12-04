@@ -7,8 +7,10 @@ public static class ApiText
         ["EnrollmentNotConfigured"] = ["A inscrição não está configurada neste servidor.", "Enrollment is not configured on this server.", "La inscripción no está configurada en este servidor."],
         ["InvalidText"] = ["O campo deve conter entre {0} e {1} caracteres imprimíveis.", "The field must contain between {0} and {1} printable characters.", "El campo debe contener entre {0} y {1} caracteres imprimibles."],
         ["InvalidRole"] = ["A função não é válida.", "The role is invalid.", "La función no es válida."],
-        ["InvalidPlatform"] = ["A plataforma do agente não é válida.", "The agent platform is invalid.", "La plataforma del agente no es válida."],
-        ["AndroidLicenseRequired"] = ["A licença desta escola não inclui Agentes Android.", "This school's license does not include Android Agents.", "La licencia de este centro no incluye Agentes Android."],
+        ["InvalidPlatform"] = ["A plataforma do dispositivo não é válida.", "The device platform is invalid.", "La plataforma del dispositivo no es válida."],
+        ["LicenseRequired"] = ["Módulo de licenciamento necessário", "Licensing module required", "Módulo de licencia necesario"],
+        ["DevicePlatformNotLicensed"] = ["A utilização deste tipo de dispositivo não está autorizada pelo licenciamento atual da escola. Contacte o administrador da escola para ativar o módulo correspondente.", "This type of device is not authorized by the school's current license. Contact the school administrator to activate the corresponding module.", "El uso de este tipo de dispositivo no está autorizado por la licencia actual del centro. Contacte con el administrador del centro para activar el módulo correspondiente."],
+        ["DeploymentModeMismatch"] = ["Esta licença não é válida para este tipo de servidor. Instale o Servidor Local nas escolas ou use o Cloud Node apenas na infraestrutura iWebClassroom.", "This licence is not valid for this server type. Install Local Server at schools or use Cloud Node only in the iWebClassroom infrastructure.", "Esta licencia no es válida para este tipo de servidor. Instale el Servidor Local en los centros o use Cloud Node solo en la infraestructura iWebClassroom."],
         ["NoTarget"] = ["Não foi selecionado nenhum agente válido.", "No valid target agent was selected.", "No se ha seleccionado ningún agente válido."],
         ["SelectAgents"] = ["Selecione entre 1 e 200 agentes.", "Select between 1 and 200 agents.", "Seleccione entre 1 y 200 agentes."],
         ["InvalidCommand"] = ["O tipo de comando não é válido.", "The command type is invalid.", "El tipo de comando no es válido."],
@@ -31,6 +33,7 @@ public static class ApiText
         ["UnexpectedError"] = ["O servidor não conseguiu concluir o pedido. Referência: {0}", "The server could not complete the request. Reference: {0}", "El servidor no pudo completar la solicitud. Referencia: {0}"],
         ["InvalidExtension"] = ["O prolongamento deve estar entre 5 e 240 minutos.", "The extension must be between 5 and 240 minutes.", "La ampliación debe estar entre 5 y 240 minutos."],
         ["InvalidMedia"] = ["Selecione uma imagem ou vídeo compatível com um máximo de 100 MB.", "Select a supported image or video up to 100 MB.", "Seleccione una imagen o vídeo compatible de hasta 100 MB."],
+        ["InvalidDocument"] = ["Selecione um documento PDF ou Office válido com um máximo de 100 MB.", "Select a valid PDF or Office document up to 100 MB.", "Seleccione un documento PDF u Office válido de hasta 100 MB."],
         ["InvalidMonitor"] = ["O monitor ou os destinatários do espelhamento não são válidos.", "The display or mirroring recipients are invalid.", "El monitor o los destinatarios de la duplicación no son válidos."]
     };
 

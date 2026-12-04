@@ -67,6 +67,8 @@ public partial class App : System.Windows.Application
 
     internal void NotifyStillRunning() => _trayIcon?.NotifyStillRunning();
 
+    internal void NotifyDocumentsAvailable() => _trayIcon?.NotifyDocumentsAvailable();
+
     internal void ShutdownAgent()
     {
         IsShuttingDown = true;

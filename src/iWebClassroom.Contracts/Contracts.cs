@@ -9,7 +9,7 @@ public sealed record EnrollmentRequest(
     string ClassroomId,
     string EnrollmentCode,
     bool IsShared = false,
-    string Platform = AgentPlatforms.Windows);
+    string ClientPlatform = DevicePlatforms.Windows);
 
 public sealed record EnrollmentResponse(
     Guid AgentId,
@@ -29,7 +29,9 @@ public sealed record AgentSummary(
     bool IsAssigned = true,
     string? SharedZone = null,
     IReadOnlyCollection<DisplayDescriptor>? Displays = null,
-    string Platform = AgentPlatforms.Windows);
+    string? ClientVersion = null,
+    string ClientPlatform = DevicePlatforms.Windows,
+    IReadOnlyCollection<string>? Capabilities = null);
 
 public sealed record DisplayDescriptor(
     int Index,
@@ -40,7 +42,10 @@ public sealed record DisplayDescriptor(
 
 public sealed record AgentCapabilitiesRequest(
     IReadOnlyCollection<DisplayDescriptor> Displays,
-    string? DisplayName = null);
+    string? DisplayName = null,
+    string? ClientVersion = null,
+    string? ClientPlatform = null,
+    IReadOnlyCollection<string>? Capabilities = null);
 
 public sealed record TeacherAccessRequest(string Email);
 
@@ -79,7 +84,9 @@ public sealed record ResolveRoomResponse(
     string? HandoffToken,
     LessonSessionSummary? Lesson);
 
-public sealed record RoamingJoinRequest(string HandoffToken);
+public sealed record RoamingJoinRequest(
+    string HandoffToken,
+    string ClientPlatform = DevicePlatforms.Windows);
 
 public sealed record RoamingJoinResponse(
     string ServerUrl,
@@ -104,6 +111,15 @@ public sealed record MediaDeliveryReport(
     long BytesReceived,
     long TotalBytes,
     string? Error = null);
+
+public sealed record LessonDocumentSummary(
+    Guid DocumentId,
+    string FileName,
+    long FileSize,
+    DateTimeOffset UploadedAtUtc,
+    bool IsSubmission = false,
+    Guid? SubmittedByAgentId = null,
+    string? SubmittedByName = null);
 
 public sealed record ExtendLessonRequest(int Minutes);
 
@@ -153,4 +169,5 @@ public sealed record UpdateManifest(
     string Sha256,
     string SignerThumbprint,
     bool Mandatory,
-    DateTimeOffset PublishedAtUtc);
+    DateTimeOffset PublishedAtUtc,
+    string? ReleaseSummary = null);

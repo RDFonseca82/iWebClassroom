@@ -11,6 +11,7 @@ namespace IWebClassroom.Server.Services;
 public sealed class AgentRegistry(
     IOptions<ClassroomOptions> options,
     IWebHostEnvironment environment,
+    CloudLicenseStore licenseStore,
     ILogger<AgentRegistry> logger)
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
@@ -38,11 +39,7 @@ public sealed class AgentRegistry(
                          ?? [];
             foreach (var agent in agents)
             {
-                _agents[agent.AgentId] = agent with
-                {
-                    IsOnline = false,
-                    Platform = AgentPlatforms.Normalize(agent.Platform)
-                };
+                _agents[agent.AgentId] = agent with { IsOnline = false };
             }
         }
         catch (JsonException exception)
@@ -68,6 +65,7 @@ public sealed class AgentRegistry(
             string.Equals(item.MachineId, request.MachineId, StringComparison.OrdinalIgnoreCase));
         var token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(48));
         var now = DateTimeOffset.UtcNow;
+        var clientPlatform = DevicePlatforms.Normalize(request.ClientPlatform) ?? DevicePlatforms.Windows;
         var agent = new PersistedAgent(
             existing?.AgentId ?? Guid.NewGuid(),
             request.MachineId,
@@ -82,7 +80,9 @@ public sealed class AgentRegistry(
             !string.Equals(request.ClassroomId, "PENDENTE", StringComparison.OrdinalIgnoreCase),
             null,
             existing?.Displays ?? [],
-            AgentPlatforms.Normalize(request.Platform));
+            existing?.ClientVersion,
+            clientPlatform,
+            existing?.Capabilities ?? []);
 
         _agents[agent.AgentId] = agent;
         await PersistAsync(cancellationToken);
@@ -105,6 +105,14 @@ public sealed class AgentRegistry(
         agent = ToSummary(persisted);
         return true;
     }
+
+    public bool TryAuthenticateLicensed(Guid agentId, string? token, out AgentSummary? agent) =>
+        TryAuthenticate(agentId, token, out agent) &&
+        agent is not null &&
+        licenseStore.EvaluateDevicePlatform(agent.ClientPlatform).Allowed;
+
+    public DevicePlatformLicenseDecision EvaluateDevicePlatform(string? platform) =>
+        licenseStore.EvaluateDevicePlatform(platform);
 
     public async Task AttachConnectionAsync(Guid agentId, string connectionId, CancellationToken cancellationToken)
     {
@@ -159,6 +167,9 @@ public sealed class AgentRegistry(
         Guid agentId,
         IReadOnlyCollection<DisplayDescriptor> displays,
         string? displayName,
+        string? clientVersion,
+        string? clientPlatform,
+        IReadOnlyCollection<string>? capabilities,
         CancellationToken cancellationToken)
     {
         if (!_agents.TryGetValue(agentId, out var agent))
@@ -172,10 +183,31 @@ public sealed class AgentRegistry(
             .Take(16)
             .ToArray();
         var normalizedDisplayName = NormalizeDisplayName(displayName, agent.DisplayName);
+        var normalizedVersion = string.IsNullOrWhiteSpace(clientVersion)
+            ? null
+            : clientVersion.Trim().Length <= 50 ? clientVersion.Trim() : null;
+        var normalizedPlatform = string.IsNullOrWhiteSpace(clientPlatform)
+            ? agent.ClientPlatform
+            : DevicePlatforms.Normalize(clientPlatform);
+        if (normalizedPlatform is null || !licenseStore.EvaluateDevicePlatform(normalizedPlatform).Allowed)
+        {
+            return false;
+        }
+        var normalizedCapabilities = (capabilities ?? [])
+            .Where(value => !string.IsNullOrWhiteSpace(value))
+            .Select(value => value.Trim().ToLowerInvariant())
+            .Where(value => value.Length <= 64 &&
+                            value.All(character => char.IsAsciiLetterOrDigit(character) || character is '_' or '-'))
+            .Distinct(StringComparer.Ordinal)
+            .Take(64)
+            .ToArray();
         _agents[agentId] = agent with
         {
             DisplayName = normalizedDisplayName,
             Displays = normalized,
+            ClientVersion = normalizedVersion,
+            ClientPlatform = normalizedPlatform,
+            Capabilities = normalizedCapabilities,
             LastSeenUtc = DateTimeOffset.UtcNow
         };
         await PersistAsync(cancellationToken);
@@ -288,7 +320,7 @@ public sealed class AgentRegistry(
     }
 
     private static AgentSummary ToSummary(PersistedAgent agent) =>
-        new(agent.AgentId, agent.MachineId, agent.DisplayName, agent.Role, agent.ClassroomId, agent.IsShared, agent.IsOnline, agent.LastSeenUtc, agent.IsRoaming, agent.IsAssigned, agent.SharedZone, agent.Displays ?? [], AgentPlatforms.Normalize(agent.Platform));
+        new(agent.AgentId, agent.MachineId, agent.DisplayName, agent.Role, agent.ClassroomId, agent.IsShared, agent.IsOnline, agent.LastSeenUtc, agent.IsRoaming, agent.IsAssigned, agent.SharedZone, agent.Displays ?? [], agent.ClientVersion, agent.ClientPlatform, agent.Capabilities ?? []);
 
     private static string ResolvePath(string root, string configuredPath, string fileName)
     {
@@ -312,5 +344,7 @@ public sealed class AgentRegistry(
         bool IsAssigned = true,
         string? SharedZone = null,
         IReadOnlyCollection<DisplayDescriptor>? Displays = null,
-        string Platform = AgentPlatforms.Windows);
+        string? ClientVersion = null,
+        string ClientPlatform = DevicePlatforms.Windows,
+        IReadOnlyCollection<string>? Capabilities = null);
 }

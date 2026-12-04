@@ -4,42 +4,42 @@ const translations = {
     tokenHelp: "Introduza o seu e-mail. Enviaremos um código único para confirmar este acesso.", teacherEmail: "E-mail do professor", sendCode: "Enviar código", accessCode: "Código de acesso", codeSent: "Se o e-mail estiver autorizado, receberá um código. Introduza-o abaixo.", changeEmail: "Usar outro e-mail", enter: "Entrar", logout: "Terminar sessão", confirmLogout: "Terminar a sessão neste computador?", sessionEnded: "A sessão do professor foi terminada.",
     classroom: "Sala", roomMode: "Tipo de sala", fixedRoom: "Sala fixa", temporaryRoom: "Sala temporária", roomName: "Nome da sala", roomNamePlaceholder: "Ex.: Matemática 9.º A", teacherWorkstation: "Computador usado pelo professor", duration: "Duração", startLesson: "Iniciar aula", endLesson: "Terminar aula", refresh: "Atualizar lista",
     devices: "DISPOSITIVOS", computers: "Computadores da sala", selectVisible: "Selecionar disponíveis", actions: "AÇÕES", classControls: "Controlos da aula",
-    studentMessage: "Mensagem aos alunos", messagePlaceholder: "Escreva uma indicação breve…", sendMessage: "Enviar mensagem", openApplication: "Abrir aplicação", messagesTab: "Mensagem", applicationsTab: "Aplicações", screensMediaTab: "Ecrãs e multimédia", attentionHelp: "Bloqueie temporariamente os ecrãs para captar a atenção da turma.", applicationsHelp: "Abra uma aplicação nos computadores selecionados.",
+    studentMessage: "Mensagem aos alunos", messagePlaceholder: "Escreva uma indicação breve…", sendMessage: "Enviar mensagem", openApplication: "Abrir aplicação", messagesTab: "Mensagem", applicationsTab: "Aplicações", documentsTab: "Documentos", documentsHelp: "Disponibilize documentos PDF ou Office aos alunos durante esta aula.", addDocument: "Adicionar documento", deleteDocument: "Apagar", downloadDocument: "Descarregar", documentDownloadFailed: "Não foi possível descarregar o documento.", materialsTitle: "Documentos para os alunos", submissionsTitle: "Documentos enviados pelos alunos", noMaterials: "Ainda não disponibilizou documentos aos alunos.", noSubmissions: "Os alunos ainda não enviaram documentos.", newSubmissions: "Existem documentos enviados pelos alunos para descarregar.", submissionsReceived: "Recebeu {count} novo(s) documento(s) dos alunos.", submittedBy: "Enviado por {name}", documentAdded: "Documento disponibilizado aos alunos.", documentDeleted: "Documento removido da aula.", invalidDocument: "Selecione um documento PDF ou Office até 100 MB.", screensMediaTab: "Ecrãs e multimédia", attentionHelp: "Bloqueie temporariamente os ecrãs para captar a atenção da turma.", applicationsHelp: "Abra uma aplicação nos computadores selecionados.",
     notepad: "Bloco de Notas", calculator: "Calculadora", teacherScreen: "Ecrã do professor", startMirroring: "Iniciar espelhamento", stopMirroring: "Parar espelhamento", attention: "Atenção", blackout: "Bloquear ecrãs", restoreScreens: "Repor ecrãs", monitor: "Monitor", recipients: "Destinatários", selectedComputers: "Computadores selecionados", allComputers: "Todos os computadores", studentScreen: "Ecrã do aluno", studentSource: "Aluno a apresentar", viewStudent: "Ver ecrã do aluno", shareStudent: "Partilhar ecrã do aluno", stopStudentShare: "Parar partilha do aluno", fullscreenMedia: "Imagem ou vídeo em ecrã inteiro", showMedia: "Mostrar ficheiro", stopMedia: "Parar apresentação", close: "Fechar", waitingScreen: "A aguardar imagem do aluno…",
-    invalidCode: "O código é inválido ou expirou.", invalidEmail: "Introduza um endereço de e-mail válido.", accessUnavailable: "Não foi possível contactar a gestão central. Tente novamente dentro de instantes.", codeRequested: "Se o e-mail estiver autorizado, o código foi enviado.", tooManyRequests: "Foram feitos demasiados pedidos. Aguarde um minuto e tente novamente.", selectedOne: "selecionado", selectedMany: "selecionados", student: "Aluno", computer: "Computador", sharedComputer: "Partilhado", online: "online", offline: "offline",
+    invalidCode: "O código é inválido ou expirou.", invalidEmail: "Introduza um endereço de e-mail válido.", accessUnavailable: "Não foi possível contactar a gestão central. Tente novamente dentro de instantes.", codeRequested: "Se o e-mail estiver autorizado, o código foi enviado.", tooManyRequests: "Foram feitos demasiados pedidos. Aguarde um minuto e tente novamente.", selectedOne: "selecionado", selectedMany: "selecionados", student: "Aluno", computer: "Computador", sharedComputer: "Partilhado", online: "online", offline: "offline", agentVersion: "Agente", waitingThumbnail: "A aguardar miniatura…",
     noRooms: "Ainda não existem salas configuradas.", noTeachers: "O administrador ainda não definiu um computador de professor para esta sala.", noSharedTeachers: "Não existem computadores partilhados online disponíveis.", noAgents: "Ainda não existem computadores de aluno nesta sala.",
     selectComputer: "Selecione pelo menos um computador online.", actionSent: "Ação enviada com sucesso.", writeMessage: "Escreva uma mensagem.", selectTeacher: "Selecione o computador que está a usar.",
     startFirst: "Inicie a aula para controlar os computadores desta sala.", lessonReady: "Sala pronta. Confirme o computador do professor e inicie a aula.",
     lessonActive: "Aula ativa em {room} · {online}/{total} computadores online · termina às {time}", lessonStarted: "A aula foi iniciada e os computadores foram associados automaticamente.",
-    lessonEnded: "A aula terminou.", confirmEnd: "Terminar esta aula e desligar os computadores da sessão?", serverAvailable: "Servidor disponível", serverUnavailable: "Servidor indisponível", enterRoomName: "Indique um nome para a sala temporária.", temporaryPin: "Código da sala: {pin}", teacherWelcome: "Sessão de {name}. Escolha uma sala fixa ou crie uma sala temporária.", lessonEnding: "A aula termina dentro de {minutes} minutos.", extendLesson: "Prolongar aula", extended: "A aula foi prolongada.", selectOneStudent: "Selecione apenas um aluno online.", selectMedia: "Selecione uma imagem ou vídeo até 100 MB.", mediaPreparing: "A preparar o envio…", mediaUploading: "A enviar para o servidor: {percent}%", mediaDistributing: "A distribuir: {displayed}/{total} apresentados · {downloading} a descarregar · {failed} falharam", mediaComplete: "Ficheiro apresentado em {displayed} de {total} computadores.", mediaNoneDisplayed: "O ficheiro não foi apresentado em nenhum computador.", mediaCancelled: "O envio ou apresentação foi cancelado.", mediaUploadFailed: "Não foi possível enviar o ficheiro.", cancelTransfer: "Cancelar envio", displayLabel: "Monitor {number} · {width}×{height}", noApplications: "Sem aplicações configuradas"
+    lessonEnded: "A aula terminou.", confirmEnd: "Terminar esta aula e desligar os computadores da sessão?", serverAvailable: "Servidor disponível", serverUnavailable: "Servidor indisponível", enterRoomName: "Indique um nome para a sala temporária.", temporaryPin: "Código da sala: {pin}", teacherWelcome: "Sessão de {name}. Escolha uma sala fixa ou crie uma sala temporária.", lessonEnding: "A aula termina dentro de {minutes} minutos.", extendLesson: "Prolongar aula", extended: "A aula foi prolongada.", selectOneStudent: "Selecione apenas um aluno online.", selectMedia: "Selecione uma imagem ou vídeo até 100 MB.", mediaPreparing: "A preparar o envio…", mediaUploading: "A enviar para o servidor: {percent}%", mediaDistributing: "A distribuir: {displayed}/{total} apresentados · {downloading} a descarregar · {failed} falharam", mediaWaiting: "Sem progresso; o agente está a tentar novamente…", mediaComplete: "Ficheiro apresentado em {displayed} de {total} computadores.", mediaNoneDisplayed: "O ficheiro não foi apresentado em nenhum computador.", mediaCancelled: "O envio ou apresentação foi cancelado.", mediaUploadFailed: "Não foi possível enviar o ficheiro.", cancelTransfer: "Cancelar envio", displayLabel: "Monitor {number} · {width}×{height}", noApplications: "Sem aplicações configuradas"
   },
   en: {
     teacherConsole: "TEACHER CONSOLE", language: "Language", administration: "Administration", localServer: "Local server", checkingServer: "Checking server…", schoolAccess: "Teacher access",
     tokenHelp: "Enter your email address. We will send a unique code to confirm this access.", teacherEmail: "Teacher email", sendCode: "Send code", accessCode: "Access code", codeSent: "If the email is authorised, you will receive a code. Enter it below.", changeEmail: "Use another email", enter: "Sign in", logout: "Sign out", confirmLogout: "Sign out on this computer?", sessionEnded: "The teacher session has ended.",
     classroom: "Room", roomMode: "Room type", fixedRoom: "Fixed room", temporaryRoom: "Temporary room", roomName: "Room name", roomNamePlaceholder: "E.g. Mathematics 9A", teacherWorkstation: "Computer used by the teacher", duration: "Duration", startLesson: "Start lesson", endLesson: "End lesson", refresh: "Refresh list",
     devices: "DEVICES", computers: "Room computers", selectVisible: "Select available", actions: "ACTIONS", classControls: "Lesson controls",
-    studentMessage: "Message to students", messagePlaceholder: "Write a short instruction…", sendMessage: "Send message", openApplication: "Open application", messagesTab: "Message", applicationsTab: "Applications", screensMediaTab: "Screens and media", attentionHelp: "Temporarily blank the screens to focus the class's attention.", applicationsHelp: "Open an application on the selected computers.",
+    studentMessage: "Message to students", messagePlaceholder: "Write a short instruction…", sendMessage: "Send message", openApplication: "Open application", messagesTab: "Message", applicationsTab: "Applications", documentsTab: "Documents", documentsHelp: "Share PDF or Office documents with students during this lesson.", addDocument: "Add document", deleteDocument: "Delete", downloadDocument: "Download", documentDownloadFailed: "The document could not be downloaded.", materialsTitle: "Documents for students", submissionsTitle: "Documents sent by students", noMaterials: "You have not shared documents with students yet.", noSubmissions: "Students have not sent any documents yet.", newSubmissions: "Students have sent documents ready to download.", submissionsReceived: "You received {count} new student document(s).", submittedBy: "Sent by {name}", documentAdded: "The document is now available to students.", documentDeleted: "The document was removed from the lesson.", invalidDocument: "Select a PDF or Office document up to 100 MB.", screensMediaTab: "Screens and media", attentionHelp: "Temporarily blank the screens to focus the class's attention.", applicationsHelp: "Open an application on the selected computers.",
     notepad: "Notepad", calculator: "Calculator", teacherScreen: "Teacher screen", startMirroring: "Start mirroring", stopMirroring: "Stop mirroring", attention: "Attention", blackout: "Blank screens", restoreScreens: "Restore screens", monitor: "Display", recipients: "Recipients", selectedComputers: "Selected computers", allComputers: "All computers", studentScreen: "Student screen", studentSource: "Student to present", viewStudent: "View student screen", shareStudent: "Share student screen", stopStudentShare: "Stop student sharing", fullscreenMedia: "Full-screen image or video", showMedia: "Show file", stopMedia: "Stop presentation", close: "Close", waitingScreen: "Waiting for the student screen…",
-    invalidCode: "The code is invalid or has expired.", invalidEmail: "Enter a valid email address.", accessUnavailable: "Central management could not be reached. Please try again shortly.", codeRequested: "If the email is authorised, the code has been sent.", tooManyRequests: "Too many requests were made. Wait one minute and try again.", selectedOne: "selected", selectedMany: "selected", student: "Student", computer: "Computer", sharedComputer: "Shared", online: "online", offline: "offline",
+    invalidCode: "The code is invalid or has expired.", invalidEmail: "Enter a valid email address.", accessUnavailable: "Central management could not be reached. Please try again shortly.", codeRequested: "If the email is authorised, the code has been sent.", tooManyRequests: "Too many requests were made. Wait one minute and try again.", selectedOne: "selected", selectedMany: "selected", student: "Student", computer: "Computer", sharedComputer: "Shared", online: "online", offline: "offline", agentVersion: "Agent", waitingThumbnail: "Waiting for thumbnail…",
     noRooms: "There are no configured rooms yet.", noTeachers: "The administrator has not assigned a teacher computer to this room yet.", noSharedTeachers: "There are no online shared computers available.", noAgents: "There are no student computers in this room yet.",
     selectComputer: "Select at least one online computer.", actionSent: "Action sent successfully.", writeMessage: "Write a message.", selectTeacher: "Select the computer you are using.",
     startFirst: "Start the lesson to control the computers in this room.", lessonReady: "Room ready. Confirm the teacher computer and start the lesson.",
     lessonActive: "Lesson active in {room} · {online}/{total} computers online · ends at {time}", lessonStarted: "The lesson started and the computers were added automatically.",
-    lessonEnded: "The lesson has ended.", confirmEnd: "End this lesson and disconnect its computers?", serverAvailable: "Server available", serverUnavailable: "Server unavailable", enterRoomName: "Enter a name for the temporary room.", temporaryPin: "Room code: {pin}", teacherWelcome: "Session for {name}. Choose a fixed room or create a temporary room.", lessonEnding: "The lesson ends in {minutes} minutes.", extendLesson: "Extend lesson", extended: "The lesson was extended.", selectOneStudent: "Select exactly one online student.", selectMedia: "Select an image or video up to 100 MB.", mediaPreparing: "Preparing the upload…", mediaUploading: "Uploading to the server: {percent}%", mediaDistributing: "Distributing: {displayed}/{total} displayed · {downloading} downloading · {failed} failed", mediaComplete: "File displayed on {displayed} of {total} computers.", mediaNoneDisplayed: "The file was not displayed on any computer.", mediaCancelled: "The upload or presentation was cancelled.", mediaUploadFailed: "The file could not be uploaded.", cancelTransfer: "Cancel upload", displayLabel: "Display {number} · {width}×{height}", noApplications: "No applications configured"
+    lessonEnded: "The lesson has ended.", confirmEnd: "End this lesson and disconnect its computers?", serverAvailable: "Server available", serverUnavailable: "Server unavailable", enterRoomName: "Enter a name for the temporary room.", temporaryPin: "Room code: {pin}", teacherWelcome: "Session for {name}. Choose a fixed room or create a temporary room.", lessonEnding: "The lesson ends in {minutes} minutes.", extendLesson: "Extend lesson", extended: "The lesson was extended.", selectOneStudent: "Select exactly one online student.", selectMedia: "Select an image or video up to 100 MB.", mediaPreparing: "Preparing the upload…", mediaUploading: "Uploading to the server: {percent}%", mediaDistributing: "Distributing: {displayed}/{total} displayed · {downloading} downloading · {failed} failed", mediaWaiting: "No progress; the agent is retrying…", mediaComplete: "File displayed on {displayed} of {total} computers.", mediaNoneDisplayed: "The file was not displayed on any computer.", mediaCancelled: "The upload or presentation was cancelled.", mediaUploadFailed: "The file could not be uploaded.", cancelTransfer: "Cancel upload", displayLabel: "Display {number} · {width}×{height}", noApplications: "No applications configured"
   },
   es: {
     teacherConsole: "CONSOLA DEL PROFESOR", language: "Idioma", administration: "Administración", localServer: "Servidor local", checkingServer: "Comprobando servidor…", schoolAccess: "Acceso del profesor",
     tokenHelp: "Introduzca su correo electrónico. Enviaremos un código único para confirmar este acceso.", teacherEmail: "Correo del profesor", sendCode: "Enviar código", accessCode: "Código de acceso", codeSent: "Si el correo está autorizado, recibirá un código. Introdúzcalo abajo.", changeEmail: "Usar otro correo", enter: "Entrar", logout: "Cerrar sesión", confirmLogout: "¿Cerrar la sesión en este equipo?", sessionEnded: "La sesión del profesor ha finalizado.",
     classroom: "Aula", roomMode: "Tipo de aula", fixedRoom: "Aula fija", temporaryRoom: "Aula temporal", roomName: "Nombre del aula", roomNamePlaceholder: "Ej.: Matemáticas 9.º A", teacherWorkstation: "Equipo utilizado por el profesor", duration: "Duración", startLesson: "Iniciar clase", endLesson: "Terminar clase", refresh: "Actualizar lista",
     devices: "DISPOSITIVOS", computers: "Equipos del aula", selectVisible: "Seleccionar disponibles", actions: "ACCIONES", classControls: "Controles de la clase",
-    studentMessage: "Mensaje a los alumnos", messagePlaceholder: "Escriba una indicación breve…", sendMessage: "Enviar mensaje", openApplication: "Abrir aplicación", messagesTab: "Mensaje", applicationsTab: "Aplicaciones", screensMediaTab: "Pantallas y multimedia", attentionHelp: "Bloquee temporalmente las pantallas para centrar la atención de la clase.", applicationsHelp: "Abra una aplicación en los equipos seleccionados.",
+    studentMessage: "Mensaje a los alumnos", messagePlaceholder: "Escriba una indicación breve…", sendMessage: "Enviar mensaje", openApplication: "Abrir aplicación", messagesTab: "Mensaje", applicationsTab: "Aplicaciones", documentsTab: "Documentos", documentsHelp: "Comparta documentos PDF u Office con los alumnos durante esta clase.", addDocument: "Añadir documento", deleteDocument: "Eliminar", downloadDocument: "Descargar", documentDownloadFailed: "No se pudo descargar el documento.", materialsTitle: "Documentos para los alumnos", submissionsTitle: "Documentos enviados por los alumnos", noMaterials: "Todavía no ha compartido documentos con los alumnos.", noSubmissions: "Los alumnos todavía no han enviado documentos.", newSubmissions: "Hay documentos enviados por los alumnos listos para descargar.", submissionsReceived: "Ha recibido {count} documento(s) nuevo(s) de los alumnos.", submittedBy: "Enviado por {name}", documentAdded: "El documento ya está disponible para los alumnos.", documentDeleted: "El documento se eliminó de la clase.", invalidDocument: "Seleccione un documento PDF u Office de hasta 100 MB.", screensMediaTab: "Pantallas y multimedia", attentionHelp: "Bloquee temporalmente las pantallas para centrar la atención de la clase.", applicationsHelp: "Abra una aplicación en los equipos seleccionados.",
     notepad: "Bloc de notas", calculator: "Calculadora", teacherScreen: "Pantalla del profesor", startMirroring: "Iniciar duplicación", stopMirroring: "Detener duplicación", attention: "Atención", blackout: "Bloquear pantallas", restoreScreens: "Restaurar pantallas", monitor: "Monitor", recipients: "Destinatarios", selectedComputers: "Equipos seleccionados", allComputers: "Todos los equipos", studentScreen: "Pantalla del alumno", studentSource: "Alumno que va a presentar", viewStudent: "Ver pantalla del alumno", shareStudent: "Compartir pantalla del alumno", stopStudentShare: "Detener pantalla compartida", fullscreenMedia: "Imagen o vídeo a pantalla completa", showMedia: "Mostrar archivo", stopMedia: "Detener presentación", close: "Cerrar", waitingScreen: "Esperando la pantalla del alumno…",
-    invalidCode: "El código no es válido o ha caducado.", invalidEmail: "Introduzca una dirección de correo válida.", accessUnavailable: "No se pudo contactar con la gestión central. Inténtelo de nuevo en unos instantes.", codeRequested: "Si el correo está autorizado, se ha enviado el código.", tooManyRequests: "Se han realizado demasiadas solicitudes. Espere un minuto e inténtelo de nuevo.", selectedOne: "seleccionado", selectedMany: "seleccionados", student: "Alumno", computer: "Equipo", sharedComputer: "Compartido", online: "conectado", offline: "desconectado",
+    invalidCode: "El código no es válido o ha caducado.", invalidEmail: "Introduzca una dirección de correo válida.", accessUnavailable: "No se pudo contactar con la gestión central. Inténtelo de nuevo en unos instantes.", codeRequested: "Si el correo está autorizado, se ha enviado el código.", tooManyRequests: "Se han realizado demasiadas solicitudes. Espere un minuto e inténtelo de nuevo.", selectedOne: "seleccionado", selectedMany: "seleccionados", student: "Alumno", computer: "Equipo", sharedComputer: "Compartido", online: "conectado", offline: "desconectado", agentVersion: "Agente", waitingThumbnail: "Esperando miniatura…",
     noRooms: "Todavía no hay aulas configuradas.", noTeachers: "El administrador todavía no ha asignado un equipo de profesor a esta aula.", noSharedTeachers: "No hay equipos compartidos en línea disponibles.", noAgents: "Todavía no hay equipos de alumnos en esta aula.",
     selectComputer: "Seleccione al menos un equipo conectado.", actionSent: "Acción enviada correctamente.", writeMessage: "Escriba un mensaje.", selectTeacher: "Seleccione el equipo que está utilizando.",
     startFirst: "Inicie la clase para controlar los equipos de esta aula.", lessonReady: "Aula preparada. Confirme el equipo del profesor e inicie la clase.",
     lessonActive: "Clase activa en {room} · {online}/{total} equipos conectados · termina a las {time}", lessonStarted: "La clase se inició y los equipos se añadieron automáticamente.",
-    lessonEnded: "La clase ha terminado.", confirmEnd: "¿Terminar esta clase y desconectar sus equipos?", serverAvailable: "Servidor disponible", serverUnavailable: "Servidor no disponible", enterRoomName: "Indique un nombre para el aula temporal.", temporaryPin: "Código del aula: {pin}", teacherWelcome: "Sesión de {name}. Elija un aula fija o cree un aula temporal.", lessonEnding: "La clase termina dentro de {minutes} minutos.", extendLesson: "Ampliar clase", extended: "La clase se ha ampliado.", selectOneStudent: "Seleccione un único alumno conectado.", selectMedia: "Seleccione una imagen o vídeo de hasta 100 MB.", mediaPreparing: "Preparando el envío…", mediaUploading: "Enviando al servidor: {percent}%", mediaDistributing: "Distribuyendo: {displayed}/{total} mostrados · {downloading} descargando · {failed} fallaron", mediaComplete: "Archivo mostrado en {displayed} de {total} equipos.", mediaNoneDisplayed: "El archivo no se mostró en ningún equipo.", mediaCancelled: "El envío o la presentación se ha cancelado.", mediaUploadFailed: "No se pudo enviar el archivo.", cancelTransfer: "Cancelar envío", displayLabel: "Monitor {number} · {width}×{height}", noApplications: "Sin aplicaciones configuradas"
+    lessonEnded: "La clase ha terminado.", confirmEnd: "¿Terminar esta clase y desconectar sus equipos?", serverAvailable: "Servidor disponible", serverUnavailable: "Servidor no disponible", enterRoomName: "Indique un nombre para el aula temporal.", temporaryPin: "Código del aula: {pin}", teacherWelcome: "Sesión de {name}. Elija un aula fija o cree una sala temporal.", lessonEnding: "La clase termina dentro de {minutes} minutos.", extendLesson: "Ampliar clase", extended: "La clase se ha ampliado.", selectOneStudent: "Seleccione un único alumno conectado.", selectMedia: "Seleccione una imagen o vídeo de hasta 100 MB.", mediaPreparing: "Preparando el envío…", mediaUploading: "Enviando al servidor: {percent}%", mediaDistributing: "Distribuyendo: {displayed}/{total} mostrados · {downloading} descargando · {failed} fallaron", mediaWaiting: "Sin progreso; el agente está reintentando…", mediaComplete: "Archivo mostrado en {displayed} de {total} equipos.", mediaNoneDisplayed: "El archivo no se mostró en ningún equipo.", mediaCancelled: "El envío o la presentación se ha cancelado.", mediaUploadFailed: "No se pudo enviar el archivo.", cancelTransfer: "Cancelar envío", displayLabel: "Monitor {number} · {width}×{height}", noApplications: "Sin aplicaciones configuradas"
   }
 };
 
@@ -49,13 +49,14 @@ const state = {
   session: sessionStorage.getItem("teacher-session") || "", teacher: null, agents: [], lessons: [], fixedRooms: [], applications: [], selected: new Set(), renderedLessonId: null, durationInitialized: false,
   language: storedLanguage || detectedLanguage, pendingEmail: "", screenAgentId: null, screenLessonId: null, screenTimer: null, screenObjectUrl: null,
   studentShareSource: null, studentShareTargets: [], studentShareLessonId: null,
-  mediaUpload: null, mediaStatusTimer: null, mediaId: null, mediaLessonId: null, mediaTargets: [], activePresentation: null
+  mediaUpload: null, mediaStatusTimer: null, mediaId: null, mediaLessonId: null, mediaTargets: [], activePresentation: null,
+  thumbnailUrls: new Map(), lastThumbnailRefreshAt: 0, documents: [], documentsLessonId: null, knownSubmissionIds: new Set()
 };
 const elements = {
   authPanel: document.querySelector("#auth-panel"), workspace: document.querySelector("#workspace"), requestForm: document.querySelector("#access-request-form"), verifyForm: document.querySelector("#access-verify-form"),
   email: document.querySelector("#teacher-email"), code: document.querySelector("#teacher-code"), accessEmail: document.querySelector("#access-email"), agents: document.querySelector("#agents"), room: document.querySelector("#room"), roomMode: document.querySelector("#room-mode"), temporaryRoomName: document.querySelector("#temporary-room-name"), teacher: document.querySelector("#teacher"),
   duration: document.querySelector("#duration"), start: document.querySelector("#start-lesson"), end: document.querySelector("#end-lesson"),
-  lessonStatus: document.querySelector("#lesson-status"), count: document.querySelector("#selection-count"), toast: document.querySelector("#toast"), attentionAudience: document.querySelector("#attention-audience"), shareMonitor: document.querySelector("#share-monitor"), shareAudience: document.querySelector("#share-audience"), studentSource: document.querySelector("#student-source"), studentShareAudience: document.querySelector("#student-share-audience"), mediaAudience: document.querySelector("#media-audience"), mediaFile: document.querySelector("#media-file"), mediaSend: document.querySelector("#media-send"), mediaTransfer: document.querySelector("#media-transfer"), mediaTransferStatus: document.querySelector("#media-transfer-status"), mediaProgress: document.querySelector("#media-progress"), mediaProgressDetail: document.querySelector("#media-progress-detail"), mediaCancel: document.querySelector("#media-cancel"), screenModal: document.querySelector("#student-screen-modal"), screenImage: document.querySelector("#student-screen-image"), screenWait: document.querySelector("#student-screen-wait")
+  lessonStatus: document.querySelector("#lesson-status"), count: document.querySelector("#selection-count"), toast: document.querySelector("#toast"), attentionAudience: document.querySelector("#attention-audience"), shareMonitor: document.querySelector("#share-monitor"), shareAudience: document.querySelector("#share-audience"), studentSource: document.querySelector("#student-source"), studentShareAudience: document.querySelector("#student-share-audience"), mediaAudience: document.querySelector("#media-audience"), mediaFile: document.querySelector("#media-file"), mediaSend: document.querySelector("#media-send"), mediaTransfer: document.querySelector("#media-transfer"), mediaTransferStatus: document.querySelector("#media-transfer-status"), mediaProgress: document.querySelector("#media-progress"), mediaProgressDetail: document.querySelector("#media-progress-detail"), mediaCancel: document.querySelector("#media-cancel"), documentFile: document.querySelector("#document-file"), documentUpload: document.querySelector("#document-upload"), materials: document.querySelector("#lesson-materials"), submissions: document.querySelector("#student-submissions"), submissionAlert: document.querySelector("#submission-alert"), submissionBadge: document.querySelector("#submission-badge"), screenModal: document.querySelector("#student-screen-modal"), screenImage: document.querySelector("#student-screen-image"), screenWait: document.querySelector("#student-screen-wait")
 };
 
 function t(key, values = {}) {
@@ -117,6 +118,8 @@ function logout() {
   stopMediaStatusPolling();
   if (state.mediaUpload) state.mediaUpload.abort();
   state.mediaUpload = null; state.mediaId = null; state.mediaLessonId = null; state.mediaTargets = [];
+  clearThumbnailUrls();
+  state.documents = []; state.documentsLessonId = null; state.knownSubmissionIds.clear();
   state.screenAgentId = null; state.screenLessonId = null; state.screenTimer = null; state.screenObjectUrl = null;
   elements.screenImage.removeAttribute("src"); elements.screenModal.hidden = true;
   state.session = ""; state.teacher = null; state.pendingEmail = ""; sessionStorage.removeItem("teacher-session");
@@ -197,6 +200,8 @@ function renderOverview() {
   setActionsEnabled(ownedLesson);
   renderLessonStatus(lesson);
   renderAgents(lesson);
+  void refreshAgentThumbnails(lesson);
+  void refreshDocuments(lesson);
 }
 
 function renderLessonStatus(lesson) {
@@ -249,10 +254,13 @@ function renderAgents(lesson) {
     const studentName = participantNames.get(agent.agentId);
     const visibleName = studentName || agent.displayName;
     const metadata = studentName ? `${t("computer")}: ${agent.displayName} · ${t(agent.isOnline ? "online" : "offline")}` : `${t("student")} · ${t(agent.isOnline ? "online" : "offline")}`;
+    const version = `${t("agentVersion")} ${agent.clientVersion || "—"}`;
+    const thumbnailUrl = state.thumbnailUrls.get(agent.agentId);
     return `<label class="agent ${available ? "available" : ""}">
-      <input type="checkbox" value="${agent.agentId}" ${state.selected.has(agent.agentId) ? "checked" : ""} ${available ? "" : "disabled"} aria-label="${escapeHtml(visibleName)}">
+      <span class="agent-thumbnail" data-agent-thumbnail="${agent.agentId}"><img alt="" ${thumbnailUrl ? `src="${escapeHtml(thumbnailUrl)}"` : ""} ${thumbnailUrl ? "" : "hidden"}><span ${thumbnailUrl ? "hidden" : ""}>${escapeHtml(t("waitingThumbnail"))}</span></span>
+      <span class="agent-summary"><input type="checkbox" value="${agent.agentId}" ${state.selected.has(agent.agentId) ? "checked" : ""} ${available ? "" : "disabled"} aria-label="${escapeHtml(visibleName)}">
       <span class="status-dot ${agent.isOnline ? "online" : ""}"></span>
-      <span class="agent-details"><span class="agent-name">${escapeHtml(visibleName)}</span><span class="agent-meta">${escapeHtml(metadata)}</span></span>
+      <span class="agent-details"><span class="agent-name">${escapeHtml(visibleName)}</span><span class="agent-meta">${escapeHtml(metadata)}</span><span class="agent-version">${escapeHtml(version)}</span></span></span>
     </label>`;
   }).join("") : `<div class="empty">${t("noAgents")}</div>`;
   elements.agents.querySelectorAll("input").forEach(input => input.addEventListener("change", () => {
@@ -260,6 +268,53 @@ function renderAgents(lesson) {
     updateCount();
   }));
   updateCount();
+}
+
+function clearThumbnailUrls() {
+  state.thumbnailUrls.forEach(url => URL.revokeObjectURL(url));
+  state.thumbnailUrls.clear();
+  state.lastThumbnailRefreshAt = 0;
+}
+async function refreshAgentThumbnails(lesson) {
+  if (!lesson || lesson.teacherId !== state.teacher?.teacherId) {
+    if (state.thumbnailUrls.size) clearThumbnailUrls();
+    return;
+  }
+  const now = Date.now();
+  if (now - state.lastThumbnailRefreshAt < 14000) return;
+  state.lastThumbnailRefreshAt = now;
+  const ids = state.agents
+    .filter(agent => agent.role === 0 && agent.isOnline && lesson.memberAgentIds.includes(agent.agentId))
+    .map(agent => agent.agentId);
+  const activeIds = new Set(ids);
+  [...state.thumbnailUrls.entries()].forEach(([agentId, url]) => {
+    if (!activeIds.has(agentId)) {
+      URL.revokeObjectURL(url);
+      state.thumbnailUrls.delete(agentId);
+    }
+  });
+  for (let offset = 0; offset < ids.length; offset += 6) {
+    await Promise.all(ids.slice(offset, offset + 6).map(async agentId => {
+      try {
+        const response = await fetch(`/api/v1/lessons/${lesson.lessonId}/thumbnails/${agentId}?v=${now}`, {
+          cache: "no-store",
+          headers: { "X-Teacher-Session": state.session }
+        });
+        if (response.status === 204) return;
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const url = URL.createObjectURL(await response.blob());
+        const previous = state.thumbnailUrls.get(agentId);
+        if (previous) URL.revokeObjectURL(previous);
+        state.thumbnailUrls.set(agentId, url);
+        const container = elements.agents.querySelector(`[data-agent-thumbnail="${agentId}"]`);
+        if (container) {
+          const image = container.querySelector("img");
+          image.src = url; image.hidden = false;
+          container.querySelector("span").hidden = true;
+        }
+      } catch { /* The next slow refresh retries this optional preview. */ }
+    }));
+  }
 }
 
 function updateCount() { const count = selectedIds().length; elements.count.textContent = `${count} ${count === 1 ? t("selectedOne") : t("selectedMany")}`; }
@@ -312,7 +367,7 @@ function renderPresentationControls(enabled) {
   const stopCommands = new Set(["stop-blackout", "stop-share", "stop-student-share", "stop-media"]);
   const activeStopCommand = stopByMode[mode] || null;
   const tabs = [...document.querySelectorAll("[data-action-tab]")];
-  tabs.forEach(tab => { tab.hidden = Boolean(tabName && tab.dataset.actionTab !== tabName); });
+  tabs.forEach(tab => { tab.hidden = Boolean(tabName && tab.dataset.actionTab !== tabName && tab.dataset.actionTab !== "documents"); });
   if (tabName) {
     const activeTab = tabs.find(tab => tab.dataset.actionTab === tabName);
     if (activeTab) activateActionTab(activeTab);
@@ -339,6 +394,113 @@ function renderPresentationControls(enabled) {
     if (input) input.hidden = Boolean(mode);
     if (label) label.hidden = Boolean(mode);
   });
+}
+
+function renderDocuments() {
+  if (!elements.materials || !elements.submissions) return;
+  const materials = state.documents.filter(document => !document.isSubmission);
+  const submissions = state.documents.filter(document => document.isSubmission);
+  elements.materials.innerHTML = materials.length
+    ? materials.map(document => `<div class="document-row">
+        <span><strong>${escapeHtml(document.fileName)}</strong><small>${escapeHtml(formatBytes(document.fileSize))}</small></span>
+        <button type="button" class="danger secondary document-delete" data-document-id="${document.documentId}">${escapeHtml(t("deleteDocument"))}</button>
+      </div>`).join("")
+    : `<div class="empty compact">${escapeHtml(t("noMaterials"))}</div>`;
+  elements.submissions.innerHTML = submissions.length
+    ? submissions.map(document => `<div class="document-row submission">
+        <span><strong>${escapeHtml(document.fileName)}</strong><small>${escapeHtml(t("submittedBy", { name: document.submittedByName || "—" }))} · ${escapeHtml(formatBytes(document.fileSize))}</small></span>
+        <span class="document-actions"><button type="button" class="secondary document-download" data-download-document-id="${document.documentId}" data-file-name="${escapeHtml(document.fileName)}">${escapeHtml(t("downloadDocument"))}</button><button type="button" class="danger secondary document-delete" data-document-id="${document.documentId}">${escapeHtml(t("deleteDocument"))}</button></span>
+      </div>`).join("")
+    : `<div class="empty compact">${escapeHtml(t("noSubmissions"))}</div>`;
+  const allContainers = [elements.materials, elements.submissions];
+  allContainers.forEach(container => container.querySelectorAll("[data-document-id]").forEach(button => {
+    button.addEventListener("click", () => deleteDocument(button.dataset.documentId).catch(error => toast(error.message)));
+  }));
+  elements.submissions.querySelectorAll("[data-download-document-id]").forEach(button => {
+    button.addEventListener("click", () => downloadSubmission(button.dataset.downloadDocumentId, button.dataset.fileName).catch(error => toast(error.message)));
+  });
+  elements.submissionBadge.textContent = String(submissions.length);
+  elements.submissionBadge.hidden = submissions.length === 0;
+  elements.submissionAlert.hidden = submissions.length === 0;
+}
+
+async function refreshDocuments(lesson) {
+  if (!lesson || lesson.teacherId !== state.teacher?.teacherId) {
+    state.documents = [];
+    state.documentsLessonId = null;
+    state.knownSubmissionIds.clear();
+    renderDocuments();
+    return;
+  }
+  try {
+    if (state.documentsLessonId !== lesson.lessonId) {
+      state.knownSubmissionIds.clear();
+    }
+    const documents = await api(`/api/v1/lessons/${lesson.lessonId}/documents`);
+    const submissions = documents.filter(document => document.isSubmission);
+    const newSubmissions = submissions.filter(document => !state.knownSubmissionIds.has(document.documentId));
+    submissions.forEach(document => state.knownSubmissionIds.add(document.documentId));
+    state.documents = documents;
+    state.documentsLessonId = lesson.lessonId;
+    renderDocuments();
+    if (newSubmissions.length) toast(t("submissionsReceived", { count: newSubmissions.length }));
+  } catch {
+    // The overview refresh retries; documents never block normal lesson controls.
+  }
+}
+
+async function downloadSubmission(documentId, fileName) {
+  const lesson = currentLesson();
+  if (!lesson || lesson.teacherId !== state.teacher?.teacherId) return;
+  const response = await fetch(`/api/v1/lessons/${lesson.lessonId}/documents/${documentId}`, {
+    headers: { "Accept-Language": state.language, "X-Teacher-Session": state.session }
+  });
+  if (!response.ok) throw new Error(t("documentDownloadFailed"));
+  const url = URL.createObjectURL(await response.blob());
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = fileName || "document";
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+
+async function uploadDocument() {
+  const lesson = currentLesson();
+  const file = elements.documentFile.files[0];
+  const allowed = /\.(pdf|doc|docx|xls|xlsx|ppt|pptx)$/i;
+  if (!lesson || lesson.teacherId !== state.teacher?.teacherId) return toast(t("startFirst"));
+  if (!file || file.size < 1 || file.size > 100_000_000 || !allowed.test(file.name)) return toast(t("invalidDocument"));
+  const form = new FormData();
+  form.append("document", file, file.name);
+  elements.documentUpload.disabled = true;
+  try {
+    const response = await fetch(`/api/v1/lessons/${lesson.lessonId}/documents`, {
+      method: "POST",
+      headers: { "Accept-Language": state.language, "X-Teacher-Session": state.session },
+      body: form
+    });
+    if (!response.ok) {
+      const body = await response.text();
+      let detail = body;
+      try { detail = JSON.parse(body).error || body; } catch { /* plain response */ }
+      throw new Error(detail || t("invalidDocument"));
+    }
+    elements.documentFile.value = "";
+    await refreshDocuments(lesson);
+    toast(t("documentAdded"));
+  } finally {
+    elements.documentUpload.disabled = false;
+  }
+}
+
+async function deleteDocument(documentId) {
+  const lesson = currentLesson();
+  if (!lesson || lesson.teacherId !== state.teacher?.teacherId) return;
+  await api(`/api/v1/lessons/${lesson.lessonId}/documents/${documentId}`, { method: "DELETE" });
+  await refreshDocuments(lesson);
+  toast(t("documentDeleted"));
 }
 
 async function send(kind, payload, targets = selectedIds()) {
@@ -384,8 +546,9 @@ async function pollMediaStatus(mediaId, lessonId) {
     const failed = Number(summary.failedCount || 0);
     const displayed = Number(summary.displayedCount || 0);
     const total = Number(summary.totalCount || 0);
-    const detail = (summary.deliveries || [])
-      .filter(item => item.status === "failed")
+    const deliveries = summary.deliveries || [];
+    const detail = deliveries
+      .filter(item => item.error)
       .map(item => item.error ? `${item.computerName}: ${item.error}` : item.computerName)
       .slice(0, 5)
       .join(" · ");
@@ -401,10 +564,13 @@ async function pollMediaStatus(mediaId, lessonId) {
       }
       return;
     }
+    const latestUpdate = deliveries.reduce((latest, item) => Math.max(latest, Date.parse(item.updatedAtUtc) || 0), 0);
+    const stalled = receiving > 0 && displayed === 0 && Number(summary.progressPercent || 0) === 0 &&
+      latestUpdate > 0 && Date.now() - latestUpdate > 20000;
     showMediaProgress(
-      t("mediaDistributing", { displayed, total, downloading: receiving, failed }),
+      stalled ? t("mediaWaiting") : t("mediaDistributing", { displayed, total, downloading: receiving, failed }),
       summary.progressPercent,
-      `${summary.progressPercent}% · ${summary.fileName || ""}`,
+      `${summary.progressPercent}% · ${summary.fileName || ""}${detail ? ` · ${detail}` : ""}`,
       true);
   } catch (error) {
     elements.mediaProgressDetail.textContent = error.message;
@@ -676,6 +842,7 @@ document.querySelector("#lesson-actions").addEventListener("click", async event 
   }
 });
 elements.mediaCancel.addEventListener("click", () => cancelMediaTransfer(true).catch(error => toast(error.message)));
+elements.documentUpload.addEventListener("click", () => uploadDocument().catch(error => toast(error.message)));
 document.querySelector("#close-student-screen").addEventListener("click", () => closeStudentScreen());
 
 setupActionTabs();

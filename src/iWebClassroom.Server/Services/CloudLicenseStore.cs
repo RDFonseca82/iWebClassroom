@@ -1,4 +1,6 @@
 using System.Text.Json;
+using IWebClassroom.Contracts;
+using IWebClassroom.Server;
 using IWebClassroom.Server.Configuration;
 using Microsoft.Extensions.Options;
 
@@ -37,40 +39,50 @@ public sealed class CloudLicenseStore(
 
     public CloudLicenseState Snapshot() => _state;
 
-    public bool AllowsModule(string code, DateTimeOffset? at = null)
+    public DevicePlatformLicenseDecision EvaluateDevicePlatform(string? platform)
     {
-        var license = _state.License;
-        if (license is null || !TryGetPayload(license.Value, out var payload))
+        var normalized = DevicePlatforms.Normalize(platform);
+        if (normalized is null)
         {
-            return false;
+            return new DevicePlatformLicenseDecision(false, platform?.Trim() ?? string.Empty, null, "invalid_platform");
         }
 
-        if (payload.TryGetProperty("status", out var status) &&
-            !string.Equals(status.GetString(), "active", StringComparison.OrdinalIgnoreCase))
+        if (!IsDeploymentCompatible())
         {
-            return false;
+            return new DevicePlatformLicenseDecision(false, normalized, null, "deployment_mode_mismatch");
         }
 
-        var now = at ?? DateTimeOffset.UtcNow;
-        if (payload.TryGetProperty("offline_grace_until", out var grace) &&
-            grace.ValueKind == JsonValueKind.String &&
-            DateTimeOffset.TryParse(grace.GetString(), out var graceUntil) &&
-            graceUntil < now)
+        var requiredModule = DevicePlatforms.RequiredModule(normalized);
+        if (requiredModule is null)
         {
-            return false;
+            return new DevicePlatformLicenseDecision(true, normalized, null, null);
         }
 
-        if (!payload.TryGetProperty("modules", out var modules) || modules.ValueKind != JsonValueKind.Array)
+        var enabled = _state.License is { } license &&
+                      CloudLicenseModuleReader.IsEnabled(license, requiredModule, DateTimeOffset.UtcNow);
+        return new DevicePlatformLicenseDecision(
+            enabled,
+            normalized,
+            requiredModule,
+            enabled ? null : "device_platform_not_licensed");
+    }
+
+    public bool IsDeploymentCompatible()
+    {
+        if (_state.License is not { } license ||
+            license.ValueKind != JsonValueKind.Object ||
+            !license.TryGetProperty("payload", out var payload) ||
+            payload.ValueKind != JsonValueKind.Object ||
+            !payload.TryGetProperty("deployment_mode", out var deploymentMode))
         {
-            return false;
+            // Leases created before deployment modes are local-server leases.
+            return !ServerProduct.IsCloudNode;
         }
 
-        return modules.EnumerateArray().Any(module =>
-            module.TryGetProperty("code", out var moduleCode) &&
-            string.Equals(moduleCode.GetString(), code, StringComparison.OrdinalIgnoreCase) &&
-            (!module.TryGetProperty("active", out var active) || active.ValueKind == JsonValueKind.True) &&
-            (!module.TryGetProperty("status", out var moduleStatus) ||
-             string.Equals(moduleStatus.GetString(), "active", StringComparison.OrdinalIgnoreCase)));
+        return string.Equals(
+            deploymentMode.GetString()?.Trim(),
+            ServerProduct.DeploymentMode,
+            StringComparison.OrdinalIgnoreCase);
     }
 
     public async Task ApplyAsync(JsonElement? license, CancellationToken cancellationToken)
@@ -104,22 +116,15 @@ public sealed class CloudLicenseStore(
         return Path.Combine(directory, "cloud-license.json");
     }
 
-    private static bool TryGetPayload(JsonElement license, out JsonElement payload)
-    {
-        if (license.ValueKind == JsonValueKind.Object &&
-            license.TryGetProperty("payload", out var nested) &&
-            nested.ValueKind == JsonValueKind.Object)
-        {
-            payload = nested;
-            return true;
-        }
-
-        payload = license;
-        return license.ValueKind == JsonValueKind.Object;
-    }
 }
 
 public sealed record CloudLicenseState(JsonElement? License, DateTimeOffset? ReceivedAtUtc)
 {
     public static CloudLicenseState Empty { get; } = new(null, null);
 }
+
+public sealed record DevicePlatformLicenseDecision(
+    bool Allowed,
+    string Platform,
+    string? RequiredModule,
+    string? Code);

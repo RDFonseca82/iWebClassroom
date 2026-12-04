@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text.Json;
 using System.Threading.RateLimiting;
+using IWebClassroom.Server;
 using IWebClassroom.Contracts;
 using IWebClassroom.Server.Configuration;
 using IWebClassroom.Server.Hubs;
@@ -16,10 +17,10 @@ using Microsoft.Extensions.Options;
 var builder = WindowsServiceHelpers.IsWindowsService()
     ? WebApplication.CreateBuilder(new WebApplicationOptions { Args = args, ContentRootPath = AppContext.BaseDirectory })
     : WebApplication.CreateBuilder(args);
-builder.Host.UseWindowsService(options => options.ServiceName = "iWebClassroom.Server");
+builder.Host.UseWindowsService(options => options.ServiceName = ServerProduct.ServiceName);
 builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: true);
 builder.Configuration.AddJsonFile(
-    Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "iWebClassroom", "Server", "appsettings.Local.json"),
+    Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "iWebClassroom", ServerProduct.DataDirectoryName, "appsettings.Local.json"),
     optional: true,
     reloadOnChange: true);
 builder.Configuration.AddEnvironmentVariables();
@@ -75,6 +76,8 @@ builder.Services.AddSingleton<AgentRegistry>();
 builder.Services.AddSingleton<LessonRegistry>();
 builder.Services.AddSingleton<StudentScreenStore>();
 builder.Services.AddSingleton<LessonMediaStore>();
+builder.Services.AddSingleton<LessonDocumentStore>();
+builder.Services.AddSingleton<ServerMetricsService>();
 builder.Services.AddSingleton<UsageStatisticsStore>();
 builder.Services.AddSingleton<CloudSyncStateStore>();
 builder.Services.AddSingleton<CloudLicenseStore>();
@@ -130,6 +133,37 @@ builder.Services.AddRateLimiter(options =>
         _ => new FixedWindowRateLimiterOptions
         {
             PermitLimit = 60,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0,
+            AutoReplenishment = true
+        }));
+    options.AddPolicy("preview", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 1_000,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0,
+            AutoReplenishment = true
+        }));
+    options.AddPolicy("agent-media", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Request.Headers[HubProtocol.AgentIdHeader].ToString() is { Length: > 0 } agentId
+            ? agentId
+            : context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 30,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0,
+            AutoReplenishment = true
+        }));
+    options.AddPolicy("agent-status", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Request.Headers[HubProtocol.AgentIdHeader].ToString() is { Length: > 0 } agentId
+            ? agentId
+            : context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 180,
             Window = TimeSpan.FromMinutes(1),
             QueueLimit = 0,
             AutoReplenishment = true
@@ -205,12 +239,16 @@ app.MapGet("/health", () => Results.Ok(new
 {
     status = "healthy",
     version = Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "0.0.0",
+    productFlavor = ServerProduct.Flavor,
+    deploymentMode = ServerProduct.DeploymentMode,
     utc = DateTimeOffset.UtcNow
 }));
 
 app.MapGet("/api/v1/version", () => Results.Ok(new
 {
-    version = Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "0.0.0"
+    version = Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "0.0.0",
+    productFlavor = ServerProduct.Flavor,
+    deploymentMode = ServerProduct.DeploymentMode
 }));
 
 app.MapGet("/api/v1/certificate/root", async (
@@ -284,18 +322,9 @@ app.MapPost("/api/v1/enrollment", async (
     HttpRequest httpRequest,
     EnrollmentRequest request,
     AgentRegistry agentRegistry,
-    CloudLicenseStore licenseStore,
     IConfiguration configuration,
     CancellationToken cancellationToken) =>
 {
-    if (AgentPlatforms.Normalize(request.Platform) == AgentPlatforms.Android &&
-        !licenseStore.AllowsModule("agents-android"))
-    {
-        return Results.Problem(
-            ApiText.Get(httpRequest, "AndroidLicenseRequired"),
-            statusCode: StatusCodes.Status403Forbidden);
-    }
-
     var expectedCode = Environment.GetEnvironmentVariable("IWEBCLASSROOM_ENROLLMENT_CODE")
                        ?? configuration["Security:EnrollmentCode"];
     var legacyEnrollment = !string.IsNullOrWhiteSpace(expectedCode) &&
@@ -316,14 +345,28 @@ app.MapPost("/api/v1/enrollment", async (
         return Results.ValidationProblem(errors);
     }
 
+    var platformLicense = agentRegistry.EvaluateDevicePlatform(normalizedRequest.ClientPlatform);
+    if (!platformLicense.Allowed)
+    {
+        return DevicePlatformLicenseProblem(httpRequest, platformLicense);
+    }
+
     var response = await agentRegistry.EnrollAsync(normalizedRequest, cancellationToken);
     return Results.Ok(response);
 }).RequireRateLimiting("enrollment");
 
 app.MapGet("/api/v1/agent/profile", (HttpRequest request, AgentRegistry agentRegistry) =>
-    TryAuthenticateAgentWithSummary(request, agentRegistry, out var agent) && agent is not null
+{
+    if (!TryAuthenticateAgentWithoutLicense(request, agentRegistry, out var agent) || agent is null)
+    {
+        return Results.Unauthorized();
+    }
+
+    var platformLicense = agentRegistry.EvaluateDevicePlatform(agent.ClientPlatform);
+    return platformLicense.Allowed
         ? Results.Ok(agent)
-        : Results.Unauthorized());
+        : DevicePlatformLicenseProblem(request, platformLicense);
+}).RequireRateLimiting("agent-status");
 
 app.MapPut("/api/v1/agent/capabilities", async (
     HttpRequest request,
@@ -331,20 +374,29 @@ app.MapPut("/api/v1/agent/capabilities", async (
     AgentRegistry agentRegistry,
     CancellationToken cancellationToken) =>
 {
-    if (!TryAuthenticateAgentWithSummary(request, agentRegistry, out var agent) || agent is null ||
+    if (!TryAuthenticateAgentWithoutLicense(request, agentRegistry, out var agent) || agent is null ||
         capabilities.Displays.Count is < 1 or > 16)
     {
         return Results.Unauthorized();
+    }
+
+    var platformLicense = agentRegistry.EvaluateDevicePlatform(capabilities.ClientPlatform ?? agent.ClientPlatform);
+    if (!platformLicense.Allowed)
+    {
+        return DevicePlatformLicenseProblem(request, platformLicense);
     }
 
     return await agentRegistry.UpdateCapabilitiesAsync(
             agent.AgentId,
             capabilities.Displays,
             capabilities.DisplayName,
+            capabilities.ClientVersion,
+            capabilities.ClientPlatform,
+            capabilities.Capabilities,
             cancellationToken)
         ? Results.NoContent()
         : Results.NotFound();
-}).RequireRateLimiting("teacher");
+}).RequireRateLimiting("agent-status");
 
 app.MapPost("/api/v1/agent/logs", (
     HttpRequest request,
@@ -367,7 +419,7 @@ app.MapPost("/api/v1/agent/logs", (
     }
     logs.AppendAgentEntries(agent, upload.Entries);
     return Results.Accepted(value: new { accepted = upload.Entries.Count });
-}).RequireRateLimiting("teacher");
+}).RequireRateLimiting("agent-status");
 
 app.MapPost("/api/v1/agent/statistics", async (
     HttpRequest request,
@@ -389,7 +441,7 @@ app.MapPost("/api/v1/agent/statistics", async (
 
     await statistics.RecordAgentSnapshotAsync(agent.AgentId, snapshot, cancellationToken);
     return Results.Accepted();
-}).RequireRateLimiting("teacher");
+}).RequireRateLimiting("agent-status");
 
 app.MapGet("/api/v1/agents", (HttpRequest request, AgentRegistry agentRegistry, IConfiguration configuration) =>
     IsAdmin(request, configuration)
@@ -515,7 +567,7 @@ app.MapGet("/api/v1/rooms/available", (
             lesson.TeacherDisplayName,
             lesson.ExpiresAtUtc))
         .ToArray());
-});
+}).RequireRateLimiting("agent-status");
 
 app.MapPost("/api/v1/rooms/join", async (
     HttpRequest request,
@@ -549,7 +601,7 @@ app.MapPost("/api/v1/rooms/join", async (
 
     await statistics.RecordStudentJoinedAsync(lesson, agent.AgentId, cancellationToken);
     return Results.Ok(lesson);
-}).RequireRateLimiting("teacher");
+}).RequireRateLimiting("agent-status");
 
 app.MapGet("/api/v1/agent/lesson", (
     HttpRequest request,
@@ -564,7 +616,7 @@ app.MapGet("/api/v1/agent/lesson", (
     return lessonRegistry.TryGetForAgent(agent, out var lesson) && lesson is not null
         ? Results.Ok(lesson)
         : Results.NoContent();
-}).RequireRateLimiting("teacher");
+}).RequireRateLimiting("agent-status");
 
 app.MapPost("/api/v1/rooms/resolve", async (
     HttpRequest request,
@@ -625,7 +677,7 @@ app.MapPost("/api/v1/rooms/resolve", async (
     {
         return Results.Problem(ApiText.Get(request, "CloudRoomUnavailable"), statusCode: StatusCodes.Status503ServiceUnavailable);
     }
-}).RequireRateLimiting("teacher");
+}).RequireRateLimiting("agent-status");
 
 app.MapPost("/api/v1/rooms/roam", async (
     HttpRequest request,
@@ -643,13 +695,20 @@ app.MapPost("/api/v1/rooms/roam", async (
         return Results.Unauthorized();
     }
 
+    var platformLicense = agentRegistry.EvaluateDevicePlatform(roaming.ClientPlatform);
+    if (!platformLicense.Allowed)
+    {
+        return DevicePlatformLicenseProblem(request, platformLicense);
+    }
+
     var enrollment = await agentRegistry.EnrollRoamingAsync(new EnrollmentRequest(
         claims.MachineId,
         claims.ComputerName,
         AgentRole.Student,
         "PARTILHADO",
         string.Empty,
-        true), cancellationToken);
+        true,
+        roaming.ClientPlatform), cancellationToken);
     if (!agentRegistry.TryAuthenticate(enrollment.AgentId, enrollment.AgentToken, out var roamingAgent) || roamingAgent is null)
     {
         return Results.Problem(ApiText.Get(request, "RoamingUnavailable"), statusCode: StatusCodes.Status503ServiceUnavailable);
@@ -671,7 +730,7 @@ app.MapPost("/api/v1/rooms/roam", async (
 
     var serverUrl = $"https://{request.Host.Host}:{(request.Host.Port ?? 7443)}";
     return Results.Ok(new RoamingJoinResponse(serverUrl, enrollment, joined));
-}).RequireRateLimiting("teacher");
+}).RequireRateLimiting("agent-status");
 
 app.MapGet("/api/v1/settings", (
     HttpRequest request,
@@ -680,6 +739,14 @@ app.MapGet("/api/v1/settings", (
     IConfiguration configuration) =>
     IsAdmin(request, configuration)
         ? Results.Ok(new { configuration = cloud.Configuration(), cloud = cloud.Status(), license = cloud.License(), approvedUpdate = approvedUpdate.Snapshot() })
+        : Results.Unauthorized());
+
+app.MapGet("/api/v1/admin/metrics", (
+    HttpRequest request,
+    ServerMetricsService metrics,
+    IConfiguration configuration) =>
+    IsAdmin(request, configuration)
+        ? Results.Ok(metrics.Snapshot())
         : Results.Unauthorized());
 
 app.MapPost("/api/v1/admin/cloud-login", async (
@@ -994,6 +1061,7 @@ app.MapDelete("/api/v1/lessons/{lessonId:guid}", async (
     CloudRoomService cloudRooms,
     StudentScreenStore studentScreens,
     LessonMediaStore media,
+    LessonDocumentStore documents,
     IHubContext<ClassroomHub> hub,
     IConfiguration configuration,
     CancellationToken cancellationToken) =>
@@ -1022,6 +1090,7 @@ app.MapDelete("/api/v1/lessons/{lessonId:guid}", async (
 
     studentScreens.RemoveLesson(lessonId);
     media.RemoveLesson(lessonId);
+    documents.RemoveLesson(lessonId);
 
     await hub.Clients.Group(ClassroomHub.LessonGroup(lessonId))
         .SendAsync(HubProtocol.ScreenStopped, cancellationToken);
@@ -1102,6 +1171,222 @@ app.MapGet("/api/v1/lessons/{lessonId:guid}/screens/{agentId:guid}", (
         ? Results.File(frame.Jpeg, "image/jpeg", enableRangeProcessing: false)
         : Results.NoContent();
 }).RequireRateLimiting("teacher");
+
+app.MapGet("/api/v1/lessons/{lessonId:guid}/thumbnails/{agentId:guid}", (
+    Guid lessonId,
+    Guid agentId,
+    HttpRequest request,
+    LessonRegistry lessonRegistry,
+    StudentScreenStore screens,
+    IConfiguration configuration) =>
+{
+    if (!TryGetTeacher(request, configuration, out var teacher) || teacher is null ||
+        !lessonRegistry.TryGet(lessonId, out var lesson) || lesson is null ||
+        !string.Equals(lesson.TeacherId, teacher.TeacherId, StringComparison.Ordinal) ||
+        !lesson.MemberAgentIds.Contains(agentId))
+    {
+        return Results.Unauthorized();
+    }
+
+    return screens.TryGetThumbnail(lessonId, agentId, out var frame) && frame is not null
+        ? Results.File(frame.Jpeg, "image/jpeg", enableRangeProcessing: false)
+        : Results.NoContent();
+}).RequireRateLimiting("preview");
+
+app.MapGet("/api/v1/lessons/{lessonId:guid}/documents", (
+    Guid lessonId,
+    HttpRequest request,
+    LessonRegistry lessonRegistry,
+    LessonDocumentStore documents,
+    IConfiguration configuration) =>
+{
+    if (!TryGetTeacher(request, configuration, out var teacher) || teacher is null ||
+        !lessonRegistry.TryGet(lessonId, out var lesson) || lesson is null ||
+        !string.Equals(lesson.TeacherId, teacher.TeacherId, StringComparison.Ordinal))
+    {
+        return Results.Unauthorized();
+    }
+
+    return Results.Ok(documents.List(lessonId));
+}).RequireRateLimiting("teacher");
+
+app.MapPost("/api/v1/lessons/{lessonId:guid}/documents", async (
+    Guid lessonId,
+    HttpRequest request,
+    LessonRegistry lessonRegistry,
+    LessonDocumentStore documents,
+    IHubContext<ClassroomHub> hub,
+    IConfiguration configuration,
+    CancellationToken cancellationToken) =>
+{
+    if (!TryGetTeacher(request, configuration, out var teacher) || teacher is null ||
+        !lessonRegistry.TryGet(lessonId, out var lesson) || lesson is null ||
+        !string.Equals(lesson.TeacherId, teacher.TeacherId, StringComparison.Ordinal))
+    {
+        return Results.Unauthorized();
+    }
+    if (!request.HasFormContentType || request.ContentLength is > 101_000_000)
+    {
+        return Results.BadRequest(new { error = ApiText.Get(request, "InvalidDocument") });
+    }
+
+    var form = await request.ReadFormAsync(cancellationToken);
+    var file = form.Files.GetFile("document");
+    if (file is null || file.Length is < 1 or > 100_000_000)
+    {
+        return Results.BadRequest(new { error = ApiText.Get(request, "InvalidDocument") });
+    }
+
+    try
+    {
+        await using var input = file.OpenReadStream();
+        var stored = await documents.CreateAsync(
+            lessonId,
+            file.FileName,
+            file.ContentType,
+            input,
+            cancellationToken);
+        await hub.Clients.Group(ClassroomHub.LessonGroup(lessonId))
+            .SendAsync(HubProtocol.DocumentsChanged, lessonId, cancellationToken);
+        return Results.Created($"/api/v1/lessons/{lessonId:D}/documents/{stored.DocumentId:D}", stored);
+    }
+    catch (InvalidOperationException)
+    {
+        return Results.BadRequest(new { error = ApiText.Get(request, "InvalidDocument") });
+    }
+}).RequireRateLimiting("teacher");
+
+app.MapDelete("/api/v1/lessons/{lessonId:guid}/documents/{documentId:guid}", async (
+    Guid lessonId,
+    Guid documentId,
+    HttpRequest request,
+    LessonRegistry lessonRegistry,
+    LessonDocumentStore documents,
+    IHubContext<ClassroomHub> hub,
+    IConfiguration configuration,
+    CancellationToken cancellationToken) =>
+{
+    if (!TryGetTeacher(request, configuration, out var teacher) || teacher is null ||
+        !lessonRegistry.TryGet(lessonId, out var lesson) || lesson is null ||
+        !string.Equals(lesson.TeacherId, teacher.TeacherId, StringComparison.Ordinal))
+    {
+        return Results.Unauthorized();
+    }
+    if (!documents.Remove(lessonId, documentId))
+    {
+        return Results.NotFound();
+    }
+
+    await hub.Clients.Group(ClassroomHub.LessonGroup(lessonId))
+        .SendAsync(HubProtocol.DocumentsChanged, lessonId, cancellationToken);
+    return Results.NoContent();
+}).RequireRateLimiting("teacher");
+
+app.MapGet("/api/v1/lessons/{lessonId:guid}/documents/{documentId:guid}", (
+    Guid lessonId,
+    Guid documentId,
+    HttpRequest request,
+    LessonRegistry lessonRegistry,
+    LessonDocumentStore documents,
+    IConfiguration configuration) =>
+{
+    if (!TryGetTeacher(request, configuration, out var teacher) || teacher is null ||
+        !lessonRegistry.TryGet(lessonId, out var lesson) || lesson is null ||
+        !string.Equals(lesson.TeacherId, teacher.TeacherId, StringComparison.Ordinal) ||
+        !documents.TryOpen(lessonId, documentId, out var entry) || entry is null)
+    {
+        return Results.Unauthorized();
+    }
+
+    return Results.File(entry.Path, entry.ContentType, entry.FileName, enableRangeProcessing: true);
+}).RequireRateLimiting("teacher");
+
+app.MapGet("/api/v1/agent/lessons/{lessonId:guid}/documents", (
+    Guid lessonId,
+    HttpRequest request,
+    AgentRegistry agentRegistry,
+    LessonRegistry lessonRegistry,
+    LessonDocumentStore documents) =>
+{
+    if (!TryAuthenticateAgentWithSummary(request, agentRegistry, out var agent) || agent is null ||
+        !lessonRegistry.TryGetForAgent(agent, out var lesson) || lesson is null || lesson.LessonId != lessonId ||
+        agent.Role != AgentRole.Student || !lesson.MemberAgentIds.Contains(agent.AgentId))
+    {
+        return Results.Unauthorized();
+    }
+
+    return Results.Ok(documents.ListMaterials(lessonId));
+}).RequireRateLimiting("agent-media");
+
+app.MapPost("/api/v1/agent/lessons/{lessonId:guid}/documents", async (
+    Guid lessonId,
+    HttpRequest request,
+    AgentRegistry agentRegistry,
+    LessonRegistry lessonRegistry,
+    LessonDocumentStore documents,
+    IHubContext<ClassroomHub> hub,
+    CancellationToken cancellationToken) =>
+{
+    if (!TryAuthenticateAgentWithSummary(request, agentRegistry, out var agent) || agent is null ||
+        !lessonRegistry.TryGetForAgent(agent, out var lesson) || lesson is null || lesson.LessonId != lessonId ||
+        agent.Role != AgentRole.Student || !lesson.MemberAgentIds.Contains(agent.AgentId))
+    {
+        return Results.Unauthorized();
+    }
+    if (!request.HasFormContentType || request.ContentLength is > 101_000_000)
+    {
+        return Results.BadRequest(new { error = ApiText.Get(request, "InvalidDocument") });
+    }
+
+    var form = await request.ReadFormAsync(cancellationToken);
+    var file = form.Files.GetFile("document");
+    if (file is null || file.Length is < 1 or > 100_000_000)
+    {
+        return Results.BadRequest(new { error = ApiText.Get(request, "InvalidDocument") });
+    }
+
+    var participantName = lesson.Participants
+        .FirstOrDefault(participant => participant.AgentId == agent.AgentId)?.StudentName;
+    try
+    {
+        await using var input = file.OpenReadStream();
+        var stored = await documents.CreateAsync(
+            lessonId,
+            file.FileName,
+            file.ContentType,
+            input,
+            cancellationToken,
+            isSubmission: true,
+            submittedByAgentId: agent.AgentId,
+            submittedByName: string.IsNullOrWhiteSpace(participantName) ? agent.DisplayName : participantName);
+        await hub.Clients.Group(ClassroomHub.LessonGroup(lessonId))
+            .SendAsync(HubProtocol.DocumentsChanged, lessonId, cancellationToken);
+        return Results.Created($"/api/v1/agent/lessons/{lessonId:D}/documents/{stored.DocumentId:D}", stored);
+    }
+    catch (InvalidOperationException)
+    {
+        return Results.BadRequest(new { error = ApiText.Get(request, "InvalidDocument") });
+    }
+}).RequireRateLimiting("agent-media");
+
+app.MapGet("/api/v1/agent/lessons/{lessonId:guid}/documents/{documentId:guid}", (
+    Guid lessonId,
+    Guid documentId,
+    HttpRequest request,
+    AgentRegistry agentRegistry,
+    LessonRegistry lessonRegistry,
+    LessonDocumentStore documents) =>
+{
+    if (!TryAuthenticateAgentWithSummary(request, agentRegistry, out var agent) || agent is null ||
+        !lessonRegistry.TryGetForAgent(agent, out var lesson) || lesson is null || lesson.LessonId != lessonId ||
+        agent.Role != AgentRole.Student || !lesson.MemberAgentIds.Contains(agent.AgentId) ||
+        !documents.TryOpen(lessonId, documentId, out var entry) || entry is null || entry.IsSubmission)
+    {
+        return Results.Unauthorized();
+    }
+
+    return Results.File(entry.Path, entry.ContentType, entry.FileName, enableRangeProcessing: true);
+}).RequireRateLimiting("agent-media");
 
 app.MapPost("/api/v1/lessons/{lessonId:guid}/media", async (
     Guid lessonId,
@@ -1194,7 +1479,7 @@ app.MapGet("/api/v1/agent/media/{lessonId:guid}/{mediaId:guid}", (
         return Results.Unauthorized();
     }
     return Results.File(entry.Path, entry.ContentType, entry.FileName, enableRangeProcessing: true);
-}).RequireRateLimiting("teacher");
+}).RequireRateLimiting("agent-media");
 
 app.MapPost("/api/v1/agent/media/{lessonId:guid}/{mediaId:guid}/status", async (
     Guid lessonId,
@@ -1582,7 +1867,34 @@ static bool TryAuthenticateAgentWithSummary(HttpRequest request, AgentRegistry r
 {
     agent = null;
     return Guid.TryParse(request.Headers[HubProtocol.AgentIdHeader].ToString(), out var agentId) &&
+           registry.TryAuthenticateLicensed(agentId, request.Headers[HubProtocol.AgentTokenHeader].ToString(), out agent);
+}
+
+static bool TryAuthenticateAgentWithoutLicense(HttpRequest request, AgentRegistry registry, out AgentSummary? agent)
+{
+    agent = null;
+    return Guid.TryParse(request.Headers[HubProtocol.AgentIdHeader].ToString(), out var agentId) &&
            registry.TryAuthenticate(agentId, request.Headers[HubProtocol.AgentTokenHeader].ToString(), out agent);
+}
+
+static IResult DevicePlatformLicenseProblem(HttpRequest request, DevicePlatformLicenseDecision decision)
+{
+    var extensions = new Dictionary<string, object?>
+    {
+        ["code"] = decision.Code ?? "device_platform_not_licensed",
+        ["platform"] = decision.Platform,
+        ["requiredModule"] = decision.RequiredModule
+    };
+    return Results.Problem(
+        detail: ApiText.Get(request, decision.Code switch
+        {
+            "invalid_platform" => "InvalidPlatform",
+            "deployment_mode_mismatch" => "DeploymentModeMismatch",
+            _ => "DevicePlatformNotLicensed"
+        }),
+        statusCode: StatusCodes.Status403Forbidden,
+        title: ApiText.Get(request, "LicenseRequired"),
+        extensions: extensions);
 }
 
 static Dictionary<string, string[]> ValidateEnrollment(HttpRequest httpRequest, EnrollmentRequest request)
@@ -1591,15 +1903,14 @@ static Dictionary<string, string[]> ValidateEnrollment(HttpRequest httpRequest, 
     ValidateText(httpRequest, request.MachineId, nameof(request.MachineId), 1, 200, errors);
     ValidateText(httpRequest, request.DisplayName, nameof(request.DisplayName), 1, 100, errors);
     ValidateText(httpRequest, request.ClassroomId, nameof(request.ClassroomId), 1, 50, errors);
+    if (DevicePlatforms.Normalize(request.ClientPlatform) is null)
+    {
+        errors[nameof(request.ClientPlatform)] = [ApiText.Get(httpRequest, "InvalidPlatform")];
+    }
     if (!Enum.IsDefined(request.Role))
     {
         errors[nameof(request.Role)] = [ApiText.Get(httpRequest, "InvalidRole")];
     }
-    if (!AgentPlatforms.IsSupported(request.Platform?.Trim().ToLowerInvariant()))
-    {
-        errors[nameof(request.Platform)] = [ApiText.Get(httpRequest, "InvalidPlatform")];
-    }
-
     return errors;
 }
 

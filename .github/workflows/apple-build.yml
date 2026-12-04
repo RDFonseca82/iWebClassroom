@@ -1,0 +1,118 @@
+name: Apple build
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - 'codex/**'
+    paths:
+      - '.github/workflows/apple-build.yml'
+      - 'src/iWebClassroom.Apple/**'
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/apple-build.yml'
+      - 'src/iWebClassroom.Apple/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apple-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: macos-15-intel
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: iPadOS
+            scheme: iWebClassroom-iPadOS
+            destination: generic/platform=iOS Simulator
+            result: iWebClassroom-iPadOS
+          - name: macOS
+            scheme: iWebClassroom-macOS
+            destination: generic/platform=macOS
+            result: iWebClassroom-macOS
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show Apple toolchain
+        run: |
+          sw_vers
+          xcodebuild -version
+          swift --version
+
+      - name: Install XcodeGen
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen --version
+
+      - name: Generate Xcode project
+        working-directory: src/iWebClassroom.Apple
+        run: xcodegen generate --spec project.yml
+
+      - name: Build without signing
+        id: xcodebuild
+        working-directory: src/iWebClassroom.Apple
+        shell: bash
+        run: |
+          set +e
+          args=(
+            -project iWebClassroom.xcodeproj
+            -scheme "${{ matrix.scheme }}"
+            -configuration Release
+            -destination "${{ matrix.destination }}"
+            -derivedDataPath "$RUNNER_TEMP/DerivedData-${{ matrix.result }}"
+            -resultBundlePath "$RUNNER_TEMP/${{ matrix.result }}.xcresult"
+            CODE_SIGNING_ALLOWED=NO
+            CODE_SIGNING_REQUIRED=NO
+            ONLY_ACTIVE_ARCH=NO
+            clean build
+          )
+          xcodebuild "${args[@]}" 2>&1 | tee "$RUNNER_TEMP/${{ matrix.result }}.log"
+          build_status=${PIPESTATUS[0]}
+          echo "status=$build_status" >> "$GITHUB_OUTPUT"
+          exit 0
+
+      - name: Summarize build diagnostics
+        if: steps.xcodebuild.outputs.status != '0'
+        shell: bash
+        run: |
+          diagnostics="$(grep -E '(^|[[:space:]])(error:|warning:)|BUILD FAILED|The following build commands failed' "$RUNNER_TEMP/${{ matrix.result }}.log" | tail -n 200 || true)"
+          {
+            echo "## ${{ matrix.name }} build diagnostics"
+            echo
+            echo '~~~text'
+            printf '%s\n' "$diagnostics"
+            echo '~~~'
+          } >> "$GITHUB_STEP_SUMMARY"
+          while IFS= read -r line; do
+            if [[ -n "$line" ]]; then
+              echo "::error::$line"
+            fi
+          done <<< "$diagnostics"
+
+      - name: Upload Xcode result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.result }}-xcresult
+          path: ${{ runner.temp }}/${{ matrix.result }}.xcresult
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Fail when Xcode build failed
+        if: steps.xcodebuild.outputs.status != '0'
+        run: exit 1

@@ -21,6 +21,16 @@ New-Item -ItemType Directory -Path $testDataDirectory -Force | Out-Null
     classrooms = @()
     updated_at_utc = [DateTimeOffset]::UtcNow.ToString('o')
 } | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $testDataDirectory 'cloud-directory.json') -Encoding UTF8
+@{
+    license = @{
+        modules = @(@{
+            code = 'agents-android'
+            active = $true
+            valid_until = [DateTimeOffset]::UtcNow.AddYears(1).ToString('o')
+        })
+    }
+    receivedAtUtc = [DateTimeOffset]::UtcNow.ToString('o')
+} | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $testDataDirectory 'cloud-license.json') -Encoding UTF8
 
 $startInfo = [Diagnostics.ProcessStartInfo]::new()
 $startInfo.FileName = $dotnet
@@ -49,9 +59,24 @@ try {
     if (-not $health) { throw 'O servidor não ficou disponível dentro do tempo esperado.' }
 
     $roomId = "SALA-$([Guid]::NewGuid().ToString('N').Substring(0, 8))"
+    $unlicensedApple = Invoke-WebRequest -SkipHttpErrorCheck -Method Post -Uri "$baseUrl/api/v1/enrollment" `
+        -Headers @{ 'Accept-Language' = 'pt-PT' } -ContentType 'application/json' -Body (@{
+            machineId = "smoke-ipad-$([Guid]::NewGuid())"; displayName = 'iPad não licenciado'; role = 0
+            classroomId = $roomId; enrollmentCode = $enrollmentCode; clientPlatform = 'ipados'
+        } | ConvertTo-Json)
+    $unlicensedAppleBody = if ($unlicensedApple.Content -is [byte[]]) {
+        [Text.Encoding]::UTF8.GetString($unlicensedApple.Content)
+    } else {
+        [string]$unlicensedApple.Content
+    }
+    $unlicensedAppleProblem = $unlicensedAppleBody | ConvertFrom-Json
+    $licensedAndroid = Invoke-RestMethod -Method Post -Uri "$baseUrl/api/v1/enrollment" -ContentType 'application/json' -Body (@{
+        machineId = "smoke-android-$([Guid]::NewGuid())"; displayName = 'Android licenciado'; role = 0
+        classroomId = 'ANDROID-TEST'; enrollmentCode = $enrollmentCode; clientPlatform = 'android'
+    } | ConvertTo-Json)
     $student = Invoke-RestMethod -Method Post -Uri "$baseUrl/api/v1/enrollment" -ContentType 'application/json' -Body (@{
         machineId = "smoke-student-$([Guid]::NewGuid())"; displayName = 'Smoke Student'; role = 0
-        classroomId = $roomId; enrollmentCode = $enrollmentCode
+        classroomId = $roomId; enrollmentCode = $enrollmentCode; clientPlatform = 'windows'
     } | ConvertTo-Json)
     $teacher = Invoke-RestMethod -Method Post -Uri "$baseUrl/api/v1/enrollment" -ContentType 'application/json' -Body (@{
         machineId = "smoke-teacher-$([Guid]::NewGuid())"; displayName = 'Smoke Teacher'; role = 1
@@ -60,6 +85,8 @@ try {
     $teacherAgentHeaders = @{ 'X-Agent-Id' = $teacher.agentId; 'X-Agent-Token' = $teacher.agentToken }
     Invoke-RestMethod -Method Put -Uri "$baseUrl/api/v1/agent/capabilities" -Headers $teacherAgentHeaders -ContentType 'application/json' -Body (@{
         displayName = 'Smoke Teacher Host'
+        clientVersion = '0.14.11-smoke'
+        clientPlatform = 'windows'
         displays = @(@{ index = 0; name = 'Monitor principal'; width = 1920; height = 1080; isPrimary = $true })
     } | ConvertTo-Json -Depth 5)
     $outsideStudent = Invoke-RestMethod -Method Post -Uri "$baseUrl/api/v1/enrollment" -ContentType 'application/json' -Body (@{
@@ -115,6 +142,7 @@ try {
     $teacherHeaders = $headers
     $overview = Invoke-RestMethod -Uri "$baseUrl/api/v1/teacher/overview" -Headers $teacherHeaders
     $settingsBefore = Invoke-RestMethod -Uri "$baseUrl/api/v1/settings" -Headers $headers
+    $serverMetrics = Invoke-RestMethod -Uri "$baseUrl/api/v1/admin/metrics" -Headers $headers
     $invalidCloudLogin = Invoke-WebRequest -Method Post -Uri "$baseUrl/api/v1/admin/cloud-login" -ContentType 'application/json' -SkipHttpErrorCheck -Body (@{
         username = ''; password = ''
     } | ConvertTo-Json)
@@ -184,7 +212,47 @@ try {
     $mediaDownload = Invoke-WebRequest -Uri ($baseUrl + $mediaResult.downloadUrl) -Headers @{
         'X-Agent-Id' = $student.agentId; 'X-Agent-Token' = $student.agentToken
     } -SkipHttpErrorCheck
+    $documentPath = Join-Path $testDataDirectory 'smoke.pdf'
+    [IO.File]::WriteAllText($documentPath, '%PDF-1.4 smoke document')
+    $documentClient = [Net.Http.HttpClient]::new()
+    $documentForm = [Net.Http.MultipartFormDataContent]::new()
+    try {
+        $documentClient.DefaultRequestHeaders.Add('X-Admin-Token', $adminToken)
+        $documentBytes = [Net.Http.ByteArrayContent]::new([IO.File]::ReadAllBytes($documentPath))
+        $documentBytes.Headers.ContentType = [Net.Http.Headers.MediaTypeHeaderValue]::new('application/pdf')
+        $documentForm.Add($documentBytes, 'document', 'smoke.pdf')
+        $documentResponse = $documentClient.PostAsync("$baseUrl/api/v1/lessons/$($lesson.lessonId)/documents", $documentForm).GetAwaiter().GetResult()
+        $documentStatus = [int]$documentResponse.StatusCode
+        $documentResult = $documentResponse.Content.ReadAsStringAsync().GetAwaiter().GetResult() | ConvertFrom-Json
+    }
+    finally {
+        $documentForm.Dispose()
+        $documentClient.Dispose()
+    }
+    $studentAgentHeaders = @{ 'X-Agent-Id' = $student.agentId; 'X-Agent-Token' = $student.agentToken }
+    $studentDocuments = @(Invoke-RestMethod -Uri "$baseUrl/api/v1/agent/lessons/$($lesson.lessonId)/documents" -Headers $studentAgentHeaders)
+    $documentDownload = Invoke-WebRequest -Uri "$baseUrl/api/v1/agent/lessons/$($lesson.lessonId)/documents/$($documentResult.documentId)" -Headers $studentAgentHeaders -SkipHttpErrorCheck
+    $submissionClient = [Net.Http.HttpClient]::new()
+    $submissionForm = [Net.Http.MultipartFormDataContent]::new()
+    try {
+        $submissionClient.DefaultRequestHeaders.Add('X-Agent-Id', $student.agentId)
+        $submissionClient.DefaultRequestHeaders.Add('X-Agent-Token', $student.agentToken)
+        $submissionBytes = [Net.Http.ByteArrayContent]::new([IO.File]::ReadAllBytes($documentPath))
+        $submissionBytes.Headers.ContentType = [Net.Http.Headers.MediaTypeHeaderValue]::new('application/pdf')
+        $submissionForm.Add($submissionBytes, 'document', 'student-work.pdf')
+        $submissionResponse = $submissionClient.PostAsync("$baseUrl/api/v1/agent/lessons/$($lesson.lessonId)/documents", $submissionForm).GetAwaiter().GetResult()
+        $submissionStatus = [int]$submissionResponse.StatusCode
+        $submissionResult = $submissionResponse.Content.ReadAsStringAsync().GetAwaiter().GetResult() | ConvertFrom-Json
+    }
+    finally {
+        $submissionForm.Dispose()
+        $submissionClient.Dispose()
+    }
+    $teacherDocumentsResponse = Invoke-WebRequest -Uri "$baseUrl/api/v1/lessons/$($lesson.lessonId)/documents" -Headers $teacherHeaders
+    $teacherDocuments = @($teacherDocumentsResponse.Content | ConvertFrom-Json)
+    $submissionDownload = Invoke-WebRequest -Uri "$baseUrl/api/v1/lessons/$($lesson.lessonId)/documents/$($submissionResult.documentId)" -Headers $teacherHeaders -SkipHttpErrorCheck
     $screenWithoutFrame = Invoke-WebRequest -Uri "$baseUrl/api/v1/lessons/$($lesson.lessonId)/screens/$($student.agentId)" -Headers $teacherHeaders -SkipHttpErrorCheck
+    $thumbnailWithoutFrame = Invoke-WebRequest -Uri "$baseUrl/api/v1/lessons/$($lesson.lessonId)/thumbnails/$($student.agentId)" -Headers $teacherHeaders -SkipHttpErrorCheck
     $oldExpiry = [DateTimeOffset]$lesson.expiresAtUtc
     $extendedLesson = Invoke-RestMethod -Method Post -Uri "$baseUrl/api/v1/lessons/$($lesson.lessonId)/extend" -Headers $teacherHeaders -ContentType 'application/json' -Body (@{
         minutes = 15
@@ -207,6 +275,12 @@ try {
     Invoke-RestMethod -Method Delete -Uri "$baseUrl/api/v1/lessons/$($temporaryLesson.lessonId)" -Headers $teacherSessionHeaders
     $usageStatistics = Get-Content -LiteralPath (Join-Path $testDataDirectory 'usage-statistics.json') | ConvertFrom-Json
     $todayUsage = $usageStatistics.days.([DateTime]::Today.ToString('yyyy-MM-dd'))
+    Write-Host ("Platform licensing: denied={0}; problem={1}; androidToken={2}; teacherPlatform={3}; cachedModule={4}" -f
+        $unlicensedApple.StatusCode,
+        $unlicensedAppleBody,
+        (-not [string]::IsNullOrWhiteSpace($licensedAndroid.agentToken)),
+        $teacherOverviewAgent.clientPlatform,
+        $settingsBefore.license.license.modules[0].code)
 
     if ($health.status -ne 'healthy' -or
         $agents.Count -lt 1 -or
@@ -217,7 +291,7 @@ try {
         $outsideCommand.StatusCode -ne 400 -or
         $invalidCloudLogin.StatusCode -ne 400 -or
         $settingsBefore.cloud.connected -ne $false -or
-        $null -ne $settingsBefore.license.license -or
+        $settingsBefore.license.license.modules[0].code -ne 'agents-android' -or
         $settingsAfter.configuration.classroom.default_lesson_duration_minutes -ne 75 -or
         $overviewAfterSettings.defaultLessonDurationMinutes -ne 75 -or
         $command.targetCount -ne 1 -or
@@ -231,10 +305,30 @@ try {
         $mediaDownload.StatusCode -ne 200 -or
         $mediaDownload.RawContentLength -lt 1 -or
         $screenWithoutFrame.StatusCode -ne 204 -or
+        $thumbnailWithoutFrame.StatusCode -ne 204 -or
         -not $extensionAdvanced -or
         $overview.applications.Count -lt 2 -or
         $teacherOverviewAgent.displays.Count -ne 1 -or
         $teacherOverviewAgent.displayName -ne 'Smoke Teacher Host' -or
+        $teacherOverviewAgent.clientVersion -ne '0.14.11-smoke' -or
+        $teacherOverviewAgent.clientPlatform -ne 'windows' -or
+        $unlicensedApple.StatusCode -ne 403 -or
+        $unlicensedAppleProblem.code -ne 'device_platform_not_licensed' -or
+        $unlicensedAppleProblem.requiredModule -ne 'agents-macos-ipados' -or
+        [string]::IsNullOrWhiteSpace($licensedAndroid.agentToken) -or
+        $serverMetrics.totalAgents -lt 4 -or
+        $serverMetrics.memoryTotalBytes -le 0 -or
+        $documentStatus -ne 201 -or
+        $studentDocuments.Count -ne 1 -or
+        $studentDocuments[0].fileName -ne 'smoke.pdf' -or
+        $documentDownload.StatusCode -ne 200 -or
+        $documentDownload.RawContentLength -lt 1 -or
+        $submissionStatus -ne 201 -or
+        $teacherDocuments.Count -ne 2 -or
+        @($teacherDocuments | Where-Object isSubmission -eq $true).Count -ne 1 -or
+        $submissionResult.submittedByName -ne 'Smoke Student' -or
+        $submissionDownload.StatusCode -ne 200 -or
+        $submissionDownload.RawContentLength -lt 1 -or
         @($finalOverview.lessons | Where-Object roomId -eq $roomId).Count -ne 0 -or
         $overview.teacher.teacherId -ne 'local-administrator' -or
         $temporaryLesson.joinCode -notmatch '^\d{6}$' -or
@@ -253,7 +347,7 @@ try {
         $todayUsage.agentOnlineSeconds -lt 120 -or
         -not $joinedTemporaryLesson.memberAgentIds.Contains($sharedStudent.agentId) -or
         $joinedTemporaryLesson.participants[0].studentName -ne 'Aluno Smoke') {
-        throw ("Uma ou mais verificações do protocolo falharam: health={0}; agents={1}; overviewAgents={2}; members={3}; unauthorized={4}; duplicate={5}; outside={6}; cloudLogin={7}; cloudConnected={8}; duration={9}; liveDuration={10}; adminTargets={11}; lessonTargets={12}; activeLessons={13}; teacher={14}; joinCode={15}; local={16}; joined={17}; participant={18}; blackout={19}; share={20}; studentView={21}; app={22}; media={23}/{24}/{25}; screen={26}; extended={27}; apps={28}; displays={29}; studentShare={30}; usageStatus={31}; lessons={32}; completed={33}; starts={34}; seconds={35}." -f
+        throw ("Uma ou mais verificações do protocolo falharam: health={0}; agents={1}; overviewAgents={2}; members={3}; unauthorized={4}; duplicate={5}; outside={6}; cloudLogin={7}; cloudConnected={8}; duration={9}; liveDuration={10}; adminTargets={11}; lessonTargets={12}; activeLessons={13}; teacher={14}; joinCode={15}; local={16}; joined={17}; participant={18}; blackout={19}; share={20}; studentView={21}; app={22}; media={23}/{24}/{25}; screen={26}; extended={27}; apps={28}; displays={29}; studentShare={30}; usageStatus={31}; lessons={32}; completed={33}; starts={34}; seconds={35}; submission={36}; teacherDocuments={37}; submissionCount={38}; submittedBy={39}; submissionDownload={40}/{41}." -f
             $health.status,
             $agents.Count,
             $overview.agents.Count,
@@ -289,7 +383,13 @@ try {
             $todayUsage.lessonsCreated,
             $todayUsage.completedLessons,
             $todayUsage.agentStarts,
-            $todayUsage.agentOnlineSeconds)
+            $todayUsage.agentOnlineSeconds,
+            $submissionStatus,
+            $teacherDocuments.Count,
+            @($teacherDocuments | Where-Object isSubmission -eq $true).Count,
+            $submissionResult.submittedByName,
+            $submissionDownload.StatusCode,
+            $submissionDownload.RawContentLength)
     }
     Write-Host 'Smoke test passed.'
 }

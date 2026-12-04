@@ -60,7 +60,7 @@ public sealed class ScreenCaptureService : IAsyncDisposable
         using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(170));
         while (await timer.WaitForNextTickAsync(cancellationToken))
         {
-            var frame = CaptureJpeg(displayIndex);
+            var frame = CaptureJpeg(displayIndex, 1024, 720, 44);
             var unchanged = previousFrame is not null && previousFrame.AsSpan().SequenceEqual(frame);
             if (unchanged && DateTimeOffset.UtcNow - lastPublishedUtc < TimeSpan.FromSeconds(5))
             {
@@ -72,7 +72,10 @@ public sealed class ScreenCaptureService : IAsyncDisposable
         }
     }
 
-    private static byte[] CaptureJpeg(int displayIndex)
+    public static byte[] CaptureThumbnailJpeg(int displayIndex = 0) =>
+        CaptureJpeg(displayIndex, 360, 203, 30);
+
+    private static byte[] CaptureJpeg(int displayIndex, int maximumWidth, int maximumHeight, int quality)
     {
         var screens = System.Windows.Forms.Screen.AllScreens;
         var selected = screens[Math.Clamp(displayIndex, 0, Math.Max(0, screens.Length - 1))];
@@ -95,15 +98,15 @@ public sealed class ScreenCaptureService : IAsyncDisposable
             var source = Imaging.CreateBitmapSourceFromHBitmap(bitmap, IntPtr.Zero, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
             source.Freeze();
             BitmapSource output = source;
-            if (source.PixelWidth > 1024 || source.PixelHeight > 720)
+            if (source.PixelWidth > maximumWidth || source.PixelHeight > maximumHeight)
             {
-                var scale = Math.Min(1024d / source.PixelWidth, 720d / source.PixelHeight);
+                var scale = Math.Min((double)maximumWidth / source.PixelWidth, (double)maximumHeight / source.PixelHeight);
                 var transformed = new TransformedBitmap(source, new ScaleTransform(scale, scale));
                 transformed.Freeze();
                 output = transformed;
             }
 
-            var encoder = new JpegBitmapEncoder { QualityLevel = 44 };
+            var encoder = new JpegBitmapEncoder { QualityLevel = quality };
             encoder.Frames.Add(BitmapFrame.Create(output));
             using var stream = new MemoryStream();
             encoder.Save(stream);

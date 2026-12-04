@@ -9,7 +9,7 @@ data class EnrollmentRequest(
     val classroomId: String = "PENDENTE",
     val enrollmentCode: String = "",
     val isShared: Boolean = false,
-    val platform: String = "android"
+    val clientPlatform: String = "android"
 )
 
 data class EnrollmentResponse(
@@ -26,7 +26,7 @@ data class AgentProfile(
     val isShared: Boolean,
     val isOnline: Boolean,
     val isAssigned: Boolean,
-    val platform: String
+    val clientPlatform: String
 )
 
 data class ClassroomCommand(

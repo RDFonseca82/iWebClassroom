@@ -12,7 +12,6 @@ public sealed class ClassroomHub(
     LessonRegistry lessons,
     StudentScreenStore studentScreens,
     ServerMaintenanceState maintenance,
-    CloudLicenseStore licenseStore,
     IOptionsMonitor<ClassroomOptions> options,
     ILogger<ClassroomHub> logger) : Hub
 {
@@ -30,15 +29,8 @@ public sealed class ClassroomHub(
         var idValue = httpContext?.Request.Headers[HubProtocol.AgentIdHeader].ToString();
         var token = httpContext?.Request.Headers[HubProtocol.AgentTokenHeader].ToString();
 
-        if (!Guid.TryParse(idValue, out var agentId) || !registry.TryAuthenticate(agentId, token, out var agent) || agent is null)
+        if (!Guid.TryParse(idValue, out var agentId) || !registry.TryAuthenticateLicensed(agentId, token, out var agent) || agent is null)
         {
-            Context.Abort();
-            return;
-        }
-
-        if (agent.Platform == AgentPlatforms.Android && !licenseStore.AllowsModule("agents-android"))
-        {
-            logger.LogWarning("Android agent {AgentId} was refused because the agents-android module is not licensed.", agentId);
             Context.Abort();
             return;
         }
@@ -206,6 +198,19 @@ public sealed class ClassroomHub(
             await Clients.Groups(viewers)
                 .SendAsync(HubProtocol.ScreenFrame, jpegFrame, Context.ConnectionAborted);
         }
+    }
+
+    public Task PublishStudentThumbnail(byte[] jpegFrame)
+    {
+        if (!registry.TryGetByConnection(Context.ConnectionId, out var agent) || agent is null ||
+            agent.Role != AgentRole.Student || !lessons.TryGetForAgent(agent, out var lesson) ||
+            jpegFrame.Length == 0 || jpegFrame.Length > 250_000)
+        {
+            throw new HubException("Only a student in an active lesson can publish a monitor thumbnail.");
+        }
+
+        studentScreens.UpdateThumbnail(lesson!.LessonId, agent.AgentId, jpegFrame);
+        return Task.CompletedTask;
     }
 
     public static string AgentGroup(Guid agentId) => $"agent:{agentId:N}";

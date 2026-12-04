@@ -1,0 +1,96 @@
+name: iWebClassroom
+options:
+  bundleIdPrefix: app.iwebclassroom
+  deploymentTarget:
+    iOS: "17.0"
+    macOS: "14.0"
+  xcodeVersion: "26.0"
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: minimal
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_STYLE: Automatic
+    CURRENT_PROJECT_VERSION: 1
+    MARKETING_VERSION: 0.1.0
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+targets:
+  iWebClassroom-iPadOS:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources/Shared
+      - path: Sources/iPadOS
+        excludes:
+          - Info.plist
+          - iWebClassroom-iPadOS.entitlements
+      - path: Resources
+    settings:
+      base:
+        INFOPLIST_FILE: Sources/iPadOS/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_ENTITLEMENTS: Sources/iPadOS/iWebClassroom-iPadOS.entitlements
+        PRODUCT_BUNDLE_IDENTIFIER: app.iwebclassroom.agent
+        PRODUCT_NAME: iWebClassroom
+        TARGETED_DEVICE_FAMILY: "2"
+        SUPPORTS_MACCATALYST: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    dependencies:
+      - target: iWebClassroom-Broadcast
+        embed: true
+  iWebClassroom-Broadcast:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Sources/Shared/Models.swift
+      - path: Sources/Shared/AgentSettingsStore.swift
+      - path: Sources/Shared/ServerTrust.swift
+      - path: Sources/Shared/ClassroomHubConnection.swift
+      - path: Sources/BroadcastUploadExtension
+        excludes:
+          - Info.plist
+          - iWebClassroom-Broadcast.entitlements
+    settings:
+      base:
+        INFOPLIST_FILE: Sources/BroadcastUploadExtension/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_ENTITLEMENTS: Sources/BroadcastUploadExtension/iWebClassroom-Broadcast.entitlements
+        PRODUCT_BUNDLE_IDENTIFIER: app.iwebclassroom.agent.broadcast
+        PRODUCT_NAME: iWebClassroom Broadcast
+        SKIP_INSTALL: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
+  iWebClassroom-macOS:
+    type: application
+    platform: macOS
+    sources:
+      - path: Sources/Shared
+      - path: Sources/macOS
+        excludes:
+          - Info.plist
+          - iWebClassroom-macOS.entitlements
+      - path: Resources
+    settings:
+      base:
+        INFOPLIST_FILE: Sources/macOS/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_ENTITLEMENTS: Sources/macOS/iWebClassroom-macOS.entitlements
+        PRODUCT_BUNDLE_IDENTIFIER: app.iwebclassroom.agent
+        PRODUCT_NAME: iWebClassroom
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+schemes:
+  iWebClassroom-iPadOS:
+    build:
+      targets:
+        iWebClassroom-iPadOS: all
+    run:
+      config: Debug
+    archive:
+      config: Release
+  iWebClassroom-macOS:
+    build:
+      targets:
+        iWebClassroom-macOS: all
+    run:
+      config: Debug
+    archive:
+      config: Release
