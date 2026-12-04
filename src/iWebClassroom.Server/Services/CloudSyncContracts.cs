@@ -184,7 +184,8 @@ public sealed record CloudDeviceReport(
     [property: JsonPropertyName("machine_id")] string MachineId,
     [property: JsonPropertyName("computer_name")] string ComputerName,
     [property: JsonPropertyName("is_online")] bool IsOnline,
-    [property: JsonPropertyName("last_seen_at_utc")] DateTimeOffset LastSeenAtUtc);
+    [property: JsonPropertyName("last_seen_at_utc")] DateTimeOffset LastSeenAtUtc,
+    [property: JsonPropertyName("client_platform")] string ClientPlatform);
 
 public sealed record CloudDirectorySyncRequest(
     [property: JsonPropertyName("devices")] IReadOnlyCollection<CloudDeviceReport> Devices);

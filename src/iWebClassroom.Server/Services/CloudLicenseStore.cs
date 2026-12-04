@@ -37,6 +37,42 @@ public sealed class CloudLicenseStore(
 
     public CloudLicenseState Snapshot() => _state;
 
+    public bool AllowsModule(string code, DateTimeOffset? at = null)
+    {
+        var license = _state.License;
+        if (license is null || !TryGetPayload(license.Value, out var payload))
+        {
+            return false;
+        }
+
+        if (payload.TryGetProperty("status", out var status) &&
+            !string.Equals(status.GetString(), "active", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        var now = at ?? DateTimeOffset.UtcNow;
+        if (payload.TryGetProperty("offline_grace_until", out var grace) &&
+            grace.ValueKind == JsonValueKind.String &&
+            DateTimeOffset.TryParse(grace.GetString(), out var graceUntil) &&
+            graceUntil < now)
+        {
+            return false;
+        }
+
+        if (!payload.TryGetProperty("modules", out var modules) || modules.ValueKind != JsonValueKind.Array)
+        {
+            return false;
+        }
+
+        return modules.EnumerateArray().Any(module =>
+            module.TryGetProperty("code", out var moduleCode) &&
+            string.Equals(moduleCode.GetString(), code, StringComparison.OrdinalIgnoreCase) &&
+            (!module.TryGetProperty("active", out var active) || active.ValueKind == JsonValueKind.True) &&
+            (!module.TryGetProperty("status", out var moduleStatus) ||
+             string.Equals(moduleStatus.GetString(), "active", StringComparison.OrdinalIgnoreCase)));
+    }
+
     public async Task ApplyAsync(JsonElement? license, CancellationToken cancellationToken)
     {
         if (license is null || license.Value.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
@@ -66,6 +102,20 @@ public sealed class CloudLicenseStore(
     {
         var directory = Path.IsPathRooted(configuredPath) ? configuredPath : Path.Combine(root, configuredPath);
         return Path.Combine(directory, "cloud-license.json");
+    }
+
+    private static bool TryGetPayload(JsonElement license, out JsonElement payload)
+    {
+        if (license.ValueKind == JsonValueKind.Object &&
+            license.TryGetProperty("payload", out var nested) &&
+            nested.ValueKind == JsonValueKind.Object)
+        {
+            payload = nested;
+            return true;
+        }
+
+        payload = license;
+        return license.ValueKind == JsonValueKind.Object;
     }
 }
 

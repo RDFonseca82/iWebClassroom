@@ -1,0 +1,2 @@
+-keep class com.rdfonseca.iwebclassroom.agent.protocol.** { *; }
+-keepattributes Signature

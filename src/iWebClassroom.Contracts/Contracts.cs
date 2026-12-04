@@ -8,7 +8,8 @@ public sealed record EnrollmentRequest(
     AgentRole Role,
     string ClassroomId,
     string EnrollmentCode,
-    bool IsShared = false);
+    bool IsShared = false,
+    string Platform = AgentPlatforms.Windows);
 
 public sealed record EnrollmentResponse(
     Guid AgentId,
@@ -27,7 +28,8 @@ public sealed record AgentSummary(
     bool IsRoaming = false,
     bool IsAssigned = true,
     string? SharedZone = null,
-    IReadOnlyCollection<DisplayDescriptor>? Displays = null);
+    IReadOnlyCollection<DisplayDescriptor>? Displays = null,
+    string Platform = AgentPlatforms.Windows);
 
 public sealed record DisplayDescriptor(
     int Index,

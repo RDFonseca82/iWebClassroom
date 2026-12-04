@@ -7,6 +7,8 @@ public static class ApiText
         ["EnrollmentNotConfigured"] = ["A inscrição não está configurada neste servidor.", "Enrollment is not configured on this server.", "La inscripción no está configurada en este servidor."],
         ["InvalidText"] = ["O campo deve conter entre {0} e {1} caracteres imprimíveis.", "The field must contain between {0} and {1} printable characters.", "El campo debe contener entre {0} y {1} caracteres imprimibles."],
         ["InvalidRole"] = ["A função não é válida.", "The role is invalid.", "La función no es válida."],
+        ["InvalidPlatform"] = ["A plataforma do agente não é válida.", "The agent platform is invalid.", "La plataforma del agente no es válida."],
+        ["AndroidLicenseRequired"] = ["A licença desta escola não inclui Agentes Android.", "This school's license does not include Android Agents.", "La licencia de este centro no incluye Agentes Android."],
         ["NoTarget"] = ["Não foi selecionado nenhum agente válido.", "No valid target agent was selected.", "No se ha seleccionado ningún agente válido."],
         ["SelectAgents"] = ["Selecione entre 1 e 200 agentes.", "Select between 1 and 200 agents.", "Seleccione entre 1 y 200 agentes."],
         ["InvalidCommand"] = ["O tipo de comando não é válido.", "The command type is invalid.", "El tipo de comando no es válido."],

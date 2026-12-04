@@ -284,9 +284,18 @@ app.MapPost("/api/v1/enrollment", async (
     HttpRequest httpRequest,
     EnrollmentRequest request,
     AgentRegistry agentRegistry,
+    CloudLicenseStore licenseStore,
     IConfiguration configuration,
     CancellationToken cancellationToken) =>
 {
+    if (AgentPlatforms.Normalize(request.Platform) == AgentPlatforms.Android &&
+        !licenseStore.AllowsModule("agents-android"))
+    {
+        return Results.Problem(
+            ApiText.Get(httpRequest, "AndroidLicenseRequired"),
+            statusCode: StatusCodes.Status403Forbidden);
+    }
+
     var expectedCode = Environment.GetEnvironmentVariable("IWEBCLASSROOM_ENROLLMENT_CODE")
                        ?? configuration["Security:EnrollmentCode"];
     var legacyEnrollment = !string.IsNullOrWhiteSpace(expectedCode) &&
@@ -1585,6 +1594,10 @@ static Dictionary<string, string[]> ValidateEnrollment(HttpRequest httpRequest, 
     if (!Enum.IsDefined(request.Role))
     {
         errors[nameof(request.Role)] = [ApiText.Get(httpRequest, "InvalidRole")];
+    }
+    if (!AgentPlatforms.IsSupported(request.Platform?.Trim().ToLowerInvariant()))
+    {
+        errors[nameof(request.Platform)] = [ApiText.Get(httpRequest, "InvalidPlatform")];
     }
 
     return errors;

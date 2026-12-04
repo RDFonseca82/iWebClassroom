@@ -8,6 +8,11 @@ artifacts/
 .dotnet-install.ps1
 .tools/
 .packages/
+**/.gradle/
+**/build/
+**/local.properties
+*.jks
+*.keystore
 
 # Runtime data and secrets
 data/
@@ -28,4 +33,5 @@ Thumbs.db
 *.msi
 *.msix
 *.nupkg
+*.apk
 releases/*.json

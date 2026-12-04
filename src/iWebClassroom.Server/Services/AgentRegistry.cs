@@ -38,7 +38,11 @@ public sealed class AgentRegistry(
                          ?? [];
             foreach (var agent in agents)
             {
-                _agents[agent.AgentId] = agent with { IsOnline = false };
+                _agents[agent.AgentId] = agent with
+                {
+                    IsOnline = false,
+                    Platform = AgentPlatforms.Normalize(agent.Platform)
+                };
             }
         }
         catch (JsonException exception)
@@ -77,7 +81,8 @@ public sealed class AgentRegistry(
             isRoaming,
             !string.Equals(request.ClassroomId, "PENDENTE", StringComparison.OrdinalIgnoreCase),
             null,
-            existing?.Displays ?? []);
+            existing?.Displays ?? [],
+            AgentPlatforms.Normalize(request.Platform));
 
         _agents[agent.AgentId] = agent;
         await PersistAsync(cancellationToken);
@@ -283,7 +288,7 @@ public sealed class AgentRegistry(
     }
 
     private static AgentSummary ToSummary(PersistedAgent agent) =>
-        new(agent.AgentId, agent.MachineId, agent.DisplayName, agent.Role, agent.ClassroomId, agent.IsShared, agent.IsOnline, agent.LastSeenUtc, agent.IsRoaming, agent.IsAssigned, agent.SharedZone, agent.Displays ?? []);
+        new(agent.AgentId, agent.MachineId, agent.DisplayName, agent.Role, agent.ClassroomId, agent.IsShared, agent.IsOnline, agent.LastSeenUtc, agent.IsRoaming, agent.IsAssigned, agent.SharedZone, agent.Displays ?? [], AgentPlatforms.Normalize(agent.Platform));
 
     private static string ResolvePath(string root, string configuredPath, string fileName)
     {
@@ -306,5 +311,6 @@ public sealed class AgentRegistry(
         bool IsRoaming = false,
         bool IsAssigned = true,
         string? SharedZone = null,
-        IReadOnlyCollection<DisplayDescriptor>? Displays = null);
+        IReadOnlyCollection<DisplayDescriptor>? Displays = null,
+        string Platform = AgentPlatforms.Windows);
 }
