@@ -1,6 +1,6 @@
 # iWebClassroom
 
-Plataforma de gestão de sala de aula com servidor Windows local ou alojado e agentes para Windows, macOS e iPadOS. Uma escola pode executar um ou mais servidores locais ou contratar o plano Cloud, limitado inicialmente a 60 computadores, sem instalar um servidor próprio.
+Plataforma de gestão de sala de aula com servidor Windows local ou alojado e agentes para Windows, macOS, iPadOS, Android e ChromeOS. Uma escola pode executar um ou mais servidores locais ou contratar o plano Cloud, limitado inicialmente a 60 computadores, sem instalar um servidor próprio.
 
 ## Estado atual
 
@@ -25,7 +25,7 @@ Este repositório contém um MVP funcional com:
 - registo de auditoria dos comandos, sem guardar o conteúdo das mensagens;
 - atualização do agente e atualização coordenada dos servidores por pacote MSI assinado, SHA-256, certificado Authenticode e aprovação explícita da escola;
 - scripts de publicação e instalação Windows;
-- pipeline GitHub Actions para compilar e produzir artefactos Windows;
+- pipeline GitHub Actions para compilar e produzir artefactos Windows e um APK Android assinado;
 - sincronização bidirecional das definições entre cada servidor escolar e `cloud.iwebclassroom.app`;
 - ligação inicial com as credenciais técnicas do servidor e início de sessão posterior com uma conta de administrador da escola validada pela cloud;
 - HTTPS local gerido, certificado renovado automaticamente e escuta em todas as placas de rede IPv4/IPv6;
@@ -122,6 +122,7 @@ Para instalar as tabelas no SQL Server do portal, execute [docs/sql/2026-11-27-s
 | `iWebClassroom.Server` | API, painel web, SignalR, auditoria, catálogo de atualizações e atualizador do servidor |
 | `iWebClassroom.Agent` | aplicação WPF interativa para professor ou aluno |
 | `iWebClassroom.Apple` | aplicação SwiftUI para professor ou aluno em macOS/iPadOS e extensão ReplayKit |
+| `android/iWebClassroom.Agent` | aplicação nativa Android para tablets e Chromebooks |
 | `iWebClassroom.Contracts` | contratos partilhados e protocolo de comandos |
 | `iWebClassroom.Updater` | instalador auxiliar que valida e aplica atualizações assinadas |
 
@@ -242,7 +243,7 @@ Todas as licenças base podem receber módulos anuais opcionais, faturados por e
 | Módulo | Preço anual | Disponibilidade |
 | --- | ---: | --- |
 | Agentes macOS/iPadOS | 200 € | Brevemente disponível |
-| Agentes Android | 200 € | Brevemente disponível |
+| Agentes Android | 200 € | APK disponível para escolas licenciadas |
 
 O preço do módulo é independente do plano base e é incluído como linha própria nas propostas. A indicação **Brevemente disponível** é apresentada no portal institucional e na proposta enquanto os agentes não forem publicados. Adicionar um módulo a uma proposta não o ativa automaticamente: a autorização só existe quando o módulo da escola passa ao estado `active` e está dentro das datas de validade.
 

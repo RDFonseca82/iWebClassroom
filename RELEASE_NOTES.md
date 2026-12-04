@@ -1,10 +1,14 @@
 ## Novidades
 
+- Primeira versão do agente nativo para tablets Android e Chromebooks, ligada ao mesmo servidor e compatível com aulas mistas Windows, Apple e Android.
+- O agente Android inclui inscrição segura, certificado HTTPS da escola importado, credenciais protegidas pelo Android Keystore, serviço persistente, mensagens, blackout, receção do ecrã do professor e acesso ao painel do professor.
+- O APK Android é assinado com uma chave permanente e publicado na mesma release GitHub dos instaladores Windows.
+- O portal só apresenta e autoriza o download do APK às escolas cuja licença tenha o módulo **agents-android** ativo.
 - Novo perfil de licenciamento Cloud, limitado inicialmente a 60 computadores e com preço sob consulta no processo comercial.
 - O mesmo servidor passa a ser compilado como Servidor Local e Cloud Node, com serviços, pastas de dados, `UpgradeCode` e modos de licenciamento separados.
 - A pipeline compila e valida o MSI privado `iWebClassroom-CloudNode`, mas não o publica na release pública nem nas transferências das escolas.
 - A licença sincronizada identifica `deployment_mode`; instalações locais recusam licenças Cloud e o Cloud Node recusa licenças locais.
-- Preparada a infraestrutura para futuros agentes macOS/iPadOS e Android, com identificação da plataforma e módulos anuais opcionais de licenciamento.
+- Consolidada a infraestrutura dos agentes macOS/iPadOS e Android, com identificação da plataforma e módulos anuais opcionais de licenciamento.
 - O servidor local bloqueia agentes Apple ou Android sem o módulo ativo e devolve uma mensagem traduzida que identifica o módulo necessário; a última licença sincronizada continua válida offline.
 - O inventário enviado à Cloud passa a incluir a plataforma do dispositivo e foi acrescentado o SQL Server para catálogo, propostas e ativação dos módulos por escola.
 - Os alunos podem enviar documentos PDF ou Office ao professor; a consola apresenta um aviso, identifica o aluno e permite descarregar ou apagar cada entrega.
