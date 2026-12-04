@@ -8,6 +8,7 @@ artifacts/
 .dotnet-install.ps1
 .tools/
 .packages/
+.release-secrets/
 **/.gradle/
 **/build/
 **/local.properties
