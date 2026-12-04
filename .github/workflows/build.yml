@@ -2,9 +2,13 @@ name: build
 
 on:
   push:
+<<<<<<< HEAD
     branches:
       - main
       - 'codex/**'
+=======
+    branches: [main, 'codex/**']
+>>>>>>> 9424144 (ci: validate Codex feature branches)
     tags: ['v*']
   pull_request:
     branches: [main]
