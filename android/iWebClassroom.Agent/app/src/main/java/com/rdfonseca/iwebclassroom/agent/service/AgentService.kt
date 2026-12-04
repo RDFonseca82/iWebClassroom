@@ -15,8 +15,8 @@ import com.microsoft.signalr.HubConnectionBuilder
 import com.microsoft.signalr.HubConnectionState
 import com.rdfonseca.iwebclassroom.agent.MainActivity
 import com.rdfonseca.iwebclassroom.agent.R
-import com.rdfonseca.iwebclassroom.agent.data.AgentConfiguration
-import com.rdfonseca.iwebclassroom.agent.data.AgentPreferences
+import com.rdfonseca.iwebclassroom.agent.storage.AgentConfiguration
+import com.rdfonseca.iwebclassroom.agent.storage.AgentPreferences
 import com.rdfonseca.iwebclassroom.agent.network.AgentApi
 import com.rdfonseca.iwebclassroom.agent.network.CertificateTrust
 import com.rdfonseca.iwebclassroom.agent.protocol.ClassroomCommand

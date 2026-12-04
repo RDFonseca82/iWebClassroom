@@ -1,7 +1,7 @@
 package com.rdfonseca.iwebclassroom.agent.network
 
 import com.google.gson.Gson
-import com.rdfonseca.iwebclassroom.agent.data.AgentConfiguration
+import com.rdfonseca.iwebclassroom.agent.storage.AgentConfiguration
 import com.rdfonseca.iwebclassroom.agent.protocol.AgentProfile
 import com.rdfonseca.iwebclassroom.agent.protocol.EnrollmentRequest
 import com.rdfonseca.iwebclassroom.agent.protocol.EnrollmentResponse
