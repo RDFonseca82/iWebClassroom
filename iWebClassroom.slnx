@@ -1,6 +1,8 @@
 <Solution>
   <Folder Name="/installer/">
     <Project Path="installer/iWebClassroom.Agent.Setup/iWebClassroom.Agent.Setup.wixproj" />
+    <Project Path="installer/iWebClassroom.CloudAgent.Setup/iWebClassroom.CloudAgent.Setup.wixproj" />
+    <Project Path="installer/iWebClassroom.CloudServer.Setup/iWebClassroom.CloudServer.Setup.wixproj" />
     <Project Path="installer/iWebClassroom.Server.Setup/iWebClassroom.Server.Setup.wixproj" />
   </Folder>
   <Folder Name="/src/">

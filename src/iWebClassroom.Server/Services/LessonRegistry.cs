@@ -46,10 +46,10 @@ public sealed class LessonRegistry(
         }
     }
 
-    public IReadOnlyCollection<LessonSessionSummary> List()
+    public IReadOnlyCollection<LessonSessionSummary> List(Guid? schoolId = null)
     {
         return _lessons.Values
-            .Where(IsActive)
+            .Where(item => IsActive(item) && (schoolId is null || item.SchoolId == schoolId))
             .OrderBy(item => item.RoomId, StringComparer.OrdinalIgnoreCase)
             .Select(ToSummary)
             .ToArray();
@@ -79,10 +79,11 @@ public sealed class LessonRegistry(
     public bool TryGetForAgent(AgentSummary agent, out LessonSessionSummary? lesson)
     {
         var persisted = _lessons.Values.Where(IsActive).FirstOrDefault(item =>
-            item.TeacherAgentId == agent.AgentId ||
-            (agent.Role == AgentRole.Student &&
-             ((item.MemberAgentIds?.Contains(agent.AgentId) ?? false) ||
-              (!item.IsTemporary && !agent.IsShared && string.Equals(item.RoomId, agent.ClassroomId, StringComparison.OrdinalIgnoreCase)))));
+            item.SchoolId == agent.SchoolId &&
+            (item.TeacherAgentId == agent.AgentId ||
+             (agent.Role == AgentRole.Student &&
+              ((item.MemberAgentIds?.Contains(agent.AgentId) ?? false) ||
+               (!item.IsTemporary && !agent.IsShared && string.Equals(item.RoomId, agent.ClassroomId, StringComparison.OrdinalIgnoreCase))))));
         lesson = persisted is null ? null : ToSummary(persisted);
         return lesson is not null;
     }
@@ -104,6 +105,7 @@ public sealed class LessonRegistry(
         {
             if (_lessons.Values.Any(item =>
                     IsActive(item) &&
+                    item.SchoolId == teacher.SchoolId &&
                     (string.Equals(item.RoomId, roomId, StringComparison.OrdinalIgnoreCase) ||
                      item.TeacherAgentId == teacher.AgentId ||
                      string.Equals(item.TeacherId, teacherIdentity.TeacherId, StringComparison.Ordinal))))
@@ -120,7 +122,7 @@ public sealed class LessonRegistry(
                 throw new ArgumentException("A temporary room code must contain exactly six digits.", nameof(requestedJoinCode));
             }
             var pin = joinCode is null ? (Salt: (string?)null, Hash: (string?)null) : PinHasher.Create(joinCode);
-            var members = agents.List()
+            var members = agents.List(teacher.SchoolId)
                 .Where(agent => agent.AgentId == teacher.AgentId ||
                                 (!isTemporary && agent.Role == AgentRole.Student && !agent.IsShared &&
                                  string.Equals(agent.ClassroomId, roomId, StringComparison.OrdinalIgnoreCase)))
@@ -144,7 +146,8 @@ public sealed class LessonRegistry(
                 null,
                 isCloudRouted,
                 teacherIdentity.Email,
-                null);
+                null,
+                teacher.SchoolId);
             _lessons[lesson.LessonId] = lesson;
             try
             {
@@ -177,6 +180,7 @@ public sealed class LessonRegistry(
         {
             if (!_lessons.TryGetValue(lessonId, out var lesson) ||
                 !IsActive(lesson) ||
+                lesson.SchoolId != student.SchoolId ||
                 !lesson.IsTemporary ||
                 student.Role != AgentRole.Student ||
                 !student.IsShared ||
@@ -347,7 +351,7 @@ public sealed class LessonRegistry(
     private LessonSessionSummary ToSummary(PersistedLesson lesson)
     {
         var persistedMembers = (lesson.MemberAgentIds ?? []).ToHashSet();
-        var members = agents.List()
+        var members = agents.List(lesson.SchoolId)
             .Where(agent => agent.AgentId == lesson.TeacherAgentId || persistedMembers.Contains(agent.AgentId) ||
                             (!lesson.IsTemporary && agent.Role == AgentRole.Student && !agent.IsShared &&
                              string.Equals(agent.ClassroomId, lesson.RoomId, StringComparison.OrdinalIgnoreCase)))
@@ -373,7 +377,8 @@ public sealed class LessonRegistry(
                 .Select(item => new LessonParticipantSummary(item.Key, item.Value))
                 .ToArray(),
             lesson.TeacherEmail,
-            lesson.ActivePresentation);
+            lesson.ActivePresentation,
+            lesson.SchoolId);
     }
 
     private string CreateUniqueJoinCode()
@@ -428,5 +433,6 @@ public sealed class LessonRegistry(
         IReadOnlyDictionary<Guid, string>? ParticipantNames = null,
         bool IsCloudRouted = false,
         string? TeacherEmail = null,
-        string? ActivePresentation = null);
+        string? ActivePresentation = null,
+        Guid? SchoolId = null);
 }

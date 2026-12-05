@@ -16,10 +16,11 @@ public sealed class ManagedHttpsCertificateProvider : IDisposable
     private readonly string _rootPath;
     private readonly string _serverPath;
     private readonly string _networkIdentityPath;
+    private readonly string? _additionalDnsName;
     private X509Certificate2 _rootCertificate;
     private X509Certificate2 _serverCertificate;
 
-    public ManagedHttpsCertificateProvider(string contentRoot, string configuredDataDirectory)
+    public ManagedHttpsCertificateProvider(string contentRoot, string configuredDataDirectory, string? additionalDnsName = null)
     {
         var dataDirectory = Path.IsPathRooted(configuredDataDirectory)
             ? configuredDataDirectory
@@ -28,6 +29,7 @@ public sealed class ManagedHttpsCertificateProvider : IDisposable
         _rootPath = Path.Combine(_certificateDirectory, "iwebclassroom-root.pfx");
         _serverPath = Path.Combine(_certificateDirectory, "iwebclassroom-server.pfx");
         _networkIdentityPath = Path.Combine(_certificateDirectory, "network-identity.txt");
+        _additionalDnsName = string.IsNullOrWhiteSpace(additionalDnsName) ? null : additionalDnsName.Trim();
         Directory.CreateDirectory(_certificateDirectory);
         (_rootCertificate, _serverCertificate) = LoadOrCreate();
     }
@@ -139,7 +141,7 @@ public sealed class ManagedHttpsCertificateProvider : IDisposable
         return request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddYears(10));
     }
 
-    private static X509Certificate2 CreateServerCertificate(X509Certificate2 root)
+    private X509Certificate2 CreateServerCertificate(X509Certificate2 root)
     {
         using var key = RSA.Create(2048);
         var request = new CertificateRequest(
@@ -167,9 +169,10 @@ public sealed class ManagedHttpsCertificateProvider : IDisposable
         return issued.CopyWithPrivateKey(key);
     }
 
-    private static IEnumerable<string> DnsNames()
+    private IEnumerable<string> DnsNames()
     {
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "localhost", Environment.MachineName };
+        if (_additionalDnsName is not null) names.Add(_additionalDnsName);
         try
         {
             var host = Dns.GetHostEntry(Dns.GetHostName()).HostName;
@@ -195,7 +198,7 @@ public sealed class ManagedHttpsCertificateProvider : IDisposable
         return addresses.OrderBy(value => value.ToString(), StringComparer.Ordinal);
     }
 
-    private static string NetworkIdentity()
+    private string NetworkIdentity()
     {
         var value = string.Join('|', DnsNames().Concat(IpAddresses().Select(value => value.ToString())));
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));

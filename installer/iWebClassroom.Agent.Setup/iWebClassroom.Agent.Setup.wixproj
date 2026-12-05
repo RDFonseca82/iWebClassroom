@@ -6,6 +6,6 @@
     <OutputName>iWebClassroom-Agent-$(ProductVersion)-win-x64</OutputName>
     <ProductVersion Condition="'$(ProductVersion)' == ''">1.0.0</ProductVersion>
     <PublishDir Condition="'$(PublishDir)' == ''">$(MSBuildThisFileDirectory)..\..\artifacts\agent</PublishDir>
-    <DefineConstants>ProductVersion=$(ProductVersion);PublishDir=$(PublishDir)</DefineConstants>
+    <DefineConstants>ProductVersion=$(ProductVersion);PublishDir=$(PublishDir);CloudInstaller=0;ProductDisplayName=iWebClassroom Agent;DeploymentMode=Local</DefineConstants>
   </PropertyGroup>
 </Project>

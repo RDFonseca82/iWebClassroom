@@ -18,6 +18,8 @@ public sealed class EnrollmentClient
         AgentRole role,
         string classroomId,
         bool isShared,
+        string? schoolIdentifier,
+        bool isCloud,
         CancellationToken cancellationToken)
     {
         serverUri = await _trustBootstrapper.EnsureTrustedAsync(serverUri, enrollmentCode, cancellationToken);
@@ -30,7 +32,8 @@ public sealed class EnrollmentClient
             classroomId,
             enrollmentCode,
             isShared,
-            DevicePlatforms.Windows);
+            DevicePlatforms.Windows,
+            SchoolIdentifier: schoolIdentifier);
         using var response = await client.PostAsJsonAsync("/api/v1/enrollment", request, cancellationToken);
         if (!response.IsSuccessStatusCode)
         {
@@ -51,7 +54,9 @@ public sealed class EnrollmentClient
             displayName,
             role,
             classroomId,
-            isShared);
+            isShared,
+            schoolIdentifier,
+            isCloud);
     }
 
     public async Task<AgentSummary> GetProfileAsync(AgentSettings settings, CancellationToken cancellationToken)

@@ -5,15 +5,16 @@ namespace IWebClassroom.Server.Tray;
 internal static class Program
 {
     [STAThread]
-    private static void Main()
+    private static void Main(string[] args)
     {
-        using var mutex = new Mutex(true, "Local\\iWebClassroom.Server.Tray", out var isFirstInstance);
+        var cloudMode = args.Contains("--cloud", StringComparer.OrdinalIgnoreCase);
+        using var mutex = new Mutex(true, cloudMode ? "Local\\iWebClassroom.CloudServer.Tray" : "Local\\iWebClassroom.Server.Tray", out var isFirstInstance);
         if (!isFirstInstance)
         {
             return;
         }
 
         ApplicationConfiguration.Initialize();
-        Application.Run(new TrayApplicationContext());
+        Application.Run(new TrayApplicationContext(cloudMode));
     }
 }

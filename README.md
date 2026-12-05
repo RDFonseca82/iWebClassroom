@@ -266,6 +266,22 @@ Exemplo do fragmento devolvido pela API Cloud dentro de `license`:
 
 O servidor mantém esta decisão durante uma falha da Internet usando a última licença sincronizada. Se nunca tiver recebido uma licença válida, aceita apenas agentes Windows. Execute [docs/sql/2026-12-01-license-modules.sql](docs/sql/2026-12-01-license-modules.sql) na base SQL Server do portal para criar o catálogo, a disponibilidade para todos os planos, os módulos por escola, as linhas de proposta e o campo de plataforma dos dispositivos.
 
+## Servidor Cloud multi-escola
+
+A licença **Cloud** utiliza a mesma aplicação `iWebClassroom.Server`, iniciada com o modo `--cloud`; não requer IIS, ARR nem uma segunda aplicação de servidor. O instalador privado `iWebClassroom-CloudNode-<versão>-win-x64.msi` cria o serviço Windows `iWebClassroom.CloudServer`, abre as portas TCP 80/443 e inicia um ícone de estado junto ao relógio. O ícone permite abrir a consola do professor, consultar `/health`, copiar o endereço público e abrir a pasta de logs. O serviço escuta em todas as interfaces IPv4/IPv6.
+
+Cada nó Cloud pode servir várias escolas, mas os dados são isolados pelo UUID da escola. Na instalação do agente Cloud é pedido o **NIF/identificador da escola**; o servidor normaliza esse valor, confirma no portal que a escola tem uma licença Cloud ativa e que está atribuída àquele nó, e só então recebe o UUID interno. Agentes, professores, aulas, códigos de sala e comandos são sempre filtrados por esse UUID. O NIF é apenas um identificador de instalação legível: não substitui a chave técnica permanente.
+
+O agente para estas escolas tem instalador próprio, `iWebClassroom-CloudAgent-<versão>-win-x64.msi`, e usa por omissão `https://classroom-srv01.iwebclassroom.app`. Uma instalação silenciosa usa:
+
+```powershell
+msiexec.exe /i "iWebClassroom-CloudAgent-<versão>-win-x64.msi" /qn SERVERURL="https://classroom-srv01.iwebclassroom.app" SCHOOLID="NIF_DA_ESCOLA" INSTALLLANGUAGE=pt-PT /norestart
+```
+
+Para o endereço público responder sem avisos no navegador, o DNS A/AAAA deve apontar para o IP público do nó, as portas 80 e 443 têm de chegar ao Windows Server e o certificado público deve existir com chave privada em `LocalMachine\My`. O servidor seleciona pelo nome DNS ou pela impressão digital guardada pelo instalador e recarrega automaticamente um certificado renovado, pelo que o cliente ACME/Let's Encrypt pode renovar o certificado sem reiniciar o serviço. Se ainda não existir um certificado público, o servidor inicia com o certificado gerido localmente para não deixar a porta 443 inativa, mas o navegador apresentará o aviso normal de autoridade não reconhecida.
+
+Os logs do modo Cloud usam o mesmo formato JSONL, níveis, versão do componente, classificação de avisos acionáveis e retenção de 30 dias dos servidores locais. Ficam em `C:\ProgramData\iWebClassroom\CloudServer\data\logs` e podem ser abertos pelo ícone de estado. O NIF é obrigatório para todas as escolas e todos os licenciamentos; adicionalmente, uma escola Cloud só pode ser atribuída a um nó depois de ter licença Cloud ativa. No SQL Server do portal deve ser executado `database/sqlserver/016_cloud_school_identity.sql` antes de ativar esta versão. Em bases existentes, preencha os NIF indicados pelo script e execute-o novamente para aplicar `NOT NULL`.
+
 A versão 0.9.0 acrescenta a tabela `active_room_routes` ao SQL Server do portal. Antes de instalar os novos servidores e agentes, execute `database/sql/2026-11-25_active_room_routes_sqlserver.sql` no projeto do portal ou aplique a migration Laravel `2026_11_25_000011_create_active_room_routes.php`.
 
 ## Atualizações dos servidores aprovadas pela escola
@@ -284,7 +300,7 @@ Depois de receber a aprovação, cada servidor:
 
 Os servidores ocupados podem atualizar mais tarde do que os restantes, mas todos recebem exatamente a mesma versão aprovada. Aulas em curso nunca são interrompidas. Cancelar uma aprovação impede servidores que ainda não começaram; não interrompe uma instalação já iniciada. Se não estiver configurada uma impressão digital Authenticode, o portal mostra **Falta certificado de assinatura** e o servidor não instala o pacote.
 
-Cada tag `vX.Y.Z` executa a GitHub Action, cria os MSI e manifestos e publica-os primeiro numa release em rascunho. A release só fica pública depois de todos os assets terem sido enviados. O portal exige os dois MSI e os dois manifestos com os nomes esperados; releases incompletas, rascunhos e pré-releases são ignoradas.
+Cada tag `vX.Y.Z` executa a GitHub Action, cria os MSI e manifestos e publica-os primeiro numa release em rascunho. A release só fica pública depois de todos os assets terem sido enviados. O portal exige o servidor local, o agente local e o agente Cloud com os respetivos manifestos; releases incompletas, rascunhos e pré-releases são ignoradas para os componentes em falta. O MSI CloudNode fica apenas no artefacto autenticado da GitHub Action e na área privada da administração da plataforma; nunca é anexado à release pública.
 
 O ficheiro `RELEASE_NOTES.md` contém o resumo apresentado na release e deve ser atualizado antes de criar a tag. O mesmo texto é incluído como `releaseSummary` nos manifestos `agent-stable.json` e `server-stable.json`, permitindo à página **Transferências** mostrar as novidades sem descarregar ou instalar o MSI. Desta forma o portal pode usar o corpo da release devolvido pela API GitHub ou o manifesto, mantendo uma única origem para as notas da versão.
 
@@ -292,12 +308,14 @@ Os endpoints autenticados da Cloud continuam a autorizar apenas a versão aprova
 
 ## Instaladores Windows
 
-Cada release pública produz dois MSI self-contained, sem necessidade de instalar previamente o .NET:
+Cada release produz quatro MSI self-contained, sem necessidade de instalar previamente o .NET:
 
 - `iWebClassroom-Agent-<versão>-win-x64.msi`
 - `iWebClassroom-Server-<versão>-win-x64.msi`
+- `iWebClassroom-CloudAgent-<versão>-win-x64.msi`
+- `iWebClassroom-CloudNode-<versão>-win-x64.msi` — privado, apenas para administradores da plataforma
 
-Os administradores de escola podem descarregar estes ficheiros no portal Cloud em **Escola → Transferências**, onde também encontram os comandos de instalação normal, silenciosa, para computadores partilhados e para salas fixas.
+Os administradores de escolas locais veem o servidor local e o agente normal em **Escola → Transferências**. As escolas com licença Cloud veem apenas o agente Cloud, o endereço do nó atribuído e os comandos com `SCHOOLID`. Apenas os administradores da plataforma podem descarregar o servidor Cloud privado.
 
 A mesma compilação cria ainda o MSI privado do Cloud Node em
 `artifacts/private`. Os padrões `artifacts/*.msi` e `artifacts/*.zip` usados na
