@@ -1,6 +1,6 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <Package Id="IWebClassroom.Agent"
-           Name="iWebClassroom Agent"
+           Name="$(var.ProductDisplayName)"
            Manufacturer="Fundação Salesianos"
            Version="$(var.ProductVersion)"
            UpgradeCode="{94F4D627-8591-4E68-B64D-F7B1F5DC8D3B}"
@@ -11,6 +11,14 @@
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
     <Icon Id="AgentAppIcon.ico" SourceFile="$(var.PublishDir)\iWebClassroom.ico" />
 
+    <?if $(var.CloudInstaller) = 1 ?>
+    <Property Id="SERVERURL" Value="https://classroom-srv01.iwebclassroom.app" Secure="yes">
+      <RegistrySearch Id="InstalledCloudAgentServerUrl" Root="HKLM" Key="SOFTWARE\iWebClassroom\Agent" Name="ServerUrl" Type="raw" Bitness="always64" />
+    </Property>
+    <Property Id="SCHOOLID" Secure="yes">
+      <RegistrySearch Id="InstalledCloudAgentSchoolId" Root="HKLM" Key="SOFTWARE\iWebClassroom\Agent" Name="SchoolIdentifier" Type="raw" Bitness="always64" />
+    </Property>
+    <?else?>
     <Property Id="SERVERURL" Secure="yes">
       <RegistrySearch Id="InstalledAgentServerUrl"
                       Root="HKLM"
@@ -19,6 +27,7 @@
                       Type="raw"
                       Bitness="always64" />
     </Property>
+    <?endif?>
     <Property Id="INSTALLLANGUAGE" Value="pt-PT" Secure="yes">
       <RegistrySearch Id="InstalledAgentLanguage"
                       Root="HKLM"
@@ -28,13 +37,21 @@
                       Bitness="always64" />
     </Property>
     <Property Id="UI_CONFIG_TITLE" Value="Instalação do agente" />
+    <?if $(var.CloudInstaller) = 1 ?>
+    <Property Id="UI_CONFIG_DESC" Value="Confirme o endereço do servidor Cloud atribuído e indique o NIF da escola." />
+    <Property Id="UI_SERVER_LABEL" Value="Endereço do servidor Cloud" />
+    <Property Id="UI_SERVER_HINT" Value="Use o endereço HTTPS apresentado em Escola → Transferências no portal Cloud." />
+    <Property Id="UI_MISSING_SERVER" Value="Indique o endereço do servidor Cloud." />
+    <?else?>
     <Property Id="UI_CONFIG_DESC" Value="Indique apenas o endereço do servidor. A sala e a função serão atribuídas pelo administrador na Cloud." />
     <Property Id="UI_SERVER_LABEL" Value="Endereço do servidor local" />
     <Property Id="UI_SERVER_HINT" Value="Ex.: https://192.168.1.10:7443 — o certificado seguro será instalado automaticamente." />
+    <Property Id="UI_MISSING_SERVER" Value="Indique o endereço do servidor local." />
+    <?endif?>
     <Property Id="UI_CANCEL" Value="Cancelar" /><Property Id="UI_NEXT" Value="Continuar" /><Property Id="UI_INSTALL" Value="Instalar" />
     <Property Id="UI_RETRY" Value="Tentar novamente" /><Property Id="UI_IGNORE" Value="Ignorar" /><Property Id="UI_EXIT" Value="Sair" /><Property Id="UI_YES" Value="Sim" /><Property Id="UI_NO" Value="Não" />
     <Property Id="UI_FILES_TITLE" Value="Ficheiros em utilização" /><Property Id="UI_FILES_TEXT" Value="Feche as aplicações indicadas antes de continuar a atualização." /><Property Id="UI_RM_TEXT" Value="O Windows pode fechar e reiniciar estas aplicações automaticamente." />
-    <Property Id="UI_MISSING_SERVER" Value="Indique o endereço do servidor local." />
+    <Property Id="UI_SCHOOL_LABEL" Value="NIF da escola" /><Property Id="UI_SCHOOL_HINT" Value="Introduza o NIF atribuído à escola no portal Cloud." /><Property Id="UI_MISSING_SCHOOL" Value="Indique o NIF da escola." />
     <Property Id="UI_INSTALLING_TITLE" Value="A instalar" /><Property Id="UI_INSTALLING_DESC" Value="Aguarde enquanto o agente é instalado." /><Property Id="UI_WAIT" Value="Não desligue o computador." />
     <Property Id="UI_SUCCESS_TITLE" Value="Instalação concluída" /><Property Id="UI_SUCCESS_DESC" Value="O agente foi instalado. O computador aparecerá na Cloud para ser atribuído pelo administrador." /><Property Id="UI_FINISH" Value="Concluir" />
     <Property Id="UI_ERROR_TITLE" Value="Falha na instalação" /><Property Id="UI_ERROR_DESC" Value="O agente não foi instalado. Consulte o registo do Windows Installer." /><Property Id="UI_CLOSE" Value="Fechar" />
@@ -46,7 +63,13 @@
       <Custom Action="RequireServerUrl"
               Before="InstallInitialize"
               Condition="NOT Installed AND NOT SERVERURL" />
+      <?if $(var.CloudInstaller) = 1 ?>
+      <Custom Action="RequireSchoolId" Before="InstallInitialize" Condition="NOT Installed AND NOT SCHOOLID" />
+      <?endif?>
     </InstallExecuteSequence>
+    <?if $(var.CloudInstaller) = 1 ?>
+    <CustomAction Id="RequireSchoolId" Error="Specify SCHOOLID with the school tax identifier (NIF). / Indique SCHOOLID com o NIF da escola. / Indique SCHOOLID con el NIF de la escuela." />
+    <?endif?>
 
     <UI Id="AgentInstallerUI">
       <TextStyle Id="DlgFont8" FaceName="Segoe UI" Size="9" />
@@ -92,9 +115,15 @@
         <Control Id="Cancel" Type="PushButton" X="210" Y="179" Width="68" Height="18" Cancel="yes" Text="Cancel"><Publish Event="EndDialog" Value="Exit" /></Control>
         <Control Id="Next" Type="PushButton" X="285" Y="179" Width="65" Height="18" Default="yes" Text="Next &gt;">
           <Publish Property="UI_CONFIG_TITLE" Value="Agent setup" Condition="INSTALLLANGUAGE=&quot;en-US&quot;" /><Publish Property="UI_CONFIG_TITLE" Value="Instalación del agente" Condition="INSTALLLANGUAGE=&quot;es-ES&quot;" />
+          <?if $(var.CloudInstaller) = 1 ?>
+          <Publish Property="UI_CONFIG_DESC" Value="Confirm the assigned Cloud server address and enter the school tax identifier." Condition="INSTALLLANGUAGE=&quot;en-US&quot;" /><Publish Property="UI_CONFIG_DESC" Value="Confirme la dirección del servidor Cloud asignado e indique el NIF del centro." Condition="INSTALLLANGUAGE=&quot;es-ES&quot;" />
+          <Publish Property="UI_SERVER_LABEL" Value="Cloud server address" Condition="INSTALLLANGUAGE=&quot;en-US&quot;" /><Publish Property="UI_SERVER_LABEL" Value="Dirección del servidor Cloud" Condition="INSTALLLANGUAGE=&quot;es-ES&quot;" />
+          <Publish Property="UI_SERVER_HINT" Value="Use the HTTPS address shown under School → Downloads in the Cloud portal." Condition="INSTALLLANGUAGE=&quot;en-US&quot;" /><Publish Property="UI_SERVER_HINT" Value="Use la dirección HTTPS mostrada en Centro → Descargas en el portal Cloud." Condition="INSTALLLANGUAGE=&quot;es-ES&quot;" />
+          <?else?>
           <Publish Property="UI_CONFIG_DESC" Value="Enter only the server address. The room and role will be assigned by the administrator in the Cloud." Condition="INSTALLLANGUAGE=&quot;en-US&quot;" /><Publish Property="UI_CONFIG_DESC" Value="Indique solo la dirección del servidor. El aula y la función serán asignadas por el administrador en la nube." Condition="INSTALLLANGUAGE=&quot;es-ES&quot;" />
           <Publish Property="UI_SERVER_LABEL" Value="Local server address" Condition="INSTALLLANGUAGE=&quot;en-US&quot;" /><Publish Property="UI_SERVER_LABEL" Value="Dirección del servidor local" Condition="INSTALLLANGUAGE=&quot;es-ES&quot;" />
           <Publish Property="UI_SERVER_HINT" Value="E.g. https://192.168.1.10:7443 — the secure certificate will be installed automatically." Condition="INSTALLLANGUAGE=&quot;en-US&quot;" /><Publish Property="UI_SERVER_HINT" Value="Ej.: https://192.168.1.10:7443 — el certificado seguro se instalará automáticamente." Condition="INSTALLLANGUAGE=&quot;es-ES&quot;" />
+          <?endif?>
           <Publish Property="UI_CANCEL" Value="Cancel" Condition="INSTALLLANGUAGE=&quot;en-US&quot;" /><Publish Property="UI_CANCEL" Value="Cancelar" Condition="INSTALLLANGUAGE=&quot;es-ES&quot;" />
           <Publish Property="UI_RETRY" Value="Retry" Condition="INSTALLLANGUAGE=&quot;en-US&quot;" /><Publish Property="UI_RETRY" Value="Reintentar" Condition="INSTALLLANGUAGE=&quot;es-ES&quot;" />
           <Publish Property="UI_IGNORE" Value="Ignore" Condition="INSTALLLANGUAGE=&quot;en-US&quot;" /><Publish Property="UI_IGNORE" Value="Ignorar" Condition="INSTALLLANGUAGE=&quot;es-ES&quot;" />
@@ -105,7 +134,14 @@
           <Publish Property="UI_FILES_TEXT" Value="Close the listed applications before continuing the update." Condition="INSTALLLANGUAGE=&quot;en-US&quot;" /><Publish Property="UI_FILES_TEXT" Value="Cierre las aplicaciones indicadas antes de continuar la actualización." Condition="INSTALLLANGUAGE=&quot;es-ES&quot;" />
           <Publish Property="UI_RM_TEXT" Value="Windows can close and restart these applications automatically." Condition="INSTALLLANGUAGE=&quot;en-US&quot;" /><Publish Property="UI_RM_TEXT" Value="Windows puede cerrar y reiniciar estas aplicaciones automáticamente." Condition="INSTALLLANGUAGE=&quot;es-ES&quot;" />
           <Publish Property="UI_INSTALL" Value="Install" Condition="INSTALLLANGUAGE=&quot;en-US&quot;" /><Publish Property="UI_INSTALL" Value="Instalar" Condition="INSTALLLANGUAGE=&quot;es-ES&quot;" />
+          <?if $(var.CloudInstaller) = 1 ?>
+          <Publish Property="UI_MISSING_SERVER" Value="Enter the Cloud server address." Condition="INSTALLLANGUAGE=&quot;en-US&quot;" /><Publish Property="UI_MISSING_SERVER" Value="Indique la dirección del servidor Cloud." Condition="INSTALLLANGUAGE=&quot;es-ES&quot;" />
+          <?else?>
           <Publish Property="UI_MISSING_SERVER" Value="Enter the local server address." Condition="INSTALLLANGUAGE=&quot;en-US&quot;" /><Publish Property="UI_MISSING_SERVER" Value="Indique la dirección del servidor local." Condition="INSTALLLANGUAGE=&quot;es-ES&quot;" />
+          <?endif?>
+          <Publish Property="UI_SCHOOL_LABEL" Value="School tax identifier" Condition="INSTALLLANGUAGE=&quot;en-US&quot;" /><Publish Property="UI_SCHOOL_LABEL" Value="NIF de la escuela" Condition="INSTALLLANGUAGE=&quot;es-ES&quot;" />
+          <Publish Property="UI_SCHOOL_HINT" Value="Enter the tax identifier assigned to the school in the Cloud portal." Condition="INSTALLLANGUAGE=&quot;en-US&quot;" /><Publish Property="UI_SCHOOL_HINT" Value="Introduzca el NIF asignado a la escuela en el portal Cloud." Condition="INSTALLLANGUAGE=&quot;es-ES&quot;" />
+          <Publish Property="UI_MISSING_SCHOOL" Value="Enter the school tax identifier." Condition="INSTALLLANGUAGE=&quot;en-US&quot;" /><Publish Property="UI_MISSING_SCHOOL" Value="Indique el NIF de la escuela." Condition="INSTALLLANGUAGE=&quot;es-ES&quot;" />
           <Publish Property="UI_INSTALLING_TITLE" Value="Installing" Condition="INSTALLLANGUAGE=&quot;en-US&quot;" /><Publish Property="UI_INSTALLING_TITLE" Value="Instalando" Condition="INSTALLLANGUAGE=&quot;es-ES&quot;" />
           <Publish Property="UI_INSTALLING_DESC" Value="Please wait while the agent is installed." Condition="INSTALLLANGUAGE=&quot;en-US&quot;" /><Publish Property="UI_INSTALLING_DESC" Value="Espere mientras se instala el agente." Condition="INSTALLLANGUAGE=&quot;es-ES&quot;" />
           <Publish Property="UI_WAIT" Value="Do not turn off the computer." Condition="INSTALLLANGUAGE=&quot;en-US&quot;" /><Publish Property="UI_WAIT" Value="No apague el equipo." Condition="INSTALLLANGUAGE=&quot;es-ES&quot;" />
@@ -129,15 +165,32 @@
         <Control Id="ServerUrlLabel" Type="Text" X="20" Y="92" Width="330" Height="15" Text="[UI_SERVER_LABEL]" />
         <Control Id="ServerUrl" Type="Edit" X="20" Y="110" Width="330" Height="18" Property="SERVERURL" />
         <Control Id="ServerUrlHint" Type="Text" X="20" Y="134" Width="330" Height="36" Transparent="yes" NoPrefix="yes" Text="[UI_SERVER_HINT]" />
+        <?if $(var.CloudInstaller) = 1 ?>
+        <Control Id="SchoolIdLabel" Type="Text" X="20" Y="166" Width="330" Height="15" Text="[UI_SCHOOL_LABEL]" />
+        <Control Id="SchoolId" Type="Edit" X="20" Y="184" Width="180" Height="18" Property="SCHOOLID" />
+        <Control Id="SchoolIdHint" Type="Text" X="207" Y="181" Width="143" Height="30" Transparent="yes" NoPrefix="yes" Text="[UI_SCHOOL_HINT]" />
+        <?endif?>
         <Control Id="BottomLine" Type="Line" X="0" Y="215" Width="370" Height="0" />
         <Control Id="Cancel" Type="PushButton" X="220" Y="229" Width="65" Height="18" Cancel="yes" Text="[UI_CANCEL]">
           <Publish Event="EndDialog" Value="Exit" />
         </Control>
         <Control Id="Install" Type="PushButton" X="292" Y="229" Width="58" Height="18" Default="yes" Text="[UI_INSTALL]">
           <Publish Event="SpawnDialog" Value="MissingServerDlg" Condition="NOT SERVERURL" />
+          <?if $(var.CloudInstaller) = 1 ?>
+          <Publish Event="SpawnDialog" Value="MissingSchoolDlg" Condition="SERVERURL AND NOT SCHOOLID" />
+          <Publish Event="EndDialog" Value="Return" Condition="SERVERURL AND SCHOOLID" />
+          <?else?>
           <Publish Event="EndDialog" Value="Return" Condition="SERVERURL" />
+          <?endif?>
         </Control>
       </Dialog>
+
+      <?if $(var.CloudInstaller) = 1 ?>
+      <Dialog Id="MissingSchoolDlg" Width="300" Height="95" Title="iWebClassroom Cloud Agent">
+        <Control Id="Message" Type="Text" X="18" Y="15" Width="264" Height="42" NoPrefix="yes" Text="[UI_MISSING_SCHOOL]" />
+        <Control Id="OK" Type="PushButton" X="122" Y="65" Width="56" Height="18" Default="yes" Cancel="yes" Text="OK"><Publish Event="EndDialog" Value="Return" /></Control>
+      </Dialog>
+      <?endif?>
 
       <Dialog Id="MissingServerDlg" Width="300" Height="95" Title="iWebClassroom Agent">
         <Control Id="Message" Type="Text" X="18" Y="15" Width="264" Height="42" NoPrefix="yes"
@@ -295,6 +348,10 @@
                      Type="string"
                      Value="[INSTALLLANGUAGE]"
                      KeyPath="yes" />
+      <RegistryValue Root="HKLM" Key="SOFTWARE\iWebClassroom\Agent" Name="DeploymentMode" Type="string" Value="$(var.DeploymentMode)" />
+      <?if $(var.CloudInstaller) = 1 ?>
+      <RegistryValue Root="HKLM" Key="SOFTWARE\iWebClassroom\Agent" Name="SchoolIdentifier" Type="string" Value="[SCHOOLID]" />
+      <?endif?>
     </Component>
   </Fragment>
 </Wix>

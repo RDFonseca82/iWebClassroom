@@ -29,7 +29,9 @@ public sealed record CloudTeacherAccessChallenge(
 public sealed record CloudTeacherAccessIdentity(
     [property: JsonPropertyName("id")] string Id,
     [property: JsonPropertyName("name")] string Name,
-    [property: JsonPropertyName("email")] string Email);
+    [property: JsonPropertyName("email")] string Email,
+    [property: JsonPropertyName("school_id")] Guid? SchoolId = null,
+    [property: JsonPropertyName("school_identifier")] string? SchoolIdentifier = null);
 
 public sealed record CloudAuthRequest(
     [property: JsonPropertyName("username")] string Username,

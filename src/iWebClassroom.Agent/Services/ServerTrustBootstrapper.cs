@@ -39,10 +39,15 @@ public sealed class ServerTrustBootstrapper
         CancellationToken cancellationToken)
     {
         var secureServer = SecureServerUri(configuredServer);
+        if (await HasPubliclyTrustedCertificateAsync(secureServer, cancellationToken))
+        {
+            return secureServer;
+        }
+
         var bootstrapServer = new UriBuilder(secureServer)
         {
             Scheme = Uri.UriSchemeHttp,
-            Port = 7080
+            Port = secureServer.IsDefaultPort ? 80 : 7080
         }.Uri;
 
         using var client = new HttpClient { BaseAddress = bootstrapServer, Timeout = TimeSpan.FromSeconds(15) };
@@ -79,12 +84,28 @@ public sealed class ServerTrustBootstrapper
         return secureServer;
     }
 
+    private static async Task<bool> HasPubliclyTrustedCertificateAsync(Uri secureServer, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var client = new HttpClient { BaseAddress = secureServer, Timeout = TimeSpan.FromSeconds(8) };
+            using var response = await client.GetAsync("/health", cancellationToken);
+            return response.IsSuccessStatusCode;
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
+        {
+            return false;
+        }
+    }
+
     private static Uri SecureServerUri(Uri configuredServer)
     {
         var builder = new UriBuilder(configuredServer)
         {
             Scheme = Uri.UriSchemeHttps,
-            Port = configuredServer.IsDefaultPort || configuredServer.Port == 7080 ? 7443 : configuredServer.Port
+            Port = configuredServer.IsDefaultPort
+                ? configuredServer.Scheme == Uri.UriSchemeHttp ? 7443 : 443
+                : configuredServer.Port == 7080 ? 7443 : configuredServer.Port
         };
         return builder.Uri;
     }

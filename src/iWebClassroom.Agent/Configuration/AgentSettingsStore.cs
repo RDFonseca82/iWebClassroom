@@ -31,7 +31,9 @@ public sealed class AgentSettingsStore
             {
                 ServerUrl = string.IsNullOrWhiteSpace(installedServerUrl)
                     ? AgentSettings.Empty.ServerUrl
-                    : installedServerUrl.Trim().TrimEnd('/')
+                    : installedServerUrl.Trim().TrimEnd('/'),
+                SchoolIdentifier = InstallerPreferences.SchoolIdentifier()?.Trim(),
+                IsCloud = InstallerPreferences.IsCloud()
             };
         }
 
@@ -64,7 +66,9 @@ public sealed class AgentSettingsStore
                 string.IsNullOrWhiteSpace(settings.DisplayName) ? Environment.MachineName : settings.DisplayName,
                 settings.Role,
                 settings.ClassroomId,
-                settings.IsShared);
+                settings.IsShared,
+                settings.SchoolIdentifier,
+                settings.IsCloud);
             await JsonSerializer.SerializeAsync(stream, persisted, JsonOptions, cancellationToken);
         }
 
@@ -88,7 +92,9 @@ public sealed class AgentSettingsStore
                     persisted.DisplayName,
                     persisted.Role,
                     persisted.ClassroomId,
-                    persisted.IsShared);
+                    persisted.IsShared,
+                    persisted.SchoolIdentifier,
+                    persisted.IsCloud);
         }
         catch (Exception exception) when (exception is JsonException or FormatException or Win32Exception or IOException or UnauthorizedAccessException)
         {
@@ -96,12 +102,47 @@ public sealed class AgentSettingsStore
         }
     }
 
-    private static AgentSettings Normalize(AgentSettings settings) => settings with
+    private static AgentSettings Normalize(AgentSettings settings)
     {
-        DisplayName = string.IsNullOrWhiteSpace(settings.DisplayName)
-            ? Environment.MachineName
-            : settings.DisplayName.Trim()
-    };
+        var normalized = settings with
+        {
+            DisplayName = string.IsNullOrWhiteSpace(settings.DisplayName)
+                ? Environment.MachineName
+                : settings.DisplayName.Trim()
+        };
+        var deploymentMode = InstallerPreferences.DeploymentMode();
+        if (string.IsNullOrWhiteSpace(deploymentMode))
+        {
+            return normalized;
+        }
+
+        var installedServer = InstallerPreferences.ServerUrl()?.Trim().TrimEnd('/');
+        var installedSchool = InstallerPreferences.SchoolIdentifier()?.Trim();
+        var installedCloudMode = string.Equals(deploymentMode, "Cloud", StringComparison.OrdinalIgnoreCase);
+        var deploymentChanged = installedCloudMode != normalized.IsCloud ||
+            (!string.IsNullOrWhiteSpace(installedServer) &&
+             !string.Equals(installedServer, normalized.ServerUrl.TrimEnd('/'), StringComparison.OrdinalIgnoreCase)) ||
+            (installedCloudMode && !string.Equals(installedSchool, normalized.SchoolIdentifier, StringComparison.OrdinalIgnoreCase));
+
+        if (!deploymentChanged)
+        {
+            return normalized with { IsCloud = installedCloudMode, SchoolIdentifier = installedCloudMode ? installedSchool : null };
+        }
+
+        // A Cloud/local conversion or a change of assigned node/school requires a
+        // fresh server-issued token. Never reuse an identity in another tenant.
+        return normalized with
+        {
+            ServerUrl = string.IsNullOrWhiteSpace(installedServer) ? normalized.ServerUrl : installedServer,
+            AgentId = Guid.Empty,
+            AgentToken = string.Empty,
+            Role = IWebClassroom.Contracts.AgentRole.Student,
+            ClassroomId = "PENDENTE",
+            IsShared = false,
+            SchoolIdentifier = installedCloudMode ? installedSchool : null,
+            IsCloud = installedCloudMode
+        };
+    }
 
     private sealed record PersistedSettings(
         string ServerUrl,
@@ -110,5 +151,7 @@ public sealed class AgentSettingsStore
         string DisplayName,
         IWebClassroom.Contracts.AgentRole Role,
         string ClassroomId,
-        bool IsShared = false);
+        bool IsShared = false,
+        string? SchoolIdentifier = null,
+        bool IsCloud = false);
 }

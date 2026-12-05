@@ -9,7 +9,9 @@ public sealed record AgentSettings(
     string DisplayName,
     AgentRole Role,
     string ClassroomId,
-    bool IsShared)
+    bool IsShared,
+    string? SchoolIdentifier = null,
+    bool IsCloud = false)
 {
     public static AgentSettings Empty { get; } = new(
         "https://localhost:7443",
@@ -18,5 +20,7 @@ public sealed record AgentSettings(
         Environment.MachineName,
         AgentRole.Student,
         "PENDENTE",
+        false,
+        null,
         false);
 }

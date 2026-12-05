@@ -61,6 +61,7 @@ public sealed class AgentRegistry(
     {
         var existing = _agents.Values.FirstOrDefault(item =>
             item.IsRoaming == isRoaming &&
+            item.SchoolId == request.SchoolId &&
             string.Equals(item.MachineId, request.MachineId, StringComparison.OrdinalIgnoreCase));
         var token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(48));
         var now = DateTimeOffset.UtcNow;
@@ -80,7 +81,9 @@ public sealed class AgentRegistry(
             existing?.Displays ?? [],
             existing?.Platform ?? "windows",
             existing?.Capabilities ?? [],
-            existing?.ClientVersion);
+            existing?.ClientVersion,
+            request.SchoolId,
+            request.SchoolIdentifier);
 
         _agents[agent.AgentId] = agent;
         await PersistAsync(cancellationToken);
@@ -146,8 +149,9 @@ public sealed class AgentRegistry(
             .Select(item => item.Key)
             .ToArray();
 
-    public IReadOnlyCollection<AgentSummary> List() =>
+    public IReadOnlyCollection<AgentSummary> List(Guid? schoolId = null) =>
         _agents.Values
+            .Where(item => schoolId is null || item.SchoolId == schoolId)
             .OrderBy(item => item.ClassroomId, StringComparer.OrdinalIgnoreCase)
             .ThenBy(item => item.DisplayName, StringComparer.OrdinalIgnoreCase)
             .Select(ToSummary)
@@ -311,7 +315,7 @@ public sealed class AgentRegistry(
     }
 
     private static AgentSummary ToSummary(PersistedAgent agent) =>
-        new(agent.AgentId, agent.MachineId, agent.DisplayName, agent.Role, agent.ClassroomId, agent.IsShared, agent.IsOnline, agent.LastSeenUtc, agent.IsRoaming, agent.IsAssigned, agent.SharedZone, agent.Displays ?? [], agent.Platform, agent.Capabilities ?? [], agent.ClientVersion);
+        new(agent.AgentId, agent.MachineId, agent.DisplayName, agent.Role, agent.ClassroomId, agent.IsShared, agent.IsOnline, agent.LastSeenUtc, agent.IsRoaming, agent.IsAssigned, agent.SharedZone, agent.Displays ?? [], agent.Platform, agent.Capabilities ?? [], agent.ClientVersion, agent.SchoolId, agent.SchoolIdentifier);
 
     private static string ResolvePath(string root, string configuredPath, string fileName)
     {
@@ -337,5 +341,7 @@ public sealed class AgentRegistry(
         IReadOnlyCollection<DisplayDescriptor>? Displays = null,
         string Platform = "windows",
         IReadOnlyCollection<string>? Capabilities = null,
-        string? ClientVersion = null);
+        string? ClientVersion = null,
+        Guid? SchoolId = null,
+        string? SchoolIdentifier = null);
 }

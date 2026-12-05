@@ -8,7 +8,9 @@ public sealed record EnrollmentRequest(
     AgentRole Role,
     string ClassroomId,
     string EnrollmentCode,
-    bool IsShared = false);
+    bool IsShared = false,
+    string? SchoolIdentifier = null,
+    Guid? SchoolId = null);
 
 public sealed record EnrollmentResponse(
     Guid AgentId,
@@ -30,7 +32,9 @@ public sealed record AgentSummary(
     IReadOnlyCollection<DisplayDescriptor>? Displays = null,
     string Platform = "windows",
     IReadOnlyCollection<string>? Capabilities = null,
-    string? ClientVersion = null);
+    string? ClientVersion = null,
+    Guid? SchoolId = null,
+    string? SchoolIdentifier = null);
 
 public sealed record DisplayDescriptor(
     int Index,
@@ -58,7 +62,12 @@ public sealed record TeacherSessionResponse(
     string TeacherName,
     DateTimeOffset ExpiresAtUtc);
 
-public sealed record TeacherIdentity(string TeacherId, string DisplayName, string? Email = null);
+public sealed record TeacherIdentity(
+    string TeacherId,
+    string DisplayName,
+    string? Email = null,
+    Guid? SchoolId = null,
+    string? SchoolIdentifier = null);
 
 public sealed record ClassroomDefinition(
     string ClassroomId,
@@ -139,7 +148,8 @@ public sealed record LessonSessionSummary(
     IReadOnlyCollection<Guid> MemberAgentIds,
     IReadOnlyCollection<LessonParticipantSummary> Participants,
     string? TeacherEmail = null,
-    string? ActivePresentation = null);
+    string? ActivePresentation = null,
+    Guid? SchoolId = null);
 
 public sealed record TeacherOverview(
     IReadOnlyCollection<AgentSummary> Agents,

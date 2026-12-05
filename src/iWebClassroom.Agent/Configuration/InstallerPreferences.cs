@@ -12,6 +12,12 @@ public static class InstallerPreferences
 
     public static string? ClassroomId() => Read("ClassroomId");
 
+    public static string? SchoolIdentifier() => Read("SchoolIdentifier");
+
+    public static string? DeploymentMode() => Read("DeploymentMode");
+
+    public static bool IsCloud() => string.Equals(DeploymentMode(), "Cloud", StringComparison.OrdinalIgnoreCase);
+
     public static bool IsSharedComputer() => string.Equals(Read("AssignmentMode"), "Shared", StringComparison.OrdinalIgnoreCase);
 
     public static string Language()

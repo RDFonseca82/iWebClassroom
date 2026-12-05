@@ -163,6 +163,8 @@ public partial class MainWindow : Window
                     AgentRole.Student,
                     "PENDENTE",
                     false,
+                    _settings.SchoolIdentifier ?? InstallerPreferences.SchoolIdentifier(),
+                    _settings.IsCloud || InstallerPreferences.IsCloud(),
                     CancellationToken.None);
                 await _settingsStore.SaveAsync(_settings);
                 ApplySettingsToForm();

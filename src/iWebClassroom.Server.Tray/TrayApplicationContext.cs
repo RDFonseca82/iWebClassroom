@@ -3,12 +3,14 @@ using System.Drawing.Drawing2D;
 using System.Net.Http.Json;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using Microsoft.Win32;
 
 namespace IWebClassroom.Server.Tray;
 
 internal sealed class TrayApplicationContext : ApplicationContext
 {
-    private const string SecureBaseUrl = "https://localhost:7443";
+    private readonly string _secureBaseUrl;
+    private readonly bool _cloudMode;
     private readonly NotifyIcon _notifyIcon;
     private readonly ToolStripMenuItem _statusItem;
     private readonly ToolStripMenuItem _versionItem;
@@ -18,11 +20,15 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private readonly IntPtr _iconHandle;
     private bool _disposed;
 
-    public TrayApplicationContext()
+    public TrayApplicationContext(bool cloudMode = false)
     {
+        _cloudMode = cloudMode;
+        _secureBaseUrl = cloudMode ? ReadCloudBaseUrl() : "https://localhost:7443";
         (_icon, _iconHandle) = CreateLogoIcon();
         var menu = new ContextMenuStrip();
-        menu.Items.Add(Item(Text("Abrir administração local", "Open local administration", "Abrir administración local"), (_, _) => Open("/admin.html"), true));
+        menu.Items.Add(Item(cloudMode
+            ? Text("Abrir estado do servidor Cloud", "Open Cloud Server status", "Abrir estado del servidor Cloud")
+            : Text("Abrir administração local", "Open local administration", "Abrir administración local"), (_, _) => Open(cloudMode ? "/health" : "/admin.html"), true));
         menu.Items.Add(Item(Text("Abrir consola do professor", "Open teacher console", "Abrir consola del profesor"), (_, _) => Open("/")));
         menu.Items.Add(new ToolStripSeparator());
         _statusItem = Item(Text("Estado: a verificar…", "Status: checking…", "Estado: comprobando…"), null);
@@ -32,6 +38,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         menu.Items.Add(_statusItem);
         menu.Items.Add(_versionItem);
         menu.Items.Add(Item(Text("Copiar endereço seguro", "Copy secure address", "Copiar dirección segura"), (_, _) => CopyAddress()));
+        menu.Items.Add(Item(Text("Abrir pasta de registos", "Open log folder", "Abrir carpeta de registros"), (_, _) => OpenLogs()));
         menu.Items.Add(Item(Text("Atualizar estado", "Refresh status", "Actualizar estado"), async (_, _) => await RefreshStatusAsync()));
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(Item(Text("Sair do ícone", "Exit tray icon", "Cerrar icono"), (_, _) => ExitThread()));
@@ -39,7 +46,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _notifyIcon = new NotifyIcon
         {
             Icon = _icon,
-            Text = "iWebClassroom Server",
+            Text = cloudMode ? "iWebClassroom Cloud Server" : "iWebClassroom Server",
             ContextMenuStrip = menu,
             Visible = true
         };
@@ -51,7 +58,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
                 errors == System.Net.Security.SslPolicyErrors.None ||
                 certificate?.Subject.Contains(Environment.MachineName, StringComparison.OrdinalIgnoreCase) == true
         };
-        _client = new HttpClient(handler) { BaseAddress = new Uri(SecureBaseUrl), Timeout = TimeSpan.FromSeconds(5) };
+        _client = new HttpClient(handler) { BaseAddress = new Uri(_secureBaseUrl), Timeout = TimeSpan.FromSeconds(5) };
         _timer = new System.Windows.Forms.Timer { Interval = 30_000 };
         _timer.Tick += async (_, _) => await RefreshStatusAsync();
         _timer.Start();
@@ -65,12 +72,15 @@ internal sealed class TrayApplicationContext : ApplicationContext
             var health = await _client.GetFromJsonAsync<HealthResponse>("/health");
             _statusItem.Text = Text("Estado: online", "Status: online", "Estado: online");
             _versionItem.Text = $"{Text("Versão", "Version", "Versión")}: {health?.Version ?? "—"}";
-            _notifyIcon.Text = $"iWebClassroom Server · {Text("online", "online", "online")}";
+            var certificateState = _cloudMode && health?.PublicCertificate != true
+                ? Text(" · certificado local", " · local certificate", " · certificado local")
+                : string.Empty;
+            _notifyIcon.Text = $"{(_cloudMode ? "iWebClassroom Cloud" : "iWebClassroom Server")} · {Text("online", "online", "online")}{certificateState}";
         }
         catch
         {
             _statusItem.Text = Text("Estado: indisponível", "Status: unavailable", "Estado: no disponible");
-            _notifyIcon.Text = $"iWebClassroom Server · {Text("indisponível", "unavailable", "no disponible")}";
+            _notifyIcon.Text = $"{(_cloudMode ? "iWebClassroom Cloud" : "iWebClassroom Server")} · {Text("indisponível", "unavailable", "no disponible")}";
         }
     }
 
@@ -82,11 +92,41 @@ internal sealed class TrayApplicationContext : ApplicationContext
         return item;
     }
 
-    private static void Open(string path) => Process.Start(new ProcessStartInfo(SecureBaseUrl + path) { UseShellExecute = true });
+    private void Open(string path) => Process.Start(new ProcessStartInfo(_secureBaseUrl + path) { UseShellExecute = true });
 
-    private static void CopyAddress()
+    private void CopyAddress()
     {
-        try { Clipboard.SetText(SecureBaseUrl); } catch (ExternalException) { }
+        try { Clipboard.SetText(_secureBaseUrl); } catch (ExternalException) { }
+    }
+
+    private void OpenLogs()
+    {
+        var folder = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
+            "iWebClassroom",
+            _cloudMode ? "CloudServer" : "Server",
+            _cloudMode ? "data" : string.Empty,
+            "logs");
+        Directory.CreateDirectory(folder);
+        Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true });
+    }
+
+    private static string ReadCloudBaseUrl()
+    {
+        try
+        {
+            using var localMachine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
+            using var key = localMachine.OpenSubKey(@"SOFTWARE\iWebClassroom\CloudServer", writable: false);
+            var value = key?.GetValue("PublicBaseUrl") as string;
+            if (Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps)
+            {
+                return uri.ToString().TrimEnd('/');
+            }
+        }
+        catch (Exception exception) when (exception is UnauthorizedAccessException or IOException or System.Security.SecurityException)
+        {
+        }
+        return "https://localhost";
     }
 
     private static string Text(string portuguese, string english, string spanish) =>
@@ -148,5 +188,11 @@ internal sealed class TrayApplicationContext : ApplicationContext
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool DestroyIcon(IntPtr handle);
 
-    private sealed record HealthResponse(string Status, string Version, DateTimeOffset Utc);
+    private sealed record HealthResponse(
+        string Status,
+        string Version,
+        DateTimeOffset Utc,
+        string? Mode = null,
+        string? PublicHostname = null,
+        bool? PublicCertificate = null);
 }
