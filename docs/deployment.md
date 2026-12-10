@@ -3,7 +3,7 @@
 ## Servidor
 
 1. Reserve preferencialmente um nome DNS, por exemplo `classroom.escola.local`; também pode usar qualquer IP estável do servidor.
-2. Publique o servidor com `scripts/build-release.ps1` ou descarregue o MSI da release.
+2. Publique o servidor com a release GitHub criada pela tag `vX.Y.Z` ou descarregue o MSI da release.
 3. Instale o MSI como administrador e escolha o idioma. Para implantação silenciosa use `msiexec /i <ficheiro.msi> /qn INSTALLLANGUAGE=pt-PT /norestart`.
 4. Confirme que as portas TCP 7080 e 7443 estão acessíveis nas VLAN necessárias. O MSI cria regras da Firewall do Windows limitadas à sub-rede local.
 5. Proteja a pasta `C:\ProgramData\iWebClassroom\Server` e faça cópias de segurança.
@@ -14,6 +14,8 @@
 10. Termine e volte a iniciar a sessão Windows, ou execute `iWebClassroom.Server.Tray.exe`, para mostrar o ícone do servidor junto ao relógio.
 
 Os administradores da escola podem obter os dois MSI e copiar os comandos de instalação em **Portal Cloud → Escola → Transferências**. Os downloads exigem uma sessão autenticada com acesso à escola.
+
+O instalador do servidor Cloud central é diferente e não é público. A Action cria o artefacto privado `iWebClassroom-CloudNode-private-vX.Y.Z`; depois de cada release, coloque o MSI em `PLATFORM_CLOUD_SERVER_RELEASE_DIRECTORY` no servidor Laravel. O nome tem de manter o formato `iWebClassroom-CloudNode-X.Y.Z-win-x64.msi`. A área **Transferências da plataforma** mostra a versão, tamanho e SHA-256 do ficheiro que está efetivamente nessa pasta.
 
 ### Aprovar uma atualização do servidor
 
