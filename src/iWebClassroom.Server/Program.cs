@@ -52,9 +52,13 @@ builder.Logging.AddProvider(localLogStore);
 // managed endpoints below, which listen on every active IPv4/IPv6 interface.
 ManagedHttpsCertificateProvider? managedHttps = null;
 PublicHttpsCertificateProvider? publicHttps = null;
+var cloudNodeOptions = builder.Configuration.GetSection("CloudNode").Get<CloudNodeOptions>() ?? new CloudNodeOptions();
+if (cloudNodeOptions.Enabled)
+{
+    builder.Services.AddSingleton<AcmeHttpChallengeStore>();
+}
 if (!args.Contains("--urls", StringComparer.OrdinalIgnoreCase))
 {
-    var cloudNodeOptions = builder.Configuration.GetSection("CloudNode").Get<CloudNodeOptions>() ?? new CloudNodeOptions();
     managedHttps = new ManagedHttpsCertificateProvider(
         builder.Environment.ContentRootPath,
         configuredDataDirectory,
@@ -79,6 +83,10 @@ if (!args.Contains("--urls", StringComparer.OrdinalIgnoreCase))
     {
         builder.Services.AddSingleton(publicHttps);
         builder.Services.AddHostedService<PublicHttpsCertificateRenewalWorker>();
+        if (cloudNodeOptions.AcmeEnabled)
+        {
+            builder.Services.AddHostedService<AcmeCertificateWorker>();
+        }
     }
     builder.WebHost.ConfigureKestrel(options =>
     {
@@ -220,7 +228,8 @@ if (!app.Environment.IsDevelopment())
 if (builder.Configuration.GetValue("Security:RequireHttps", true))
 {
     app.UseWhen(
-        context => !context.Request.Path.StartsWithSegments("/api/v1/certificate/root"),
+        context => !context.Request.Path.StartsWithSegments("/api/v1/certificate/root") &&
+                   !context.Request.Path.StartsWithSegments("/.well-known/acme-challenge"),
         branch => branch.UseHttpsRedirection());
 }
 app.UseDefaultFiles();
@@ -234,8 +243,24 @@ app.MapGet("/health", (IOptions<CloudNodeOptions> cloudNode) => Results.Ok(new
     utc = DateTimeOffset.UtcNow,
     mode = cloudNode.Value.Enabled ? "cloud" : "local",
     publicHostname = cloudNode.Value.Enabled ? cloudNode.Value.PublicHostname : null,
-    publicCertificate = cloudNode.Value.Enabled ? publicHttps?.IsAvailable == true : (bool?) null
+    publicCertificate = cloudNode.Value.Enabled ? publicHttps?.IsAvailable == true : (bool?) null,
+    publicCertificateExpiresUtc = cloudNode.Value.Enabled ? publicHttps?.Current?.NotAfter.ToUniversalTime() : null,
+    acmeEnabled = cloudNode.Value.Enabled ? cloudNode.Value.AcmeEnabled : (bool?) null
 }));
+
+if (cloudNodeOptions.Enabled)
+{
+    app.MapGet("/.well-known/acme-challenge/{token}", (
+        string token,
+        AcmeHttpChallengeStore challenges,
+        HttpResponse response) =>
+    {
+        response.Headers.CacheControl = "no-store";
+        return challenges.TryGet(token, out var keyAuthorization)
+            ? Results.Text(keyAuthorization, "text/plain")
+            : Results.NotFound();
+    }).ExcludeFromDescription();
+}
 
 app.MapGet("/api/v1/version", () => Results.Ok(new
 {

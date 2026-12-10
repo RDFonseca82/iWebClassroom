@@ -17,4 +17,14 @@ public sealed class CloudNodeOptions
     public string CertificatePassword { get; init; } = string.Empty;
 
     public string CertificateThumbprint { get; init; } = string.Empty;
+
+    public bool AcmeEnabled { get; init; } = true;
+
+    public string AcmeEmail { get; init; } = string.Empty;
+
+    public string AcmeDirectoryUrl { get; init; } = "https://acme-v02.api.letsencrypt.org/directory";
+
+    public int AcmeRenewBeforeDays { get; init; } = 30;
+
+    public int AcmeCheckIntervalHours { get; init; } = 12;
 }

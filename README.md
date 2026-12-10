@@ -188,7 +188,7 @@ O portal cloud é mantido no seu projeto de implantação próprio. Este reposit
 
 ## Servidor Cloud multi-escola
 
-A licença **Cloud** utiliza a mesma aplicação `iWebClassroom.Server`, iniciada com o modo `--cloud`; não requer IIS, ARR nem uma segunda aplicação de servidor. O instalador privado `iWebClassroom-CloudNode-<versão>-win-x64.msi` cria o serviço Windows `iWebClassroom.CloudServer`, abre as portas TCP 80/443 e inicia um ícone de estado junto ao relógio. O ícone permite abrir a consola do professor, consultar `/health`, copiar o endereço público e abrir a pasta de logs. O serviço escuta em todas as interfaces IPv4/IPv6.
+A licença **Cloud** utiliza a mesma aplicação `iWebClassroom.Server`, iniciada com o modo `--cloud`; não requer IIS, ARR, win-acme nem uma segunda aplicação de servidor. O instalador privado `iWebClassroom-CloudNode-<versão>-win-x64.msi` cria o serviço Windows `iWebClassroom.CloudServer`, abre as portas TCP 80/443 e inicia um ícone de estado junto ao relógio. O ícone permite abrir a consola do professor, consultar `/health`, copiar o endereço público e abrir a pasta de logs. O serviço escuta em todas as interfaces IPv4/IPv6.
 
 Cada nó Cloud pode servir várias escolas, mas os dados são isolados pelo UUID da escola. Na instalação do agente Cloud é pedido o **NIF/identificador da escola**; o servidor normaliza esse valor, confirma no portal que a escola tem uma licença Cloud ativa e que está atribuída àquele nó, e só então recebe o UUID interno. Agentes, professores, aulas, códigos de sala e comandos são sempre filtrados por esse UUID. O NIF é apenas um identificador de instalação legível: não substitui a chave técnica permanente.
 
@@ -198,7 +198,15 @@ O agente para estas escolas tem instalador próprio, `iWebClassroom-CloudAgent-<
 msiexec.exe /i "iWebClassroom-CloudAgent-<versão>-win-x64.msi" /qn SERVERURL="https://classroom-srv01.iwebclassroom.app" SCHOOLID="NIF_DA_ESCOLA" INSTALLLANGUAGE=pt-PT /norestart
 ```
 
-Para o endereço público responder sem avisos no navegador, o DNS A/AAAA deve apontar para o IP público do nó, as portas 80 e 443 têm de chegar ao Windows Server e o certificado público deve existir com chave privada em `LocalMachine\My`. O servidor seleciona pelo nome DNS ou pela impressão digital guardada pelo instalador e recarrega automaticamente um certificado renovado, pelo que o cliente ACME/Let's Encrypt pode renovar o certificado sem reiniciar o serviço. Se ainda não existir um certificado público, o servidor inicia com o certificado gerido localmente para não deixar a porta 443 inativa, mas o navegador apresentará o aviso normal de autoridade não reconhecida.
+Para o endereço público responder sem avisos no navegador, o DNS A/AAAA deve apontar para o IP público do nó e o NAT tem de encaminhar **TCP 80 e TCP 443 para o mesmo Windows Server**. Durante a instalação são pedidos `PUBLICHOSTNAME` e `ACMEEMAIL`. O próprio serviço cria a conta ACME, responde ao desafio HTTP-01 na porta 80, pede o certificado Let’s Encrypt, instala a chave privada em `LocalMachine\My`, guarda a impressão digital ativa no registo e troca o certificado usado pelo Kestrel sem reiniciar. A validade é verificada de 12 em 12 horas e a renovação começa 30 dias antes do fim. Se ainda não existir um certificado público, o servidor arranca temporariamente com o certificado gerido localmente para manter a porta 443 ativa; o navegador deixará de mostrar o aviso assim que a validação pública terminar.
+
+Instalação silenciosa de um nó Cloud:
+
+```powershell
+msiexec.exe /i "iWebClassroom-CloudNode-<versão>-win-x64.msi" /qn PUBLICHOSTNAME="classroom-srv01.iwebclassroom.app" ACMEEMAIL="alertas@iwebclassroom.app" INSTALLLANGUAGE=pt-PT /norestart
+```
+
+O endpoint `/health` apresenta `publicCertificate`, `publicCertificateExpiresUtc` e `acmeEnabled`. Se a emissão falhar, confirme primeiro que a resolução DNS pública está correta e que a porta pública 80 não termina noutro proxy, servidor Apache ou equipamento. Os erros ACME ficam nos logs normais do servidor Cloud.
 
 Os logs do modo Cloud usam o mesmo formato JSONL, níveis, versão do componente, classificação de avisos acionáveis e retenção de 30 dias dos servidores locais. Ficam em `C:\ProgramData\iWebClassroom\CloudServer\data\logs` e podem ser abertos pelo ícone de estado. O NIF é obrigatório para todas as escolas e todos os licenciamentos; adicionalmente, uma escola Cloud só pode ser atribuída a um nó depois de ter licença Cloud ativa. No SQL Server do portal deve ser executado `database/sqlserver/016_cloud_school_identity.sql` antes de ativar esta versão. Em bases existentes, preencha os NIF indicados pelo script e execute-o novamente para aplicar `NOT NULL`.
 
