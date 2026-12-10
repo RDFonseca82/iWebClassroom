@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="pt">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>iWebClassroom Cloud Server</title>
+  <link rel="stylesheet" href="/styles.css">
+  <style>
+    .status-shell{width:min(920px,calc(100% - 32px));margin:42px auto}.status-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.status-card{padding:22px;border:1px solid #dce5ef;border-radius:18px;background:#fff;box-shadow:0 12px 32px rgba(13,40,75,.08)}.status-card h2{margin:0 0 14px}.status-row{display:flex;justify-content:space-between;gap:18px;padding:10px 0;border-top:1px solid #edf2f7}.status-row:first-of-type{border-top:0}.status-value{font-weight:800;text-align:right}.status-value.ok{color:#087a5b}.status-value.bad{color:#b02a45}.status-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}.status-actions button,.status-actions a{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:0 16px;border:0;border-radius:11px;background:#1769d2;color:#fff;font:inherit;font-weight:800;text-decoration:none;cursor:pointer}.status-actions .secondary{background:#eaf1f8;color:#173c69}@media(max-width:680px){.status-grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <main class="status-shell">
+    <header class="page-heading"><div><span class="section-kicker">CLOUD SERVER</span><h1>Consola local do iWebClassroom</h1><p>Estado do serviço, certificado público e ligação à gestão central.</p></div></header>
+    <div class="status-grid">
+      <section class="status-card"><h2>Serviço local</h2><div class="status-row"><span>Estado</span><strong id="service" class="status-value">A verificar…</strong></div><div class="status-row"><span>Versão</span><strong id="version" class="status-value">—</strong></div><div class="status-row"><span>Nome público</span><strong id="hostname" class="status-value">—</strong></div></section>
+      <section class="status-card"><h2>Comunicações</h2><div class="status-row"><span>Certificado público</span><strong id="certificate" class="status-value">A verificar…</strong></div><div class="status-row"><span>Gestão central</span><strong id="central" class="status-value">A verificar…</strong></div><div class="status-row"><span>Último heartbeat</span><strong id="heartbeat" class="status-value">—</strong></div></section>
+    </div>
+    <div class="status-actions"><button id="refresh" type="button">Atualizar estado</button><a href="/" class="secondary">Abrir consola do professor</a></div>
+  </main>
+  <script src="/cloud-status.js"></script>
+</body>
+</html>

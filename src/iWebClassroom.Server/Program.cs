@@ -116,6 +116,7 @@ builder.Services.AddSingleton<CloudConfigurationStore>();
 builder.Services.AddSingleton<CloudSyncClient>();
 builder.Services.AddSingleton<CloudSyncService>();
 builder.Services.AddSingleton<CloudTenantClient>();
+builder.Services.AddSingleton<CloudNodeStatusStore>();
 builder.Services.AddSingleton(localLogStore);
 builder.Services.AddSingleton<LocalServerEndpointProvider>();
 builder.Services.AddSingleton<CloudRoomService>();
@@ -138,6 +139,7 @@ builder.Services.AddHttpClient(nameof(PeerCoordinationService))
 builder.Services.AddHostedService<CloudSyncWorker>();
 builder.Services.AddHostedService<CloudDirectorySyncWorker>();
 builder.Services.AddHostedService<CloudRoomHeartbeatWorker>();
+builder.Services.AddHostedService<CloudNodeHeartbeatWorker>();
 builder.Services.AddHostedService<CloudLogUploadWorker>();
 builder.Services.AddHostedService<UsageStatisticsWorker>();
 builder.Services.AddHostedService<PeerCoordinationWorker>();
@@ -232,11 +234,27 @@ if (builder.Configuration.GetValue("Security:RequireHttps", true))
                    !context.Request.Path.StartsWithSegments("/.well-known/acme-challenge"),
         branch => branch.UseHttpsRedirection());
 }
+if (cloudNodeOptions.Enabled)
+{
+    app.Use(async (context, next) =>
+    {
+        if (context.Request.Path.Equals("/admin.html", StringComparison.OrdinalIgnoreCase))
+        {
+            context.Response.Redirect("/cloud-status.html");
+            return;
+        }
+
+        await next();
+    });
+}
 app.UseDefaultFiles();
 app.UseStaticFiles();
 app.UseRateLimiter();
 
-app.MapGet("/health", (IOptions<CloudNodeOptions> cloudNode) => Results.Ok(new
+app.MapGet("/health", (IOptions<CloudNodeOptions> cloudNode, CloudNodeStatusStore centralStatus) =>
+{
+    var central = centralStatus.Snapshot();
+    return Results.Ok(new
 {
     status = "healthy",
     version = Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "0.0.0",
@@ -245,8 +263,15 @@ app.MapGet("/health", (IOptions<CloudNodeOptions> cloudNode) => Results.Ok(new
     publicHostname = cloudNode.Value.Enabled ? cloudNode.Value.PublicHostname : null,
     publicCertificate = cloudNode.Value.Enabled ? publicHttps?.IsAvailable == true : (bool?) null,
     publicCertificateExpiresUtc = cloudNode.Value.Enabled ? publicHttps?.Current?.NotAfter.ToUniversalTime() : null,
-    acmeEnabled = cloudNode.Value.Enabled ? cloudNode.Value.AcmeEnabled : (bool?) null
-}));
+    acmeEnabled = cloudNode.Value.Enabled ? cloudNode.Value.AcmeEnabled : (bool?) null,
+    centralManagementConfigured = cloudNode.Value.Enabled
+        ? !string.IsNullOrWhiteSpace(cloudNode.Value.PublicHostname)
+        : (bool?) null,
+    centralManagementReachable = cloudNode.Value.Enabled ? central.Reachable : (bool?) null,
+    lastCentralContactUtc = cloudNode.Value.Enabled ? central.LastContactUtc : null,
+    centralManagementError = cloudNode.Value.Enabled ? central.Error : null
+    });
+});
 
 if (cloudNodeOptions.Enabled)
 {

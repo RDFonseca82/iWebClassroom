@@ -20,7 +20,7 @@ const translations = {
     confirmDisconnect: "Remover deste servidor a ligação e o token da cloud?", requestFailed: "Não foi possível concluir o pedido.",
     licenseKicker: "LICENÇA", licenseTitle: "Licença atribuída pela gestão central", licenseUnavailable: "Não disponível",
     plan: "Plano", maxDevices: "Máximo de dispositivos", maxClassrooms: "Máximo de salas", leaseExpires: "Licença local válida até",
-    offlineGrace: "Tolerância offline até", licenseReceived: "Recebida em", active: "Ativa", missing: "Em falta",
+    offlineGrace: "Tolerância offline até", licenseReceived: "Recebida em", active: "Ativa", missing: "Em falta", suspended: "Suspensa", payment_overdue: "Pagamento em atraso", paymentDue: "Prazo de pagamento", paymentContact: "Contactar parceiro",
     invalid_credentials: "O utilizador ou a palavra-passe do servidor não estão corretos.", inactive_server: "Este servidor ou a escola não estão ativos no portal.",
     instance_mismatch: "Estas credenciais continuam associadas a outra instalação. No portal central, abra este servidor, escolha «Permitir nova instalação» e tente novamente.", cloud_unavailable: "Não foi possível contactar a gestão central.",
     cloud_request_failed: "A gestão central recusou o pedido.", cloud_configuration_error: "A ligação à gestão central não está corretamente configurada.", invalid_admin_credentials: "O email ou a palavra-passe do administrador não estão corretos.", server_not_connected: "Este servidor ainda não está ligado à gestão central."
@@ -46,7 +46,7 @@ const translations = {
     confirmDisconnect: "Remove the cloud connection and token from this server?", requestFailed: "The request could not be completed.",
     licenseKicker: "LICENSE", licenseTitle: "License assigned by central management", licenseUnavailable: "Not available",
     plan: "Plan", maxDevices: "Maximum devices", maxClassrooms: "Maximum classrooms", leaseExpires: "Local license valid until",
-    offlineGrace: "Offline grace until", licenseReceived: "Received at", active: "Active", missing: "Missing",
+    offlineGrace: "Offline grace until", licenseReceived: "Received at", active: "Active", missing: "Missing", suspended: "Suspended", payment_overdue: "Payment overdue", paymentDue: "Payment deadline", paymentContact: "Contact partner",
     invalid_credentials: "The server username or password is incorrect.", inactive_server: "This server or school is not active in the portal.",
     instance_mismatch: "These credentials are still linked to another installation. In the central portal, open this server, choose “Allow new installation”, and try again.", cloud_unavailable: "Central management could not be reached.",
     cloud_request_failed: "Central management rejected the request.", cloud_configuration_error: "The central management connection is not configured correctly.", invalid_admin_credentials: "The administrator email or password is incorrect.", server_not_connected: "This server is not yet connected to central management."
@@ -72,7 +72,7 @@ const translations = {
     confirmDisconnect: "¿Eliminar de este servidor la conexión y el token de la nube?", requestFailed: "No se pudo completar la solicitud.",
     licenseKicker: "LICENCIA", licenseTitle: "Licencia asignada por la gestión central", licenseUnavailable: "No disponible",
     plan: "Plan", maxDevices: "Máximo de dispositivos", maxClassrooms: "Máximo de aulas", leaseExpires: "Licencia local válida hasta",
-    offlineGrace: "Tolerancia sin conexión hasta", licenseReceived: "Recibida el", active: "Activa", missing: "Ausente",
+    offlineGrace: "Tolerancia sin conexión hasta", licenseReceived: "Recibida el", active: "Activa", missing: "Ausente", suspended: "Suspendida", payment_overdue: "Pago atrasado", paymentDue: "Plazo de pago", paymentContact: "Contactar con el socio",
     invalid_credentials: "El usuario o la contraseña del servidor no son correctos.", inactive_server: "Este servidor o centro no están activos en el portal.",
     instance_mismatch: "Estas credenciales siguen asociadas a otra instalación. En el portal central, abra este servidor, elija «Permitir nueva instalación» y vuelva a intentarlo.", cloud_unavailable: "No se pudo contactar con la gestión central.",
     cloud_request_failed: "La gestión central rechazó la solicitud.", cloud_configuration_error: "La conexión con la gestión central no está configurada correctamente.", invalid_admin_credentials: "El correo o la contraseña del administrador no son correctos.", server_not_connected: "Este servidor todavía no está conectado con la gestión central."
@@ -186,7 +186,11 @@ function render(model) {
     [t("maxClassrooms"), licensePayload.limits?.max_classrooms ?? "—"],
     [t("leaseExpires"), formatDate(licensePayload.lease_expires_at)],
     [t("offlineGrace"), formatDate(licensePayload.offline_grace_until)],
-    [t("licenseReceived"), formatDate(licenseState.receivedAtUtc)]
+    [t("licenseReceived"), formatDate(licenseState.receivedAtUtc)],
+    ...(licensePayload.payment ? [
+      [t("paymentDue"), formatDate(licensePayload.payment.due_at)],
+      [t("paymentContact"), [licensePayload.payment.contact_name, licensePayload.payment.contact_email].filter(Boolean).join(" · ") || "—"]
+    ] : [])
   ] : [[t("licenseUnavailable"), "—"]];
   document.querySelector("#license-details").innerHTML = licenseRows.map(([label, value]) =>
     `<div><span>${escapeHtml(label)}</span><strong>${escapeHtml(String(value))}</strong></div>`).join("");

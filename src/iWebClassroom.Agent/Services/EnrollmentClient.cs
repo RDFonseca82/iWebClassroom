@@ -1,6 +1,7 @@
 using System.Net.Http.Json;
 using System.Net.Http.Headers;
 using System.Globalization;
+using System.Text.Json;
 using IWebClassroom.Agent.Configuration;
 using IWebClassroom.Agent.Localization;
 using IWebClassroom.Contracts;
@@ -22,14 +23,57 @@ public sealed class EnrollmentClient
         bool isCloud,
         CancellationToken cancellationToken)
     {
+        if (isCloud && string.IsNullOrWhiteSpace(schoolIdentifier))
+        {
+            throw new InvalidOperationException(AgentStrings.SchoolIdentifierRequired);
+        }
+
         serverUri = await _trustBootstrapper.EnsureTrustedAsync(serverUri, enrollmentCode, cancellationToken);
         using var client = new HttpClient { BaseAddress = serverUri, Timeout = TimeSpan.FromSeconds(20) };
         client.DefaultRequestHeaders.AcceptLanguage.Add(new StringWithQualityHeaderValue(CultureInfo.CurrentUICulture.Name));
+        if (!isCloud)
+        {
+            try
+            {
+                using var health = await client.GetAsync("/health", cancellationToken);
+                if (health.IsSuccessStatusCode)
+                {
+                    using var document = JsonDocument.Parse(await health.Content.ReadAsStreamAsync(cancellationToken));
+                    if (document.RootElement.TryGetProperty("mode", out var mode) &&
+                        string.Equals(mode.GetString(), "cloud", StringComparison.OrdinalIgnoreCase))
+                    {
+                        throw new InvalidOperationException(AgentStrings.CloudAgentRequired);
+                    }
+                }
+            }
+            catch (JsonException)
+            {
+                // Continue with the normal enrollment request when an older server
+                // does not expose a JSON health payload.
+            }
+            catch (HttpRequestException)
+            {
+                // Continue with the normal enrollment request; the server may be
+                // using an older health endpoint or a transient network path.
+            }
+        }
         var request = new EnrollmentRequest(
             MachineIdentity.Get(), displayName, role, classroomId, enrollmentCode, isShared, schoolIdentifier);
         using var response = await client.PostAsJsonAsync("/api/v1/enrollment", request, cancellationToken);
         if (!response.IsSuccessStatusCode)
         {
+            var problemCode = await ReadProblemCodeAsync(response, cancellationToken);
+            if (problemCode is not null)
+            {
+                throw new InvalidOperationException(problemCode switch
+                {
+                    "school_not_authorized" => AgentStrings.SchoolNotAuthorized,
+                    "device_limit_reached" => AgentStrings.DeviceLimitReached,
+                    "school_validation_unavailable" => AgentStrings.SchoolValidationUnavailable,
+                    _ => AgentStrings.Format(nameof(AgentStrings.EnrollmentFailed), problemCode)
+                });
+            }
+
             throw new InvalidOperationException(response.StatusCode switch
             {
                 System.Net.HttpStatusCode.Unauthorized => AgentStrings.EnrollmentInvalid,
@@ -50,6 +94,21 @@ public sealed class EnrollmentClient
             isShared,
             schoolIdentifier,
             isCloud);
+    }
+
+    private static async Task<string?> ReadProblemCodeAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(await response.Content.ReadAsStreamAsync(cancellationToken));
+            return document.RootElement.TryGetProperty("code", out var code) && code.ValueKind == JsonValueKind.String
+                ? code.GetString()
+                : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     public async Task<AgentSummary> GetProfileAsync(AgentSettings settings, CancellationToken cancellationToken)
