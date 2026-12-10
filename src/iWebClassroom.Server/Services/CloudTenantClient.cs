@@ -1,4 +1,5 @@
 using System.Net.Http.Json;
+using System.Reflection;
 using System.Text.Json.Serialization;
 using IWebClassroom.Server.Configuration;
 using Microsoft.Extensions.Options;
@@ -10,6 +11,19 @@ public sealed class CloudTenantClient(
     IOptions<CloudSyncOptions> cloud,
     IOptions<CloudNodeOptions> node)
 {
+    public async Task SendHeartbeatAsync(CancellationToken cancellationToken)
+    {
+        using var response = await Client().PostAsJsonAsync(
+            "/api/v1/cloud-node/heartbeat",
+            new
+            {
+                node_hostname = NodeHostname(),
+                version = Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "0.0.0"
+            },
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+    }
+
     public async Task<CloudTenantIdentity?> ResolveSchoolAsync(string identifier, CancellationToken cancellationToken)
     {
         var normalized = NormalizeIdentifier(identifier);

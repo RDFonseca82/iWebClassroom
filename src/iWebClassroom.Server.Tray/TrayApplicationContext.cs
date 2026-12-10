@@ -28,7 +28,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         var menu = new ContextMenuStrip();
         menu.Items.Add(Item(cloudMode
             ? Text("Abrir estado do servidor Cloud", "Open Cloud Server status", "Abrir estado del servidor Cloud")
-            : Text("Abrir administração local", "Open local administration", "Abrir administración local"), (_, _) => Open(cloudMode ? "/health" : "/admin.html"), true));
+            : Text("Abrir administração local", "Open local administration", "Abrir administración local"), (_, _) => Open(cloudMode ? "/cloud-status.html" : "/admin.html"), true));
         menu.Items.Add(Item(Text("Abrir consola do professor", "Open teacher console", "Abrir consola del profesor"), (_, _) => Open("/")));
         menu.Items.Add(new ToolStripSeparator());
         _statusItem = Item(Text("Estado: a verificar…", "Status: checking…", "Estado: comprobando…"), null);
@@ -50,7 +50,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             ContextMenuStrip = menu,
             Visible = true
         };
-        _notifyIcon.DoubleClick += (_, _) => Open("/admin.html");
+        _notifyIcon.DoubleClick += (_, _) => Open(_cloudMode ? "/cloud-status.html" : "/admin.html");
 
         var handler = new HttpClientHandler
         {
@@ -76,6 +76,10 @@ internal sealed class TrayApplicationContext : ApplicationContext
                 ? Text(" · certificado local", " · local certificate", " · certificado local")
                 : string.Empty;
             _notifyIcon.Text = $"{(_cloudMode ? "iWebClassroom Cloud" : "iWebClassroom Server")} · {Text("online", "online", "online")}{certificateState}";
+            if (_cloudMode && health?.CentralManagementReachable != true)
+            {
+                _statusItem.Text = Text("Estado: online · gestão central sem contacto", "Status: online · central management unavailable", "Estado: online · gestión central sin contacto");
+            }
         }
         catch
         {
@@ -194,5 +198,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         DateTimeOffset Utc,
         string? Mode = null,
         string? PublicHostname = null,
-        bool? PublicCertificate = null);
+        bool? PublicCertificate = null,
+        bool? CentralManagementReachable = null,
+        DateTimeOffset? LastCentralContactUtc = null);
 }
