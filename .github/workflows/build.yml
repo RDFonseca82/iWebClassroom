@@ -2,7 +2,9 @@ name: build
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
+      - 'codex/**'
     tags: ['v*']
   pull_request:
     branches: [main]
@@ -59,7 +61,16 @@ jobs:
             artifacts/*.zip
             artifacts/*.msi
             artifacts/*-stable.json
-            artifacts/private/*.msi
+          retention-days: 30
+
+      - name: Stage private CloudNode installer
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/upload-artifact@v4
+        with:
+          name: iWebClassroom-CloudNode-private-${{ github.ref_name }}
+          path: artifacts/private/iWebClassroom-CloudNode-*-win-x64.msi
+          if-no-files-found: error
+          retention-days: 30
       - name: Publish GitHub release
         if: startsWith(github.ref, 'refs/tags/v')
         shell: pwsh

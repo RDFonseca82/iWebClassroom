@@ -301,6 +301,14 @@ O MSI do servidor instala ainda `iWebClassroom.Server.Tray`, iniciado quando um 
 
 O resultado fica em `artifacts/`, incluindo os MSI, ZIP e manifestos de atualização. Os scripts `install-server.ps1` e `install-agent.ps1` continuam disponíveis como alternativa para instalações a partir dos ZIP.
 
+O fluxo oficial é criar uma tag `vX.Y.Z` e enviá-la para o GitHub. A Action `build` compila, valida e publica automaticamente no GitHub os pacotes públicos (Server, Agent e CloudAgent) e os manifestos. O MSI `CloudNode` é privado e não é publicado na release pública. Numa compilação local, copie-o diretamente para a pasta privada do portal com `-CloudServerPortalDirectory` (ou com a variável de ambiente `PLATFORM_CLOUD_SERVER_RELEASE_DIRECTORY`):
+
+```powershell
+./scripts/build-release.ps1 -Version 1.0.0 -CloudServerPortalDirectory "C:\caminho\para\storage\app\private\iwebclassroom\cloud-server"
+```
+
+Nas GitHub Actions, o mesmo MSI fica disponível no artefacto `iWebClassroom-CloudNode-private-vX.Y.Z`. Descarregue esse artefacto e coloque-o na pasta configurada em `PLATFORM_CLOUD_SERVER_RELEASE_DIRECTORY` do portal. O portal seleciona automaticamente a maior versão pelo nome `iWebClassroom-CloudNode-X.Y.Z-win-x64.msi` e calcula o SHA-256 antes de disponibilizar o download autenticado.
+
 Para assinar os MSI com um certificado já instalado no armazém do Windows:
 
 ```powershell

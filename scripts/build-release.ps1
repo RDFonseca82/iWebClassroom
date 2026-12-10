@@ -9,6 +9,11 @@ param(
 
     [string]$SigningCertificateThumbprint = '',
 
+    # Optional local staging directory used by the Laravel portal for the
+    # platform-only CloudNode installer. This installer must never be added to
+    # the public GitHub release.
+    [string]$CloudServerPortalDirectory = '',
+
     [switch]$SkipMsiValidation
 )
 
@@ -155,6 +160,22 @@ if (-not [string]::IsNullOrWhiteSpace($SigningCertificateThumbprint)) {
         $signature = Set-AuthenticodeSignature -FilePath $installer -Certificate $certificate -TimestampServer 'http://timestamp.digicert.com' -HashAlgorithm SHA256
         if ($signature.Status -ne 'Valid') { throw "Failed to sign ${installer}: $($signature.StatusMessage)" }
     }
+}
+
+# Only stage the private installer after MSI validation and optional signing
+# have succeeded. A failed build must never replace a working portal package.
+if ([string]::IsNullOrWhiteSpace($CloudServerPortalDirectory)) {
+    $CloudServerPortalDirectory = [Environment]::GetEnvironmentVariable('PLATFORM_CLOUD_SERVER_RELEASE_DIRECTORY')
+}
+
+if (-not [string]::IsNullOrWhiteSpace($CloudServerPortalDirectory)) {
+    $portalDirectory = [IO.Path]::GetFullPath($CloudServerPortalDirectory)
+    New-Item -ItemType Directory -Path $portalDirectory -Force | Out-Null
+    $portalInstaller = Join-Path $portalDirectory (Split-Path -Leaf $cloudServerInstaller)
+    Copy-Item -LiteralPath $cloudServerInstaller -Destination $portalInstaller -Force
+    $portalHash = (Get-FileHash -LiteralPath $portalInstaller -Algorithm SHA256).Hash
+    Write-Host "CloudNode copied to portal staging: $portalInstaller"
+    Write-Host "CloudNode SHA256: $portalHash"
 }
 
 $publishedAt = [DateTimeOffset]::UtcNow.ToString('o')
