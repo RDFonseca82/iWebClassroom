@@ -8,11 +8,13 @@ public sealed class PublicHttpsCertificateProvider : IDisposable
 {
     private readonly object _gate = new();
     private readonly CloudNodeOptions _options;
+    private string? _preferredThumbprint;
     private X509Certificate2? _certificate;
 
     public PublicHttpsCertificateProvider(IOptions<CloudNodeOptions> options)
     {
         _options = options.Value;
+        _preferredThumbprint = NormalizeThumbprint(_options.CertificateThumbprint);
         _certificate = Load();
     }
 
@@ -23,10 +25,15 @@ public sealed class PublicHttpsCertificateProvider : IDisposable
 
     public bool IsAvailable => Current is not null;
 
-    public bool RefreshIfRequired()
+    public bool RefreshIfRequired(string? preferredThumbprint = null)
     {
         lock (_gate)
         {
+            if (!string.IsNullOrWhiteSpace(preferredThumbprint))
+            {
+                _preferredThumbprint = NormalizeThumbprint(preferredThumbprint);
+            }
+
             var replacement = Load();
             if (replacement is null)
             {
@@ -64,10 +71,9 @@ public sealed class PublicHttpsCertificateProvider : IDisposable
         var candidates = store.Certificates
             .OfType<X509Certificate2>()
             .Where(item => item.HasPrivateKey && item.NotBefore.ToUniversalTime() <= now && item.NotAfter.ToUniversalTime() > now.AddDays(1));
-        if (!string.IsNullOrWhiteSpace(_options.CertificateThumbprint))
+        if (!string.IsNullOrWhiteSpace(_preferredThumbprint))
         {
-            var normalized = _options.CertificateThumbprint.Replace(" ", string.Empty, StringComparison.Ordinal);
-            candidates = candidates.Where(item => string.Equals(item.Thumbprint, normalized, StringComparison.OrdinalIgnoreCase));
+            candidates = candidates.Where(item => string.Equals(item.Thumbprint, _preferredThumbprint, StringComparison.OrdinalIgnoreCase));
         }
         else if (!string.IsNullOrWhiteSpace(_options.PublicHostname))
         {
@@ -80,6 +86,11 @@ public sealed class PublicHttpsCertificateProvider : IDisposable
         var selected = candidates.OrderByDescending(item => item.NotAfter).FirstOrDefault();
         return selected is null ? null : new X509Certificate2(selected);
     }
+
+    private static string? NormalizeThumbprint(string? thumbprint) =>
+        string.IsNullOrWhiteSpace(thumbprint)
+            ? null
+            : thumbprint.Replace(" ", string.Empty, StringComparison.Ordinal);
 
     public void Dispose()
     {
