@@ -122,4 +122,5 @@ public sealed record CloudTenantIdentity(
     [property: JsonPropertyName("school_id")] Guid SchoolId,
     [property: JsonPropertyName("school_identifier")] string SchoolIdentifier,
     [property: JsonPropertyName("school_name")] string SchoolName,
-    [property: JsonPropertyName("max_devices")] int? MaxDevices);
+    [property: JsonPropertyName("max_devices")] int? MaxDevices,
+    [property: JsonPropertyName("android_agents_allowed")] bool AndroidAgentsAllowed = false);

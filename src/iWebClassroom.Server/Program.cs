@@ -444,6 +444,15 @@ app.MapPost("/api/v1/enrollment", async (
         {
             return Results.Json(new { code = "school_not_authorized" }, statusCode: StatusCodes.Status403Forbidden);
         }
+        var tenantPlatform = DevicePlatforms.Normalize(request.ClientPlatform);
+        if (tenantPlatform == DevicePlatforms.Android && !tenant.AndroidAgentsAllowed)
+        {
+            return DevicePlatformLicenseProblem(httpRequest, new DevicePlatformLicenseDecision(
+                false,
+                DevicePlatforms.Android,
+                LicenseModules.AndroidAgents,
+                "device_platform_not_licensed"));
+        }
         var tenantAgents = agentRegistry.List(tenant.SchoolId);
         var machineAlreadyRegistered = tenantAgents.Any(agent =>
             string.Equals(agent.MachineId, request.MachineId, StringComparison.OrdinalIgnoreCase));
@@ -465,10 +474,13 @@ app.MapPost("/api/v1/enrollment", async (
         return Results.ValidationProblem(errors);
     }
 
-    var platformLicense = agentRegistry.EvaluateDevicePlatform(normalizedRequest.ClientPlatform);
-    if (!platformLicense.Allowed)
+    if (!cloudNode.Value.Enabled)
     {
-        return DevicePlatformLicenseProblem(httpRequest, platformLicense);
+        var platformLicense = agentRegistry.EvaluateDevicePlatform(normalizedRequest.ClientPlatform);
+        if (!platformLicense.Allowed)
+        {
+            return DevicePlatformLicenseProblem(httpRequest, platformLicense);
+        }
     }
 
     var response = await agentRegistry.EnrollAsync(normalizedRequest, cancellationToken);

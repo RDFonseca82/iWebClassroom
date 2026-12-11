@@ -94,14 +94,16 @@ class AgentService : Service() {
     }
 
     private fun createConnection(configuration: AgentConfiguration): HubConnection {
-        val tls = CertificateTrust.create(configuration.certificate)
-        return HubConnectionBuilder.create(configuration.serverUrl + "/hubs/classroom")
+        val builder = HubConnectionBuilder.create(configuration.serverUrl + "/hubs/classroom")
             .withHeader("X-Agent-Id", configuration.agentId)
             .withHeader("X-Agent-Token", configuration.agentToken)
-            .setHttpClientBuilderCallback { builder ->
-                builder.sslSocketFactory(tls.socketFactory, tls.trustManager)
+        configuration.certificate?.let { certificate ->
+            val tls = CertificateTrust.create(certificate)
+            builder.setHttpClientBuilderCallback { http ->
+                http.sslSocketFactory(tls.socketFactory, tls.trustManager)
             }
-            .build()
+        }
+        return builder.build()
     }
 
     private fun configureHandlers(hub: HubConnection) {

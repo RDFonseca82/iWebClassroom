@@ -18,10 +18,11 @@ class AgentApi {
 
     suspend fun enroll(
         serverInput: String,
-        certificate: ByteArray,
-        request: EnrollmentRequest
+        certificate: ByteArray?,
+        request: EnrollmentRequest,
+        cloudMode: Boolean
     ): Pair<String, EnrollmentResponse> = withContext(Dispatchers.IO) {
-        val serverUrl = normalizeServerUrl(serverInput)
+        val serverUrl = normalizeServerUrl(serverInput, cloudMode)
         val client = client(certificate)
         val httpRequest = Request.Builder()
             .url("$serverUrl/api/v1/enrollment")
@@ -53,7 +54,10 @@ class AgentApi {
             .header("X-Agent-Token", configuration.agentToken)
             .header("Accept-Language", "pt-PT")
 
-    fun client(certificate: ByteArray): OkHttpClient {
+    fun client(certificate: ByteArray?): OkHttpClient {
+        if (certificate == null) {
+            return OkHttpClient.Builder().build()
+        }
         val tls = CertificateTrust.create(certificate)
         return OkHttpClient.Builder()
             .sslSocketFactory(tls.socketFactory, tls.trustManager)
@@ -63,15 +67,21 @@ class AgentApi {
     companion object {
         val JSON = "application/json; charset=utf-8".toMediaType()
 
-        fun normalizeServerUrl(value: String): String {
+        fun normalizeServerUrl(value: String, cloudMode: Boolean = false): String {
             val prepared = value.trim().trimEnd('/').let {
                 if (it.contains("://")) it else "https://$it"
             }
             val uri = URI(prepared)
             require(uri.scheme.equals("https", ignoreCase = true)) { "O servidor tem de utilizar HTTPS." }
             require(!uri.host.isNullOrBlank()) { "Indique o endereço do servidor da escola." }
-            val port = if (uri.port > 0) uri.port else 7443
+            val port = if (uri.port > 0) uri.port else if (cloudMode) 443 else 7443
             return "https://" + uri.host + ":" + port
+        }
+
+        fun normalizeSchoolIdentifier(value: String): String {
+            val normalized = value.trim().filter(Char::isLetterOrDigit).uppercase()
+            require(normalized.length in 4..64) { "Indique um NIF válido para a escola." }
+            return normalized
         }
 
         private fun readError(body: String, status: Int): String =

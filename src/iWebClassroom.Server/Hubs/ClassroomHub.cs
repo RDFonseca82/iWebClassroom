@@ -12,6 +12,7 @@ public sealed class ClassroomHub(
     LessonRegistry lessons,
     StudentScreenStore studentScreens,
     ServerMaintenanceState maintenance,
+    IOptions<CloudNodeOptions> cloudNode,
     IOptionsMonitor<ClassroomOptions> options,
     ILogger<ClassroomHub> logger) : Hub
 {
@@ -29,12 +30,20 @@ public sealed class ClassroomHub(
         var idValue = httpContext?.Request.Headers[HubProtocol.AgentIdHeader].ToString();
         var token = httpContext?.Request.Headers[HubProtocol.AgentTokenHeader].ToString();
 
-        if (!Guid.TryParse(idValue, out var agentId) || !registry.TryAuthenticate(agentId, token, out var agent) || agent is null)
+        if (!Guid.TryParse(idValue, out var agentId))
         {
             Context.Abort();
             return;
         }
 
+        var authenticated = cloudNode.Value.Enabled
+            ? registry.TryAuthenticate(agentId, token, out var agent)
+            : registry.TryAuthenticateLicensed(agentId, token, out agent);
+        if (!authenticated || agent is null)
+        {
+            Context.Abort();
+            return;
+        }
         if (maintenance.IsUpdateDrain)
         {
             Context.Abort();
