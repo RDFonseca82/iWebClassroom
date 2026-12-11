@@ -29,7 +29,7 @@ public sealed class ClassroomHub(
         var idValue = httpContext?.Request.Headers[HubProtocol.AgentIdHeader].ToString();
         var token = httpContext?.Request.Headers[HubProtocol.AgentTokenHeader].ToString();
 
-        if (!Guid.TryParse(idValue, out var agentId) || !registry.TryAuthenticateLicensed(agentId, token, out var agent) || agent is null)
+        if (!Guid.TryParse(idValue, out var agentId) || !registry.TryAuthenticate(agentId, token, out var agent) || agent is null)
         {
             Context.Abort();
             return;
@@ -200,17 +200,28 @@ public sealed class ClassroomHub(
         }
     }
 
-    public Task PublishStudentThumbnail(byte[] jpegFrame)
+    // Low-bandwidth previews are published continuously while a lesson is active. Unlike
+    // on-demand student viewing, this does not require a short-lived viewing lease.
+    public async Task PublishStudentThumbnail(byte[] jpegFrame)
     {
         if (!registry.TryGetByConnection(Context.ConnectionId, out var agent) || agent is null ||
             agent.Role != AgentRole.Student || !lessons.TryGetForAgent(agent, out var lesson) ||
-            jpegFrame.Length == 0 || jpegFrame.Length > 250_000)
+            !lesson!.MemberAgentIds.Contains(agent.AgentId) ||
+            jpegFrame.Length == 0 || jpegFrame.Length > options.CurrentValue.MaximumFrameBytes)
         {
-            throw new HubException("Only a student in an active lesson can publish a monitor thumbnail.");
+            throw new HubException("Only a student in an active lesson can publish a thumbnail.");
         }
 
-        studentScreens.UpdateThumbnail(lesson!.LessonId, agent.AgentId, jpegFrame);
-        return Task.CompletedTask;
+        var now = Environment.TickCount64;
+        var key = $"thumbnail:{Context.ConnectionId}";
+        var previous = LastFrameTicks.GetOrAdd(key, 0);
+        if (now - previous < Math.Max(500, options.CurrentValue.MinimumFrameIntervalMilliseconds))
+        {
+            return;
+        }
+
+        LastFrameTicks[key] = now;
+        studentScreens.Update(lesson.LessonId, agent.AgentId, jpegFrame);
     }
 
     public static string AgentGroup(Guid agentId) => $"agent:{agentId:N}";

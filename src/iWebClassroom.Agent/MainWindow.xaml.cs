@@ -25,13 +25,13 @@ public partial class MainWindow : Window
     private readonly ApplicationCatalog _applications = new();
     private readonly ScreenCaptureService _screenCapture = new();
     private readonly ScreenCaptureService _studentCapture = new();
+    private readonly ScreenCaptureService _thumbnailCapture = new();
     private readonly UpdateService _updates = new();
     private readonly AgentLogStore _logs = AgentLogStore.Current;
     private readonly AgentUsageStore _usage = new();
     private readonly DispatcherTimer _profileTimer = new() { Interval = TimeSpan.FromSeconds(30) };
     private readonly DispatcherTimer _logUploadTimer = new() { Interval = TimeSpan.FromMinutes(5) };
     private readonly DispatcherTimer _usageTimer = new() { Interval = TimeSpan.FromMinutes(1) };
-    private readonly DispatcherTimer _thumbnailTimer = new() { Interval = TimeSpan.FromSeconds(15) };
     private readonly DispatcherTimer _screenDisplayTimeout = new() { Interval = TimeSpan.FromSeconds(12) };
     private readonly SemaphoreSlim _teacherConsoleInitialization = new(1, 1);
     private readonly SemaphoreSlim _connectionAttempt = new(1, 1);
@@ -49,7 +49,6 @@ public partial class MainWindow : Window
     private CancellationTokenSource? _mediaTransferCts;
     private IReadOnlyCollection<Guid> _shareViewers = [];
     private int _screenFramePending;
-    private int _thumbnailPublishPending;
     private bool _closing;
     private bool _disposed;
     private bool _busy;
@@ -93,7 +92,6 @@ public partial class MainWindow : Window
         _profileTimer.Tick += async (_, _) => await MaintainConnectionAsync();
         _logUploadTimer.Tick += async (_, _) => await UploadBackgroundDataAsync();
         _usageTimer.Tick += async (_, _) => await RecordUsageMinuteAsync();
-        _thumbnailTimer.Tick += async (_, _) => await PublishLessonThumbnailAsync();
     }
 
     internal async Task StartAsync()
@@ -121,7 +119,6 @@ public partial class MainWindow : Window
         _profileTimer.Start();
         _logUploadTimer.Start();
         _usageTimer.Start();
-        _thumbnailTimer.Start();
     }
 
     private void ApplySettingsToForm()
@@ -505,34 +502,6 @@ public partial class MainWindow : Window
             _connection.PublishStudentFrameAsync(frame, recipients, cancellationToken));
     }
 
-    private async Task PublishLessonThumbnailAsync()
-    {
-        if (_closing || !_connection.IsConnected || _settings.Role != AgentRole.Student ||
-            _activeLesson is null || !_activeLesson.MemberAgentIds.Contains(_connectionSettings.AgentId) ||
-            _studentCapture.IsRunning || Interlocked.Exchange(ref _thumbnailPublishPending, 1) == 1)
-        {
-            return;
-        }
-
-        try
-        {
-            var frame = await Dispatcher.InvokeAsync(() => ScreenCaptureService.CaptureThumbnailJpeg());
-            await _connection.PublishStudentThumbnailAsync(frame, CancellationToken.None);
-        }
-        catch (Exception exception)
-        {
-            _logs.Information(
-                "Thumbnail",
-                "The periodic lesson thumbnail could not be published immediately.",
-                exception,
-                "thumbnail_publish_retry");
-        }
-        finally
-        {
-            Interlocked.Exchange(ref _thumbnailPublishPending, 0);
-        }
-    }
-
     private void StartBlackout()
     {
         StopMedia();
@@ -612,18 +581,34 @@ public partial class MainWindow : Window
             }
 
             cancellation.Token.ThrowIfCancellationRequested();
-            MediaDisplayWindow? displayWindow = null;
-            await Dispatcher.InvokeAsync(() =>
+            var isVisual = contentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase) ||
+                           contentType.StartsWith("video/", StringComparison.OrdinalIgnoreCase);
+            if (isVisual)
             {
-                StopBlackout();
-                CloseScreenDisplay();
-                CloseMediaDisplay();
-                _mediaPath = path;
-                displayWindow = new MediaDisplayWindow(path, contentType);
-                _mediaWindow = displayWindow;
-                displayWindow.Show();
-            });
-            await displayWindow!.Ready.WaitAsync(TimeSpan.FromSeconds(15), cancellation.Token);
+                MediaDisplayWindow? displayWindow = null;
+                await Dispatcher.InvokeAsync(() =>
+                {
+                    StopBlackout();
+                    CloseScreenDisplay();
+                    CloseMediaDisplay();
+                    _mediaPath = path;
+                    displayWindow = new MediaDisplayWindow(path, contentType);
+                    _mediaWindow = displayWindow;
+                    displayWindow.Show();
+                });
+                await displayWindow!.Ready.WaitAsync(TimeSpan.FromSeconds(15), cancellation.Token);
+            }
+            else
+            {
+                // Office, PDF and text files are delivered to the agent and opened with the
+                // Windows-associated application instead of being mistaken for a video.
+                await Dispatcher.InvokeAsync(() =>
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                    {
+                        FileName = path,
+                        UseShellExecute = true
+                    }));
+            }
             await TryReportMediaStatusAsync(
                 lessonId, mediaId, "displayed", received, Math.Max(received, total), null, CancellationToken.None);
         }
@@ -913,6 +898,7 @@ public partial class MainWindow : Window
 
     private void SetActiveLesson(LessonSessionSummary lesson, string? studentName = null)
     {
+        var wasEmpty = _activeLesson is null || _activeLesson.LessonId != lesson.LessonId;
         _activeLesson = lesson;
         var participantName = lesson.Participants
             .FirstOrDefault(item => item.AgentId == _connectionSettings.AgentId)?.StudentName;
@@ -931,15 +917,37 @@ public partial class MainWindow : Window
             : _activeStudentName;
         ActiveLessonEndsText.Text = lesson.ExpiresAtUtc.ToLocalTime().ToString("g", System.Globalization.CultureInfo.CurrentCulture);
         UpdateSharedLessonPanels();
+        StartThumbnailCapture();
         if (_settings.Role == AgentRole.Student && _connection.IsConnected)
         {
-            _ = PublishLessonThumbnailAsync();
             _ = RefreshLessonDocumentsAsync(notifyNew: true);
         }
+        if (wasEmpty && _settings.Role == AgentRole.Student)
+        {
+            _ = Dispatcher.BeginInvoke(() => MessageBox.Show(
+                this,
+                AgentStrings.Format(nameof(AgentStrings.LessonStartedMessage), lesson.RoomName, lesson.TeacherDisplayName),
+                AgentStrings.LessonStartedTitle,
+                MessageBoxButton.OK,
+                MessageBoxImage.Information));
+        }
+    }
+
+    private void StartThumbnailCapture()
+    {
+        if (_settings.Role != AgentRole.Student || !_connection.IsConnected || _activeLesson is null)
+        {
+            return;
+        }
+
+        _thumbnailCapture.Start(0,
+            (frame, cancellationToken) => _connection.PublishStudentThumbnailAsync(frame, cancellationToken),
+            maxWidth: 480, maxHeight: 270, quality: 48, intervalMilliseconds: 2000);
     }
 
     private void ClearActiveLesson()
     {
+        _ = _thumbnailCapture.StopAsync();
         _activeLesson = null;
         _activeStudentName = string.Empty;
         RoomCodeText.Clear();
@@ -1512,7 +1520,9 @@ public partial class MainWindow : Window
                 _teacherConsoleHandlersAttached = true;
             }
 
-            var target = new Uri(serverUri, "/?embedded=agent").AbsoluteUri;
+            var target = new Uri(serverUri,
+                $"/?embedded=agent&agentId={Uri.EscapeDataString(_settings.AgentId.ToString())}&agentToken={Uri.EscapeDataString(_settings.AgentToken)}")
+                .AbsoluteUri;
             if (!string.Equals(_teacherConsoleServer, target, StringComparison.OrdinalIgnoreCase))
             {
                 webView.Navigate(target);
@@ -1591,9 +1601,9 @@ public partial class MainWindow : Window
         _profileTimer.Stop();
         _logUploadTimer.Stop();
         _usageTimer.Stop();
-        _thumbnailTimer.Stop();
         await UploadBackgroundDataAsync();
         await _studentCapture.DisposeAsync();
+        await _thumbnailCapture.DisposeAsync();
         await _screenCapture.DisposeAsync();
         await _connection.DisposeAsync();
         _screenWindow?.CloseFromAgent();

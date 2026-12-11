@@ -13,8 +13,22 @@ public sealed class LessonMediaStore
         ["image/png"] = ".png",
         ["image/gif"] = ".gif",
         ["image/bmp"] = ".bmp",
+        ["image/webp"] = ".webp",
+        ["image/tiff"] = ".tif",
         ["video/mp4"] = ".mp4",
-        ["video/x-ms-wmv"] = ".wmv"
+        ["video/x-ms-wmv"] = ".wmv",
+        ["video/webm"] = ".webm",
+        ["video/quicktime"] = ".mov",
+        ["application/pdf"] = ".pdf",
+        ["application/msword"] = ".doc",
+        ["application/vnd.openxmlformats-officedocument.wordprocessingml.document"] = ".docx",
+        ["application/vnd.ms-excel"] = ".xls",
+        ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"] = ".xlsx",
+        ["application/vnd.ms-powerpoint"] = ".ppt",
+        ["application/vnd.openxmlformats-officedocument.presentationml.presentation"] = ".pptx",
+        ["text/plain"] = ".txt",
+        ["application/zip"] = ".zip",
+        ["application/octet-stream"] = ".bin"
     };
 
     private readonly ConcurrentDictionary<Guid, LessonMediaEntry> _entries = new();
@@ -42,9 +56,26 @@ public sealed class LessonMediaStore
         IReadOnlyCollection<Guid> targetAgentIds,
         CancellationToken cancellationToken)
     {
-        if (!AllowedTypes.TryGetValue(contentType, out var extension))
+        contentType = contentType.Trim().ToLowerInvariant();
+        var candidate = Path.GetExtension(fileName).ToLowerInvariant();
+        var allowedExtensions = new HashSet<string>(AllowedTypes.Values, StringComparer.OrdinalIgnoreCase);
+        string extension;
+        if ((contentType is "application/octet-stream" or "" || !AllowedTypes.TryGetValue(contentType, out _)) &&
+            !string.IsNullOrWhiteSpace(candidate) && allowedExtensions.Contains(candidate))
         {
-            throw new InvalidOperationException("Unsupported media type.");
+            extension = candidate;
+        }
+        else if (!AllowedTypes.TryGetValue(contentType, out var mappedExtension))
+        {
+            if (string.IsNullOrWhiteSpace(candidate) || !allowedExtensions.Contains(candidate))
+            {
+                throw new InvalidOperationException("Unsupported file type.");
+            }
+            extension = candidate;
+        }
+        else
+        {
+            extension = mappedExtension ?? candidate;
         }
 
         var id = Guid.NewGuid();

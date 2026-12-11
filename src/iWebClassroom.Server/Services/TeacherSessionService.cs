@@ -47,7 +47,9 @@ public sealed class TeacherSessionService(CloudDirectoryStore directory, IOption
             return false;
         }
 
-        if (!cloudNode.Value.Enabled && !directory.Current.Teachers.Any(item => item.Id == session.TeacherId))
+        if (!cloudNode.Value.Enabled &&
+            !session.TeacherId.StartsWith("agent:", StringComparison.Ordinal) &&
+            !directory.Current.Teachers.Any(item => item.Id == session.TeacherId))
         {
             _sessions.TryRemove(token, out _);
             return false;
