@@ -494,10 +494,13 @@ app.MapGet("/api/v1/agent/profile", (HttpRequest request, AgentRegistry agentReg
         return Results.Unauthorized();
     }
 
+    if (agent.SchoolId is not null)
+    {
+        return Results.Ok(agent);
+    }
+
     var platformLicense = agentRegistry.EvaluateDevicePlatform(agent.ClientPlatform);
-    return platformLicense.Allowed
-        ? Results.Ok(agent)
-        : DevicePlatformLicenseProblem(request, platformLicense);
+    return platformLicense.Allowed ? Results.Ok(agent) : DevicePlatformLicenseProblem(request, platformLicense);
 }).RequireRateLimiting("agent-status");
 
 app.MapPut("/api/v1/agent/capabilities", async (
@@ -512,10 +515,13 @@ app.MapPut("/api/v1/agent/capabilities", async (
         return Results.Unauthorized();
     }
 
-    var platformLicense = agentRegistry.EvaluateDevicePlatform(capabilities.ClientPlatform ?? agent.ClientPlatform);
-    if (!platformLicense.Allowed)
+    if (agent.SchoolId is null)
     {
-        return DevicePlatformLicenseProblem(request, platformLicense);
+        var platformLicense = agentRegistry.EvaluateDevicePlatform(capabilities.ClientPlatform ?? agent.ClientPlatform);
+        if (!platformLicense.Allowed)
+        {
+            return DevicePlatformLicenseProblem(request, platformLicense);
+        }
     }
 
     return await agentRegistry.UpdateCapabilitiesAsync(

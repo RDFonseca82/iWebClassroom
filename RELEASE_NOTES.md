@@ -1,5 +1,7 @@
 ## Novidades
 
+- O agente Android pode agora escolher entre um servidor local e um servidor iWebIT Cloud. No modo Cloud introduz o endereço público e o NIF da escola, usa HTTPS público na porta 443 e fica associado ao tenant correto na consola central.
+- O servidor Cloud valida o NIF, o módulo **Agentes Android** e o limite de dispositivos antes de criar a credencial; os pedidos autenticados seguintes mantêm o isolamento pelo UUID da escola.
 - Primeira versão do agente nativo para tablets Android e Chromebooks, ligada ao mesmo servidor e compatível com aulas mistas Windows, Apple e Android.
 - O agente Android inclui inscrição segura, certificado HTTPS da escola importado, credenciais protegidas pelo Android Keystore, serviço persistente, mensagens, blackout, receção do ecrã do professor e acesso ao painel do professor.
 - O APK Android é assinado com uma chave permanente e publicado na mesma release GitHub dos instaladores Windows.

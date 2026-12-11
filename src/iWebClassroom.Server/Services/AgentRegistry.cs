@@ -112,7 +112,7 @@ public sealed class AgentRegistry(
     public bool TryAuthenticateLicensed(Guid agentId, string? token, out AgentSummary? agent) =>
         TryAuthenticate(agentId, token, out agent) &&
         agent is not null &&
-        licenseStore.EvaluateDevicePlatform(agent.ClientPlatform).Allowed;
+        (agent.SchoolId is not null || licenseStore.EvaluateDevicePlatform(agent.ClientPlatform).Allowed);
 
     public DevicePlatformLicenseDecision EvaluateDevicePlatform(string? platform) =>
         licenseStore.EvaluateDevicePlatform(platform);
@@ -193,7 +193,8 @@ public sealed class AgentRegistry(
         var normalizedPlatform = string.IsNullOrWhiteSpace(clientPlatform)
             ? agent.ClientPlatform
             : DevicePlatforms.Normalize(clientPlatform);
-        if (normalizedPlatform is null || !licenseStore.EvaluateDevicePlatform(normalizedPlatform).Allowed)
+        if (normalizedPlatform is null ||
+            agent.SchoolId is null && !licenseStore.EvaluateDevicePlatform(normalizedPlatform).Allowed)
         {
             return false;
         }
