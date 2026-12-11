@@ -805,7 +805,6 @@ public partial class MainWindow : Window
         if (wasEmpty && _settings.Role == AgentRole.Student)
         {
             _ = Dispatcher.BeginInvoke(() => MessageBox.Show(
-                this,
                 AgentStrings.Format(nameof(AgentStrings.LessonStartedMessage), lesson.RoomName, lesson.TeacherDisplayName),
                 AgentStrings.LessonStartedTitle,
                 MessageBoxButton.OK,
