@@ -19,7 +19,8 @@ Este repositório contém um MVP funcional com:
 - espelhamento de um monitor escolhido pelo professor para todos ou apenas para os alunos selecionados;
 - visualização temporária do ecrã de um aluno escolhido, sem gravação no servidor;
 - partilha do ecrã de um aluno escolhido com todos ou apenas com os computadores selecionados;
-- apresentação de imagens ou vídeos em ecrã inteiro nos computadores escolhidos, com progresso de envio e confirmação por computador;
+- apresentação de imagens, vídeos, PDF e documentos Office/texto nos computadores escolhidos, com progresso de envio e confirmação por computador;
+- miniaturas periódicas dos ecrãs dos alunos durante a aula, com baixa largura de banda e indicação explícita de “Sem aula iniciada” antes do início;
 - aviso de fim de aula e prolongamento imediato em 15, 30 ou 60 minutos;
 - registo de auditoria dos comandos, sem guardar o conteúdo das mensagens;
 - atualização do agente e atualização coordenada dos servidores por pacote MSI assinado, SHA-256, certificado Authenticode e aprovação explícita da escola;
@@ -81,7 +82,7 @@ Um cursor durável percorre os registos locais e envia até 250 erros ou avisos 
 
 Nas salas fixas, o administrador cria a sala no portal cloud e associa-a a um servidor local. Os agentes fixos usam o código dessa sala e ligam-se sempre à mesma sala. Só pode existir um professor ativo por sala e cada professor só pode dirigir uma aula de cada vez.
 
-O espelhamento adaptado à rede local usa JPEG com resolução máxima de 1024 × 720, qualidade 44 e um intervalo mínimo de aproximadamente 170 ms. Frames idênticos são suprimidos, exceto um frame de manutenção a cada cinco segundos que permite distinguir um ecrã intencionalmente estático de uma transmissão interrompida. O agente descarta frames de apresentação atrasados, privilegiando fluidez em vez de qualidade fotográfica. É adequado para demonstrações de aplicações e explicações; WebRTC continuará a ser necessário para vídeo fluido com áudio.
+O espelhamento adaptado à rede local usa JPEG com resolução máxima de 1024 × 720, qualidade 44 e um intervalo mínimo de aproximadamente 170 ms. Frames idênticos são suprimidos, exceto um frame de manutenção a cada cinco segundos que permite distinguir um ecrã intencionalmente estático de uma transmissão interrompida. O envio SignalR é não bloqueante: o agente não espera uma confirmação de aplicação para capturar o frame seguinte e descarta frames atrasados, reduzindo a latência ao iniciar e parar. A qualidade visual mantém-se inalterada; WebRTC continuará a ser necessário para vídeo fluido com áudio. Durante uma aula, cada agente envia também uma miniatura de 480 × 270 a cada dois segundos, exclusivamente para a consola do professor.
 
 O professor escolhe o monitor a partilhar e os destinatários. A visualização do ecrã de um aluno só começa após uma ação explícita do professor, termina ao fechar a janela e é autorizada apenas dentro da aula ativa. O servidor mantém somente o último frame em memória durante cinco segundos; não cria gravações nem envia estas imagens para a cloud. Ao parar o espelhamento, o próprio servidor ordena imediatamente o fecho a todos os alunos, sem depender da confirmação do agente do professor. Como segurança adicional, uma janela de espelhamento no aluno fecha-se após 12 segundos sem receber frames e volta a abrir apenas se a transmissão regressar.
 

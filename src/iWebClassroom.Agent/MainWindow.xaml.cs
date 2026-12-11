@@ -25,6 +25,7 @@ public partial class MainWindow : Window
     private readonly ApplicationCatalog _applications = new();
     private readonly ScreenCaptureService _screenCapture = new();
     private readonly ScreenCaptureService _studentCapture = new();
+    private readonly ScreenCaptureService _thumbnailCapture = new();
     private readonly UpdateService _updates = new();
     private readonly AgentLogStore _logs = AgentLogStore.Current;
     private readonly AgentUsageStore _usage = new();
@@ -594,15 +595,31 @@ public partial class MainWindow : Window
             }
 
             cancellation.Token.ThrowIfCancellationRequested();
-            await Dispatcher.InvokeAsync(() =>
+            var isVisual = contentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase) ||
+                           contentType.StartsWith("video/", StringComparison.OrdinalIgnoreCase);
+            if (isVisual)
             {
-                StopBlackout();
-                CloseScreenDisplay();
-                CloseMediaDisplay();
-                _mediaPath = path;
-                _mediaWindow = new MediaDisplayWindow(path, contentType);
-                _mediaWindow.Show();
-            });
+                await Dispatcher.InvokeAsync(() =>
+                {
+                    StopBlackout();
+                    CloseScreenDisplay();
+                    CloseMediaDisplay();
+                    _mediaPath = path;
+                    _mediaWindow = new MediaDisplayWindow(path, contentType);
+                    _mediaWindow.Show();
+                });
+            }
+            else
+            {
+                // Office, PDF and text files are delivered to the agent and opened with the
+                // Windows-associated application instead of being mistaken for a video.
+                await Dispatcher.InvokeAsync(() =>
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                    {
+                        FileName = path,
+                        UseShellExecute = true
+                    }));
+            }
             await TryReportMediaStatusAsync(
                 lessonId, mediaId, "displayed", received, Math.Max(received, total), null, CancellationToken.None);
         }
@@ -752,11 +769,12 @@ public partial class MainWindow : Window
             return;
         }
 
-        var sharedStudent = _settings.IsShared && _settings.Role == AgentRole.Student;
+        var student = _settings.Role == AgentRole.Student;
+        var sharedStudent = _settings.IsShared && student;
         SharedRoomsPanel.Visibility = sharedStudent && _activeLesson is null && _connection.IsConnected
             ? Visibility.Visible
             : Visibility.Collapsed;
-        ActiveLessonPanel.Visibility = sharedStudent && _activeLesson is not null
+        ActiveLessonPanel.Visibility = student && _activeLesson is not null
             ? Visibility.Visible
             : Visibility.Collapsed;
         UpdateActiveLessonConnectionState();
@@ -764,6 +782,7 @@ public partial class MainWindow : Window
 
     private void SetActiveLesson(LessonSessionSummary lesson, string? studentName = null)
     {
+        var wasEmpty = _activeLesson is null || _activeLesson.LessonId != lesson.LessonId;
         _activeLesson = lesson;
         var participantName = lesson.Participants
             .FirstOrDefault(item => item.AgentId == _connectionSettings.AgentId)?.StudentName;
@@ -782,10 +801,33 @@ public partial class MainWindow : Window
             : _activeStudentName;
         ActiveLessonEndsText.Text = lesson.ExpiresAtUtc.ToLocalTime().ToString("g", System.Globalization.CultureInfo.CurrentCulture);
         UpdateSharedLessonPanels();
+        StartThumbnailCapture();
+        if (wasEmpty && _settings.Role == AgentRole.Student)
+        {
+            _ = Dispatcher.BeginInvoke(() => MessageBox.Show(
+                this,
+                AgentStrings.Format(nameof(AgentStrings.LessonStartedMessage), lesson.RoomName, lesson.TeacherDisplayName),
+                AgentStrings.LessonStartedTitle,
+                MessageBoxButton.OK,
+                MessageBoxImage.Information));
+        }
+    }
+
+    private void StartThumbnailCapture()
+    {
+        if (_settings.Role != AgentRole.Student || !_connection.IsConnected || _activeLesson is null)
+        {
+            return;
+        }
+
+        _thumbnailCapture.Start(0,
+            (frame, cancellationToken) => _connection.PublishStudentThumbnailAsync(frame, cancellationToken),
+            maxWidth: 480, maxHeight: 270, quality: 48, intervalMilliseconds: 2000);
     }
 
     private void ClearActiveLesson()
     {
+        _ = _thumbnailCapture.StopAsync();
         _activeLesson = null;
         _activeStudentName = string.Empty;
         RoomCodeText.Clear();
@@ -810,7 +852,7 @@ public partial class MainWindow : Window
 
     private async Task RefreshActiveLessonAsync()
     {
-        if (!_settings.IsShared || _settings.Role != AgentRole.Student ||
+        if (_settings.Role != AgentRole.Student ||
             _connectionSettings.AgentId == Guid.Empty || string.IsNullOrWhiteSpace(_connectionSettings.AgentToken))
         {
             return;
@@ -1165,7 +1207,9 @@ public partial class MainWindow : Window
                 _teacherConsoleHandlersAttached = true;
             }
 
-            var target = new Uri(serverUri, "/?embedded=agent").AbsoluteUri;
+            var target = new Uri(serverUri,
+                $"/?embedded=agent&agentId={Uri.EscapeDataString(_settings.AgentId.ToString())}&agentToken={Uri.EscapeDataString(_settings.AgentToken)}")
+                .AbsoluteUri;
             if (!string.Equals(_teacherConsoleServer, target, StringComparison.OrdinalIgnoreCase))
             {
                 webView.Navigate(target);
@@ -1246,6 +1290,7 @@ public partial class MainWindow : Window
         _usageTimer.Stop();
         await UploadBackgroundDataAsync();
         await _studentCapture.DisposeAsync();
+        await _thumbnailCapture.DisposeAsync();
         await _screenCapture.DisposeAsync();
         await _connection.DisposeAsync();
         _screenWindow?.CloseFromAgent();

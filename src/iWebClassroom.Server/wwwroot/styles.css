@@ -112,6 +112,8 @@ button.text-button { min-height: 0; padding: 5px; color: var(--blue); background
 .devices-card, .actions-card, .admin-section { padding: 26px; }
 .selection-tools { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 13px; }
 .agent-list { display: grid; grid-template-columns: repeat(auto-fill,minmax(230px,1fr)); gap: 12px; margin-top: 20px; }
+.agent-thumbnail { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 10px; background: #e9eef7; margin: 4px 0 8px; }
+.agent-thumbnail-empty { display: flex; align-items: center; justify-content: center; width: 100%; aspect-ratio: 16 / 9; border-radius: 10px; background: #eef2f8; color: #64748b; font-size: .82rem; margin: 4px 0 8px; text-align: center; padding: 8px; }
 .agent { display: flex; align-items: center; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 13px; cursor: pointer; transition: .18s ease; }
 .agent:hover { border-color: #bfd0e8; transform: translateY(-1px); }
 .agent:has(input:checked) { background: #edf3ff; border-color: var(--blue); }

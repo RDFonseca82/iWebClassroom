@@ -200,6 +200,30 @@ public sealed class ClassroomHub(
         }
     }
 
+    // Low-bandwidth previews are published continuously while a lesson is active. Unlike
+    // on-demand student viewing, this does not require a short-lived viewing lease.
+    public async Task PublishStudentThumbnail(byte[] jpegFrame)
+    {
+        if (!registry.TryGetByConnection(Context.ConnectionId, out var agent) || agent is null ||
+            agent.Role != AgentRole.Student || !lessons.TryGetForAgent(agent, out var lesson) ||
+            !lesson!.MemberAgentIds.Contains(agent.AgentId) ||
+            jpegFrame.Length == 0 || jpegFrame.Length > options.CurrentValue.MaximumFrameBytes)
+        {
+            throw new HubException("Only a student in an active lesson can publish a thumbnail.");
+        }
+
+        var now = Environment.TickCount64;
+        var key = $"thumbnail:{Context.ConnectionId}";
+        var previous = LastFrameTicks.GetOrAdd(key, 0);
+        if (now - previous < Math.Max(500, options.CurrentValue.MinimumFrameIntervalMilliseconds))
+        {
+            return;
+        }
+
+        LastFrameTicks[key] = now;
+        studentScreens.Update(lesson.LessonId, agent.AgentId, jpegFrame);
+    }
+
     public static string AgentGroup(Guid agentId) => $"agent:{agentId:N}";
 
     public static string LessonGroup(Guid lessonId) => $"lesson:{lessonId:N}";

@@ -10,8 +10,8 @@ const translations = {
     noRooms: "Ainda não existem salas configuradas.", noTeachers: "O administrador ainda não definiu um computador de professor para esta sala.", noSharedTeachers: "Não existem computadores partilhados online disponíveis.", noAgents: "Ainda não existem computadores de aluno nesta sala.",
     selectComputer: "Selecione pelo menos um computador online.", actionSent: "Ação enviada com sucesso.", writeMessage: "Escreva uma mensagem.", selectTeacher: "Selecione o computador que está a usar.",
     startFirst: "Inicie a aula para controlar os computadores desta sala.", lessonReady: "Sala pronta. Confirme o computador do professor e inicie a aula.",
-    lessonActive: "Aula ativa em {room} · {online}/{total} computadores online · termina às {time}", lessonStarted: "A aula foi iniciada e os computadores foram associados automaticamente.",
-    lessonEnded: "A aula terminou.", confirmEnd: "Terminar esta aula e desligar os computadores da sessão?", serverAvailable: "Servidor disponível", serverUnavailable: "Servidor indisponível", enterRoomName: "Indique um nome para a sala temporária.", temporaryPin: "Código da sala: {pin}", teacherWelcome: "Sessão de {name}. Escolha uma sala fixa ou crie uma sala temporária.", lessonEnding: "A aula termina dentro de {minutes} minutos.", extendLesson: "Prolongar aula", extended: "A aula foi prolongada.", selectOneStudent: "Selecione apenas um aluno online.", selectMedia: "Selecione uma imagem ou vídeo até 100 MB.", mediaPreparing: "A preparar o envio…", mediaUploading: "A enviar para o servidor: {percent}%", mediaDistributing: "A distribuir: {displayed}/{total} apresentados · {downloading} a descarregar · {failed} falharam", mediaComplete: "Ficheiro apresentado em {displayed} de {total} computadores.", mediaNoneDisplayed: "O ficheiro não foi apresentado em nenhum computador.", mediaCancelled: "O envio ou apresentação foi cancelado.", mediaUploadFailed: "Não foi possível enviar o ficheiro.", cancelTransfer: "Cancelar envio", displayLabel: "Monitor {number} · {width}×{height}", noApplications: "Sem aplicações configuradas"
+    lessonActive: "Aula ativa em {room} · {online}/{total} computadores online · termina às {time}", lessonStarted: "A aula foi iniciada e os computadores foram associados automaticamente.", noLessonStarted: "Sem aula iniciada",
+    lessonEnded: "A aula terminou.", confirmEnd: "Terminar esta aula e desligar os computadores da sessão?", serverAvailable: "Servidor disponível", serverUnavailable: "Servidor indisponível", enterRoomName: "Indique um nome para a sala temporária.", temporaryPin: "Código da sala: {pin}", teacherWelcome: "Sessão de {name}. Escolha uma sala fixa ou crie uma sala temporária.", lessonEnding: "A aula termina dentro de {minutes} minutos.", extendLesson: "Prolongar aula", extended: "A aula foi prolongada.", selectOneStudent: "Selecione apenas um aluno online.", selectMedia: "Selecione um ficheiro até 100 MB.", mediaPreparing: "A preparar o envio…", mediaUploading: "A enviar para o servidor: {percent}%", mediaDistributing: "A distribuir: {displayed}/{total} apresentados · {downloading} a descarregar · {failed} falharam", mediaComplete: "Ficheiro apresentado em {displayed} de {total} computadores.", mediaNoneDisplayed: "O ficheiro não foi apresentado em nenhum computador.", mediaCancelled: "O envio ou apresentação foi cancelado.", mediaUploadFailed: "Não foi possível enviar o ficheiro.", cancelTransfer: "Cancelar envio", displayLabel: "Monitor {number} · {width}×{height}", noApplications: "Sem aplicações configuradas"
   },
   en: {
     teacherConsole: "TEACHER CONSOLE", language: "Language", administration: "Administration", localServer: "Local server", checkingServer: "Checking server…", schoolAccess: "Teacher access",
@@ -24,8 +24,8 @@ const translations = {
     noRooms: "There are no configured rooms yet.", noTeachers: "The administrator has not assigned a teacher computer to this room yet.", noSharedTeachers: "There are no online shared computers available.", noAgents: "There are no student computers in this room yet.",
     selectComputer: "Select at least one online computer.", actionSent: "Action sent successfully.", writeMessage: "Write a message.", selectTeacher: "Select the computer you are using.",
     startFirst: "Start the lesson to control the computers in this room.", lessonReady: "Room ready. Confirm the teacher computer and start the lesson.",
-    lessonActive: "Lesson active in {room} · {online}/{total} computers online · ends at {time}", lessonStarted: "The lesson started and the computers were added automatically.",
-    lessonEnded: "The lesson has ended.", confirmEnd: "End this lesson and disconnect its computers?", serverAvailable: "Server available", serverUnavailable: "Server unavailable", enterRoomName: "Enter a name for the temporary room.", temporaryPin: "Room code: {pin}", teacherWelcome: "Session for {name}. Choose a fixed room or create a temporary room.", lessonEnding: "The lesson ends in {minutes} minutes.", extendLesson: "Extend lesson", extended: "The lesson was extended.", selectOneStudent: "Select exactly one online student.", selectMedia: "Select an image or video up to 100 MB.", mediaPreparing: "Preparing the upload…", mediaUploading: "Uploading to the server: {percent}%", mediaDistributing: "Distributing: {displayed}/{total} displayed · {downloading} downloading · {failed} failed", mediaComplete: "File displayed on {displayed} of {total} computers.", mediaNoneDisplayed: "The file was not displayed on any computer.", mediaCancelled: "The upload or presentation was cancelled.", mediaUploadFailed: "The file could not be uploaded.", cancelTransfer: "Cancel upload", displayLabel: "Display {number} · {width}×{height}", noApplications: "No applications configured"
+    lessonActive: "Lesson active in {room} · {online}/{total} computers online · ends at {time}", lessonStarted: "The lesson started and the computers were added automatically.", noLessonStarted: "No lesson started",
+    lessonEnded: "The lesson has ended.", confirmEnd: "End this lesson and disconnect its computers?", serverAvailable: "Server available", serverUnavailable: "Server unavailable", enterRoomName: "Enter a name for the temporary room.", temporaryPin: "Room code: {pin}", teacherWelcome: "Session for {name}. Choose a fixed room or create a temporary room.", lessonEnding: "The lesson ends in {minutes} minutes.", extendLesson: "Extend lesson", extended: "The lesson was extended.", selectOneStudent: "Select exactly one online student.", selectMedia: "Select a file up to 100 MB.", mediaPreparing: "Preparing the upload…", mediaUploading: "Uploading to the server: {percent}%", mediaDistributing: "Distributing: {displayed}/{total} displayed · {downloading} downloading · {failed} failed", mediaComplete: "File displayed on {displayed} of {total} computers.", mediaNoneDisplayed: "The file was not displayed on any computer.", mediaCancelled: "The upload or presentation was cancelled.", mediaUploadFailed: "The file could not be uploaded.", cancelTransfer: "Cancel upload", displayLabel: "Display {number} · {width}×{height}", noApplications: "No applications configured"
   },
   es: {
     teacherConsole: "CONSOLA DEL PROFESOR", language: "Idioma", administration: "Administración", localServer: "Servidor local", checkingServer: "Comprobando servidor…", schoolAccess: "Acceso del profesor",
@@ -38,15 +38,15 @@ const translations = {
     noRooms: "Todavía no hay aulas configuradas.", noTeachers: "El administrador todavía no ha asignado un equipo de profesor a esta aula.", noSharedTeachers: "No hay equipos compartidos en línea disponibles.", noAgents: "Todavía no hay equipos de alumnos en esta aula.",
     selectComputer: "Seleccione al menos un equipo conectado.", actionSent: "Acción enviada correctamente.", writeMessage: "Escriba un mensaje.", selectTeacher: "Seleccione el equipo que está utilizando.",
     startFirst: "Inicie la clase para controlar los equipos de esta aula.", lessonReady: "Aula preparada. Confirme el equipo del profesor e inicie la clase.",
-    lessonActive: "Clase activa en {room} · {online}/{total} equipos conectados · termina a las {time}", lessonStarted: "La clase se inició y los equipos se añadieron automáticamente.",
-    lessonEnded: "La clase ha terminado.", confirmEnd: "¿Terminar esta clase y desconectar sus equipos?", serverAvailable: "Servidor disponible", serverUnavailable: "Servidor no disponible", enterRoomName: "Indique un nombre para el aula temporal.", temporaryPin: "Código del aula: {pin}", teacherWelcome: "Sesión de {name}. Elija un aula fija o cree un aula temporal.", lessonEnding: "La clase termina dentro de {minutes} minutos.", extendLesson: "Ampliar clase", extended: "La clase se ha ampliado.", selectOneStudent: "Seleccione un único alumno conectado.", selectMedia: "Seleccione una imagen o vídeo de hasta 100 MB.", mediaPreparing: "Preparando el envío…", mediaUploading: "Enviando al servidor: {percent}%", mediaDistributing: "Distribuyendo: {displayed}/{total} mostrados · {downloading} descargando · {failed} fallaron", mediaComplete: "Archivo mostrado en {displayed} de {total} equipos.", mediaNoneDisplayed: "El archivo no se mostró en ningún equipo.", mediaCancelled: "El envío o la presentación se ha cancelado.", mediaUploadFailed: "No se pudo enviar el archivo.", cancelTransfer: "Cancelar envío", displayLabel: "Monitor {number} · {width}×{height}", noApplications: "Sin aplicaciones configuradas"
+    lessonActive: "Clase activa en {room} · {online}/{total} equipos conectados · termina a las {time}", lessonStarted: "La clase se inició y los equipos se añadieron automáticamente.", noLessonStarted: "No hay ninguna clase iniciada",
+    lessonEnded: "La clase ha terminado.", confirmEnd: "¿Terminar esta clase y desconectar sus equipos?", serverAvailable: "Servidor disponible", serverUnavailable: "Servidor no disponible", enterRoomName: "Indique un nombre para el aula temporal.", temporaryPin: "Código del aula: {pin}", teacherWelcome: "Sesión de {name}. Elija una sala fija o cree un aula temporal.", lessonEnding: "La clase termina dentro de {minutes} minutos.", extendLesson: "Ampliar clase", extended: "La clase se ha ampliado.", selectOneStudent: "Seleccione un único alumno conectado.", selectMedia: "Seleccione un archivo de hasta 100 MB.", mediaPreparing: "Preparando el envío…", mediaUploading: "Enviando al servidor: {percent}%", mediaDistributing: "Distribuyendo: {displayed}/{total} mostrados · {downloading} descargando · {failed} fallaron", mediaComplete: "Archivo mostrado en {displayed} de {total} equipos.", mediaNoneDisplayed: "El archivo no se mostró en ningún equipo.", mediaCancelled: "El envío o la presentación se ha cancelado.", mediaUploadFailed: "No se pudo enviar el archivo.", cancelTransfer: "Cancelar envío", displayLabel: "Monitor {number} · {width}×{height}", noApplications: "Sin aplicaciones configuradas"
   }
 };
 
 const detectedLanguage = navigator.language?.toLowerCase().startsWith("es") ? "es" : navigator.language?.toLowerCase().startsWith("en") ? "en" : "pt-PT";
 const storedLanguage = localStorage.getItem("language");
 const state = {
-  session: sessionStorage.getItem("teacher-session") || "", teacher: null, agents: [], lessons: [], fixedRooms: [], applications: [], selected: new Set(), renderedLessonId: null, durationInitialized: false,
+  session: sessionStorage.getItem("teacher-session") || "", teacher: null, agents: [], lessons: [], fixedRooms: [], applications: [], selected: new Set(), renderedLessonId: null, durationInitialized: false, thumbnailUrls: new Map(),
   language: storedLanguage || detectedLanguage, pendingEmail: "", screenAgentId: null, screenLessonId: null, screenTimer: null, screenObjectUrl: null,
   studentShareSource: null, studentShareTargets: [], studentShareLessonId: null,
   mediaUpload: null, mediaStatusTimer: null, mediaId: null, mediaLessonId: null, mediaTargets: [], activePresentation: null
@@ -118,6 +118,7 @@ function logout() {
   if (state.mediaUpload) state.mediaUpload.abort();
   state.mediaUpload = null; state.mediaId = null; state.mediaLessonId = null; state.mediaTargets = [];
   state.screenAgentId = null; state.screenLessonId = null; state.screenTimer = null; state.screenObjectUrl = null;
+  state.thumbnailUrls.forEach(url => URL.revokeObjectURL(url)); state.thumbnailUrls.clear();
   elements.screenImage.removeAttribute("src"); elements.screenModal.hidden = true;
   state.session = ""; state.teacher = null; state.pendingEmail = ""; sessionStorage.removeItem("teacher-session");
   elements.code.value = ""; elements.verifyForm.hidden = true; elements.requestForm.hidden = false;
@@ -147,6 +148,7 @@ async function loadOverview() {
     state.durationInitialized = true;
   }
   renderOverview();
+  void refreshThumbnails(currentLesson());
 }
 
 function renderOverview() {
@@ -249,8 +251,12 @@ function renderAgents(lesson) {
     const studentName = participantNames.get(agent.agentId);
     const visibleName = studentName || agent.displayName;
     const metadata = studentName ? `${t("computer")}: ${agent.displayName} · ${t(agent.isOnline ? "online" : "offline")}` : `${t("student")} · ${t(agent.isOnline ? "online" : "offline")}`;
+    const thumbnail = lesson && state.thumbnailUrls.has(agent.agentId)
+      ? `<img class="agent-thumbnail" data-agent-id="${agent.agentId}" src="${state.thumbnailUrls.get(agent.agentId)}" alt="${escapeHtml(visibleName)}">`
+      : `<div class="agent-thumbnail-empty">${escapeHtml(lesson ? t("waitingScreen") : t("noLessonStarted"))}</div>`;
     return `<label class="agent ${available ? "available" : ""}">
       <input type="checkbox" value="${agent.agentId}" ${state.selected.has(agent.agentId) ? "checked" : ""} ${available ? "" : "disabled"} aria-label="${escapeHtml(visibleName)}">
+      ${thumbnail}
       <span class="status-dot ${agent.isOnline ? "online" : ""}"></span>
       <span class="agent-details"><span class="agent-name">${escapeHtml(visibleName)}</span><span class="agent-meta">${escapeHtml(metadata)}</span></span>
     </label>`;
@@ -260,6 +266,26 @@ function renderAgents(lesson) {
     updateCount();
   }));
   updateCount();
+}
+
+async function refreshThumbnails(lesson) {
+  if (!lesson || !state.session) return;
+  const ids = lesson.memberAgentIds.filter(id => id !== lesson.teacherAgentId);
+  await Promise.all(ids.map(async agentId => {
+    try {
+      const response = await fetch(`/api/v1/lessons/${lesson.lessonId}/screens/${agentId}?thumbnail=1&t=${Date.now()}`, {
+        cache: "no-store", headers: { "Accept-Language": state.language, "X-Teacher-Session": state.session }
+      });
+      if (!response.ok || response.status === 204) return;
+      const old = state.thumbnailUrls.get(agentId);
+      const url = URL.createObjectURL(await response.blob());
+      state.thumbnailUrls.set(agentId, url);
+      if (old) URL.revokeObjectURL(old);
+      const image = elements.agents.querySelector(`img.agent-thumbnail[data-agent-id="${agentId}"]`);
+      if (image) image.src = url;
+    } catch { /* The next refresh will retry without interrupting the lesson. */ }
+  }));
+  if (currentLesson()?.lessonId === lesson.lessonId) renderAgents(lesson);
 }
 
 function updateCount() { const count = selectedIds().length; elements.count.textContent = `${count} ${count === 1 ? t("selectedOne") : t("selectedMany")}`; }
@@ -682,5 +708,26 @@ setupActionTabs();
 applyLanguage();
 void applyInstallerLanguage();
 fetch("/health").then(async response => { if (!response.ok) throw new Error(); const health = await response.json(); document.querySelectorAll("[data-server-version]").forEach(element => element.textContent = health.version); document.querySelector("#server-dot").classList.add("online"); document.querySelector("#server-status").dataset.i18n = "serverAvailable"; applyLanguage(); }).catch(() => { document.querySelector("#server-status").dataset.i18n = "serverUnavailable"; applyLanguage(); });
-if (state.session) loadOverview().then(() => { elements.authPanel.hidden = true; elements.workspace.hidden = false; }).catch(() => logout());
+async function bootstrapEmbeddedSession() {
+  const params = new URLSearchParams(location.search);
+  if (params.get("embedded") !== "agent" || state.session) return;
+  const agentId = params.get("agentId");
+  const agentToken = params.get("agentToken");
+  if (!agentId || !agentToken) return;
+  try {
+    const response = await fetch("/api/v1/teacher/embedded-session", {
+      method: "POST",
+      headers: { "X-Agent-Id": agentId, "X-Agent-Token": agentToken, "Accept-Language": state.language }
+    });
+    if (!response.ok) return;
+    const login = await response.json();
+    state.session = login.sessionToken;
+    sessionStorage.setItem("teacher-session", state.session);
+    history.replaceState(null, "", "/?embedded=agent");
+  } catch { /* The regular sign-in form remains available as a fallback. */ }
+}
+void bootstrapEmbeddedSession().then(() => {
+  if (state.session) loadOverview().then(() => { elements.authPanel.hidden = true; elements.workspace.hidden = false; }).catch(() => logout());
+});
 window.setInterval(() => { if (state.session) loadOverview().catch(() => {}); }, 10000);
+window.setInterval(() => { if (state.session) refreshThumbnails(currentLesson()).catch(() => {}); }, 2500);

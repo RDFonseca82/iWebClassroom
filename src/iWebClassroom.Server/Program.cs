@@ -37,9 +37,9 @@ builder.Configuration.AddJsonFile(
 // Environment variables remain the highest-priority local override, including in Windows service deployments.
 builder.Configuration.AddEnvironmentVariables();
 BootstrapSecrets.AddOrCreate(builder);
-builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 105_000_000);
+builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 110_000_000);
 builder.Services.Configure<Microsoft.AspNetCore.Http.Features.FormOptions>(options =>
-    options.MultipartBodyLengthLimit = 105_000_000);
+    options.MultipartBodyLengthLimit = 110_000_000);
 builder.Logging.ClearProviders();
 builder.Logging.AddConsole();
 var resolvedDataDirectory = Path.IsPathRooted(configuredDataDirectory)
@@ -585,6 +585,29 @@ app.MapDelete("/api/v1/teacher/session", (
 {
     sessions.Revoke(request.Headers[TeacherSessionService.HeaderName].ToString());
     return Results.NoContent();
+}).RequireRateLimiting("teacher");
+
+// The teacher workstation agent can open its embedded console without asking the teacher
+// to repeat the e-mail/code flow. The agent token is never stored in the browser session;
+// it is exchanged once for the normal short-lived teacher session and removed from the URL.
+app.MapPost("/api/v1/teacher/embedded-session", (
+    HttpRequest request,
+    AgentRegistry agentRegistry,
+    TeacherSessionService sessions) =>
+{
+    if (!TryAuthenticateAgentWithSummary(request, agentRegistry, out var agent) || agent is null ||
+        agent.Role != AgentRole.Teacher || agent.IsShared || !agent.IsAssigned)
+    {
+        return Results.Unauthorized();
+    }
+
+    var identity = new CloudTeacherAccessIdentity(
+        $"agent:{agent.AgentId:N}",
+        string.IsNullOrWhiteSpace(agent.DisplayName) ? agent.MachineId : agent.DisplayName,
+        $"agent-{agent.AgentId:N}@local.invalid",
+        agent.SchoolId,
+        agent.SchoolIdentifier);
+    return Results.Ok(sessions.Create(identity));
 }).RequireRateLimiting("teacher");
 
 app.MapGet("/api/v1/teacher/overview", (
@@ -1217,7 +1240,9 @@ app.MapGet("/api/v1/lessons/{lessonId:guid}/screens/{agentId:guid}", (
         return Results.Unauthorized();
     }
 
-    if (!screens.Refresh(lessonId, agentId))
+    // Normal student-screen viewing renews its explicit lease on every poll. Thumbnail
+    // refreshes are passive and use the student's lesson membership instead.
+    if (!request.Query.ContainsKey("thumbnail") && !screens.Refresh(lessonId, agentId))
     {
         return Results.NoContent();
     }
@@ -1244,7 +1269,7 @@ app.MapPost("/api/v1/lessons/{lessonId:guid}/media", async (
     {
         return Results.Unauthorized();
     }
-    if (!request.HasFormContentType || request.ContentLength is > 101_000_000)
+    if (!request.HasFormContentType || request.ContentLength is > 110_000_000)
     {
         return Results.BadRequest(new { error = ApiText.Get(request, "InvalidMedia") });
     }

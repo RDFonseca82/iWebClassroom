@@ -63,15 +63,19 @@ public sealed class ClassroomConnection : IAsyncDisposable
     }
 
     public Task PublishFrameAsync(byte[] frame, IReadOnlyCollection<Guid> viewers, CancellationToken cancellationToken) =>
-        _connection?.InvokeAsync(HubProtocol.PublishScreenFrame, frame, viewers, cancellationToken)
+        _connection?.SendAsync(HubProtocol.PublishScreenFrame, frame, viewers, cancellationToken)
         ?? Task.CompletedTask;
 
     public Task PublishStoppedAsync(IReadOnlyCollection<Guid> viewers, CancellationToken cancellationToken) =>
-        _connection?.InvokeAsync(HubProtocol.PublishScreenStopped, viewers, cancellationToken)
+        _connection?.SendAsync(HubProtocol.PublishScreenStopped, viewers, cancellationToken)
         ?? Task.CompletedTask;
 
     public Task PublishStudentFrameAsync(byte[] frame, IReadOnlyCollection<Guid> viewers, CancellationToken cancellationToken) =>
-        _connection?.InvokeAsync(HubProtocol.PublishStudentScreenFrame, frame, viewers, cancellationToken)
+        _connection?.SendAsync(HubProtocol.PublishStudentScreenFrame, frame, viewers, cancellationToken)
+        ?? Task.CompletedTask;
+
+    public Task PublishStudentThumbnailAsync(byte[] frame, CancellationToken cancellationToken) =>
+        _connection?.SendAsync(HubProtocol.PublishStudentThumbnail, frame, cancellationToken)
         ?? Task.CompletedTask;
 
     public async ValueTask DisposeAsync()

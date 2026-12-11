@@ -45,6 +45,8 @@ public static class AgentStrings
         [nameof(ActiveLesson)] = ["AULA ATIVA", "ACTIVE LESSON", "CLASE ACTIVA"],
         [nameof(InLesson)] = ["Está na aula", "You are in the lesson", "Está en la clase"],
         [nameof(ActiveLessonHelp)] = ["Este computador permanece nesta aula até o professor a terminar ou a ligação deixar de ser válida.", "This computer remains in this lesson until the teacher ends it or the connection is no longer valid.", "Este equipo permanece en esta clase hasta que el profesor la termine o la conexión deje de ser válida."],
+        [nameof(LessonStartedTitle)] = ["Aula iniciada", "Lesson started", "Clase iniciada"],
+        [nameof(LessonStartedMessage)] = ["A aula «{0}» começou com o professor {1}.", "The lesson “{0}” has started with teacher {1}.", "La clase «{0}» ha comenzado con el profesor {1}."],
         [nameof(ConnectedToLesson)] = ["Ligado à aula", "Connected to lesson", "Conectado a la clase"],
         [nameof(ReconnectingToLesson)] = ["A restabelecer a ligação à aula…", "Reconnecting to lesson…", "Reconectando a la clase…"],
         [nameof(TeacherEmail)] = ["E-mail do professor", "Teacher email", "Correo del profesor"],
@@ -148,6 +150,8 @@ public static class AgentStrings
     public static string ActiveLesson => Text(nameof(ActiveLesson));
     public static string InLesson => Text(nameof(InLesson));
     public static string ActiveLessonHelp => Text(nameof(ActiveLessonHelp));
+    public static string LessonStartedTitle => Text(nameof(LessonStartedTitle));
+    public static string LessonStartedMessage => Text(nameof(LessonStartedMessage));
     public static string ConnectedToLesson => Text(nameof(ConnectedToLesson));
     public static string ReconnectingToLesson => Text(nameof(ReconnectingToLesson));
     public static string TeacherEmail => Text(nameof(TeacherEmail));
