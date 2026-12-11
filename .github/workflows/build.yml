@@ -2,13 +2,9 @@ name: build
 
 on:
   push:
-<<<<<<< HEAD
     branches:
       - main
       - 'codex/**'
-=======
-    branches: [main, 'codex/**']
->>>>>>> 9424144 (ci: validate Codex feature branches)
     tags: ['v*']
   pull_request:
     branches: [main]
@@ -52,7 +48,7 @@ jobs:
             exit $exitCode
           }
       - name: Validate signed Android release
-        if: github.ref == 'refs/heads/codex/android-agent'
+        if: startsWith(github.ref, 'refs/heads/codex/android-')
         shell: pwsh
         env:
           ANDROID_SIGNING_KEY_BASE64: ${{ secrets.ANDROID_SIGNING_KEY_BASE64 }}

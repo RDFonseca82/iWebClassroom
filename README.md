@@ -229,7 +229,7 @@ Depois de receber a aprovação, cada servidor:
 
 Os servidores ocupados podem atualizar mais tarde do que os restantes, mas todos recebem exatamente a mesma versão aprovada. Aulas em curso nunca são interrompidas. Cancelar uma aprovação impede servidores que ainda não começaram; não interrompe uma instalação já iniciada. Se não estiver configurada uma impressão digital Authenticode, o portal mostra **Falta certificado de assinatura** e o servidor não instala o pacote.
 
-Cada tag `vX.Y.Z` executa a GitHub Action, cria os MSI e manifestos e publica-os primeiro numa release em rascunho. A release só fica pública depois de todos os assets terem sido enviados. O portal exige o servidor local, o agente local e o agente Cloud com os respetivos manifestos; releases incompletas, rascunhos e pré-releases são ignoradas para os componentes em falta. O MSI CloudNode fica apenas no artefacto autenticado da GitHub Action e na área privada da administração da plataforma; nunca é anexado à release pública.
+Cada tag `vX.Y.Z` executa a GitHub Action, cria os MSI, o APK Android assinado e os manifestos e publica-os primeiro numa release em rascunho. A release só fica pública depois de todos os assets terem sido enviados. O portal exige o servidor local, o agente local e o agente Cloud com os respetivos manifestos; o Android é apresentado adicionalmente às escolas que tenham o módulo `agents-android` ativo. Releases incompletas, rascunhos e pré-releases são ignoradas para os componentes em falta. O MSI CloudNode fica apenas no artefacto autenticado da GitHub Action e na área privada da administração da plataforma; nunca é anexado à release pública.
 
 Os endpoints autenticados da Cloud continuam a autorizar apenas a versão aprovada para a escola, mas o MSI é descarregado diretamente da release pública. A página **Transferências** redireciona os administradores autenticados para os mesmos assets GitHub. Como o repositório é público, não é necessário `PLATFORM_GITHUB_TOKEN`; pode ser configurado opcionalmente para aumentar o limite da API.
 
@@ -272,6 +272,17 @@ O botão **Ligar ao servidor** aparece dentro do cartão **Estado do agente**, n
 
 Os dois MSI incluem os diálogos padrão de erros, ficheiros em utilização e execução administrativa exigidos pelo Windows Installer. A geração de uma release executa a validação ICE do primeiro build e termina com erro se o MSI não for válido; não é aceite um segundo build que apenas contorne avisos como o código 2803.
 
+## Agente Android e ChromeOS
+
+Cada release publica `iWebClassroom-Android-Agent-<versão>.apk` e `android-stable.json`. O APK fica disponível em **Escola → Transferências** apenas quando a licença ativa inclui o módulo **Agentes Android**; a rota de download volta a validar a licença e não depende apenas de o botão estar oculto.
+
+Na primeira abertura, escolha o tipo de servidor:
+
+- **Servidor local**: indique o endereço da escola, descarregue e importe na aplicação a autoridade HTTPS apresentada pelo servidor e conclua o registo na porta 7443.
+- **iWebIT Cloud**: indique o endereço público do servidor Cloud e o NIF da escola. A aplicação usa HTTPS público na porta 443 e o nó valida o NIF, a licença do módulo Android e o limite de dispositivos junto da consola Cloud.
+
+Depois do registo, o tablet Android ou Chromebook aparece em **Computadores** com a plataforma Android e pode ser atribuído a uma sala, função ou zona partilhada tal como os agentes Windows. O token do agente é cifrado com Android Keystore e o certificado local, quando aplicável, fica nas preferências privadas da aplicação.
+
 O MSI do servidor instala ainda `iWebClassroom.Server.Tray`, iniciado quando um utilizador entra no Windows. O ícone com o logótipo iWebClassroom permite abrir os dois portais, consultar estado e versão, copiar `https://localhost:7443` e encerrar apenas o ícone sem parar o serviço.
 
 ## Utilização diária
@@ -302,7 +313,7 @@ O MSI do servidor instala ainda `iWebClassroom.Server.Tray`, iniciado quando um 
 
 O resultado fica em `artifacts/`, incluindo os MSI, ZIP e manifestos de atualização. Os scripts `install-server.ps1` e `install-agent.ps1` continuam disponíveis como alternativa para instalações a partir dos ZIP.
 
-O fluxo oficial é criar uma tag `vX.Y.Z` e enviá-la para o GitHub. A Action `build` compila, valida e publica automaticamente no GitHub os pacotes públicos (Server, Agent e CloudAgent) e os manifestos. O MSI `CloudNode` é privado e não é publicado na release pública. Numa compilação local, copie-o diretamente para a pasta privada do portal com `-CloudServerPortalDirectory` (ou com a variável de ambiente `PLATFORM_CLOUD_SERVER_RELEASE_DIRECTORY`):
+O fluxo oficial é criar uma tag `vX.Y.Z` e enviá-la para o GitHub. A Action `build` compila, valida e publica automaticamente no GitHub os pacotes públicos (Server, Agent, CloudAgent e Android Agent) e os manifestos. O APK Android é assinado com o keystore guardado nos GitHub Actions Secrets. O MSI `CloudNode` é privado e não é publicado na release pública. Numa compilação local, copie-o diretamente para a pasta privada do portal com `-CloudServerPortalDirectory` (ou com a variável de ambiente `PLATFORM_CLOUD_SERVER_RELEASE_DIRECTORY`):
 
 ```powershell
 ./scripts/build-release.ps1 -Version 1.0.0 -CloudServerPortalDirectory "C:\caminho\para\storage\app\private\iwebclassroom\cloud-server"

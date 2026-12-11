@@ -13,6 +13,7 @@ public sealed class ClassroomHub(
     StudentScreenStore studentScreens,
     ServerMaintenanceState maintenance,
     CloudLicenseStore licenseStore,
+    IOptions<CloudNodeOptions> cloudNode,
     IOptionsMonitor<ClassroomOptions> options,
     ILogger<ClassroomHub> logger) : Hub
 {
@@ -36,7 +37,9 @@ public sealed class ClassroomHub(
             return;
         }
 
-        if (agent.Platform == AgentPlatforms.Android && !licenseStore.AllowsModule("agents-android"))
+        if (!cloudNode.Value.Enabled &&
+            agent.Platform == AgentPlatforms.Android &&
+            !licenseStore.AllowsModule("agents-android"))
         {
             logger.LogWarning("Android agent {AgentId} was refused because the agents-android module is not licensed.", agentId);
             Context.Abort();

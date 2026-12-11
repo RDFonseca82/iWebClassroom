@@ -103,7 +103,9 @@ private fun AgentApp(preferences: AgentPreferences) {
 private fun EnrollmentView(preferences: AgentPreferences) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    var cloudMode by remember { mutableStateOf(false) }
     var server by remember { mutableStateOf("") }
+    var schoolIdentifier by remember { mutableStateOf("") }
     var displayName by remember { mutableStateOf(Build.MODEL ?: "Tablet Android") }
     var certificateReady by remember { mutableStateOf(preferences.importedCertificate() != null) }
     var working by remember { mutableStateOf(false) }
@@ -142,14 +144,37 @@ private fun EnrollmentView(preferences: AgentPreferences) {
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                Text("Tipo de servidor", fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Button(
+                        onClick = { cloudMode = false },
+                        colors = if (!cloudMode) ButtonDefaults.buttonColors()
+                        else ButtonDefaults.outlinedButtonColors()
+                    ) { Text("Servidor local") }
+                    Button(
+                        onClick = { cloudMode = true },
+                        colors = if (cloudMode) ButtonDefaults.buttonColors()
+                        else ButtonDefaults.outlinedButtonColors()
+                    ) { Text("iWebIT Cloud") }
+                }
                 OutlinedTextField(
                     value = server,
                     onValueChange = { server = it },
-                    label = { Text("Servidor da escola") },
-                    placeholder = { Text("servidor-escola.local") },
+                    label = { Text(if (cloudMode) "Endereço do servidor Cloud" else "Servidor local da escola") },
+                    placeholder = { Text(if (cloudMode) "classroom-srv01.iwebclassroom.app" else "servidor-escola.local") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+                if (cloudMode) {
+                    OutlinedTextField(
+                        value = schoolIdentifier,
+                        onValueChange = { schoolIdentifier = it },
+                        label = { Text("NIF da escola") },
+                        placeholder = { Text("500000000") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
                 OutlinedTextField(
                     value = displayName,
                     onValueChange = { displayName = it },
@@ -157,14 +182,14 @@ private fun EnrollmentView(preferences: AgentPreferences) {
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                if (!cloudMode) Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("1. Certificado da escola", fontWeight = FontWeight.SemiBold)
                         Text("Descarregue o certificado pelo navegador e importe-o aqui. O agente nunca aceita ligações sem TLS.")
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             OutlinedButton(onClick = {
                                 runCatching {
-                                    val normalized = AgentApi.normalizeServerUrl(server)
+                                    val normalized = AgentApi.normalizeServerUrl(server, false)
                                     val host = URI(normalized).host
                                     val url = Uri.parse("http://$host:7080/api/v1/certificate/root")
                                     context.startActivity(Intent(Intent.ACTION_VIEW, url))
@@ -180,21 +205,35 @@ private fun EnrollmentView(preferences: AgentPreferences) {
                         }
                     }
                 }
+                if (cloudMode) {
+                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                        Text(
+                            "A ligação Cloud usa um certificado público HTTPS. O NIF associa este dispositivo à escola na consola iWebIT.",
+                            Modifier.padding(16.dp)
+                        )
+                    }
+                }
                 Button(
-                    enabled = !working && certificateReady && server.isNotBlank() && displayName.isNotBlank(),
+                    enabled = !working && server.isNotBlank() && displayName.isNotBlank() &&
+                        (if (cloudMode) schoolIdentifier.isNotBlank() else certificateReady),
                     onClick = {
                         working = true
                         error = null
                         scope.launch {
                             runCatching {
-                                val certificate = requireNotNull(preferences.importedCertificate())
+                                val certificate = if (cloudMode) null else requireNotNull(preferences.importedCertificate())
+                                val normalizedIdentifier = if (cloudMode) {
+                                    AgentApi.normalizeSchoolIdentifier(schoolIdentifier)
+                                } else null
                                 val (serverUrl, response) = AgentApi().enroll(
                                     server,
                                     certificate,
                                     EnrollmentRequest(
                                         machineId = preferences.machineId(),
-                                        displayName = displayName.trim()
-                                    )
+                                        displayName = displayName.trim(),
+                                        schoolIdentifier = normalizedIdentifier
+                                    ),
+                                    cloudMode
                                 )
                                 preferences.save(
                                     AgentConfiguration(
@@ -202,7 +241,9 @@ private fun EnrollmentView(preferences: AgentPreferences) {
                                         displayName.trim(),
                                         response.agentId,
                                         response.agentToken,
-                                        certificate
+                                        certificate,
+                                        if (cloudMode) "cloud" else "local",
+                                        normalizedIdentifier
                                     )
                                 )
                                 AgentRuntime.update { it.copy(configured = true, status = "A ligar…") }
@@ -245,6 +286,10 @@ private fun StatusView(state: AgentUiState, preferences: AgentPreferences) {
                     Column(Modifier.fillMaxWidth().padding(20.dp)) {
                         Text(if (state.connected) "Ligado" else "A ligar", fontWeight = FontWeight.Bold)
                         Text(state.status)
+                        configuration?.let {
+                            Text("Servidor: " + if (it.connectionMode == "cloud") "iWebIT Cloud" else "Local")
+                            it.schoolIdentifier?.let { nif -> Text("NIF: $nif") }
+                        }
                         state.profile?.let {
                             Spacer(Modifier.height(8.dp))
                             Text("Dispositivo: " + it.displayName)

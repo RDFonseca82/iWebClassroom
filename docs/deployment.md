@@ -43,12 +43,21 @@ O portal associa cada credencial técnica a uma única instalação através do 
 
 Numa sala fixa, use a mesma sala predefinida em todos os postos de aluno e marque apenas o computador do professor como `Teacher`. Num portátil de professor que circule entre salas, a sala predefinida é apenas informativa: a consola permite escolhê-lo como professor de qualquer sala.
 
+### Android e Chromebooks
+
+1. Ative o módulo **Agentes Android** na licença da escola. Sem o módulo, o portal não apresenta o APK e os servidores recusam novos registos Android.
+2. Em **Escola → Transferências**, descarregue o APK assinado e instale-o no tablet Android ou Chromebook. Para muitos equipamentos, distribua o mesmo APK com a gestão Android ou Google Admin.
+3. Para um servidor local, escolha **Servidor local**, indique o hostname da escola e importe na aplicação a autoridade HTTPS obtida pelo botão de certificado. A API e o SignalR usam a porta 7443.
+4. Para um servidor iWebIT Cloud, escolha **iWebIT Cloud**, indique o hostname público atribuído e o NIF da escola. O agente usa HTTPS público na porta 443; o servidor resolve o NIF na consola Cloud, valida o módulo e aplica o limite de dispositivos.
+5. Atribua o novo equipamento em **Computadores**. A mesma aplicação pode coexistir em aulas com agentes Windows, Android e ChromeOS.
+
 ## Portas
 
 | Origem | Destino | Porta | Uso |
 | --- | --- | --- | --- |
 | Agentes no primeiro registo | Servidor local | TCP 7080 | obtenção autenticada da autoridade local e redirecionamento HTTPS |
 | Professores/alunos | Servidor local | TCP 7443 | painel, API e WebSocket SignalR por HTTPS |
+| Agentes Android/ChromeOS Cloud | Servidor Cloud atribuído | TCP 443 | registo por NIF, API e WebSocket SignalR por HTTPS público |
 | Servidor | `cloud.iwebclassroom.app` | TCP 443 | autenticação, sincronização, atualizações aprovadas, diretório de salas, bilhetes de roaming e heartbeat de carga |
 
 Não é necessária qualquer ligação iniciada do servidor para os computadores dos alunos.

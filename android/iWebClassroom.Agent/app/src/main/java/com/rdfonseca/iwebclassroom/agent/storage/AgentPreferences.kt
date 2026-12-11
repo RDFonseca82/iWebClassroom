@@ -15,7 +15,9 @@ data class AgentConfiguration(
     val displayName: String,
     val agentId: String,
     val agentToken: String,
-    val certificate: ByteArray
+    val certificate: ByteArray?,
+    val connectionMode: String = "local",
+    val schoolIdentifier: String? = null
 )
 
 class AgentPreferences(private val context: Context) {
@@ -30,14 +32,16 @@ class AgentPreferences(private val context: Context) {
         val displayName = preferences.getString("display_name", null) ?: return null
         val agentId = preferences.getString("agent_id", null) ?: return null
         val encryptedToken = preferences.getString("agent_token", null) ?: return null
-        val encodedCertificate = preferences.getString("certificate", null) ?: return null
+        val encodedCertificate = preferences.getString("certificate", null)
         return runCatching {
             AgentConfiguration(
                 serverUrl,
                 displayName,
                 agentId,
                 secureField.decrypt(encryptedToken),
-                Base64.decode(encodedCertificate, Base64.NO_WRAP)
+                encodedCertificate?.let { Base64.decode(it, Base64.NO_WRAP) },
+                preferences.getString("connection_mode", "local") ?: "local",
+                preferences.getString("school_identifier", null)
             )
         }.getOrNull()
     }
@@ -53,14 +57,20 @@ class AgentPreferences(private val context: Context) {
     }
 
     fun save(configuration: AgentConfiguration) {
-        preferences.edit()
+        val editor = preferences.edit()
             .putString("server_url", configuration.serverUrl)
             .putString("display_name", configuration.displayName)
             .putString("agent_id", configuration.agentId)
             .putString("agent_token", secureField.encrypt(configuration.agentToken))
-            .putString("certificate", Base64.encodeToString(configuration.certificate, Base64.NO_WRAP))
+            .putString("connection_mode", configuration.connectionMode)
+            .putString("school_identifier", configuration.schoolIdentifier)
             .remove("pending_certificate")
-            .apply()
+        if (configuration.certificate == null) {
+            editor.remove("certificate")
+        } else {
+            editor.putString("certificate", Base64.encodeToString(configuration.certificate, Base64.NO_WRAP))
+        }
+        editor.apply()
     }
 
     fun clear() {
