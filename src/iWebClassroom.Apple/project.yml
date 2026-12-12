@@ -89,6 +89,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.iwebclassroom.agent.tests
         GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/iWebClassroom.app/Contents/MacOS/iWebClassroom"
+        BUNDLE_LOADER: "$(TEST_HOST)"
 schemes:
   iWebClassroom-iPadOS:
     build:
