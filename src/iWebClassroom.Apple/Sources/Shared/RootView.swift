@@ -80,20 +80,44 @@ struct RootView: View {
         NavigationStack {
             Form {
                 Section("Ligação") {
-                    TextField("Servidor", text: $coordinator.serverAddress)
-                        .textContentType(.URL)
-                    TextField("Nome do equipamento", text: $coordinator.displayName)
-                    SecureField("Código de registo (se aplicável)", text: $coordinator.enrollmentCode)
-                    Button(coordinator.settings.agentId == nil ? "Registar e ligar" : "Voltar a ligar") {
-                        Task {
-                            if coordinator.settings.agentId == nil {
-                                await coordinator.enrollAndConnect()
-                            } else {
-                                await coordinator.connectExisting()
-                            }
+                    Picker("Tipo de servidor", selection: $coordinator.connectionMode) {
+                        ForEach(ServerConnectionMode.allCases, id: \.self) { mode in
+                            Text(mode.title).tag(mode)
                         }
                     }
-                    .buttonStyle(.borderedProminent)
+                    .pickerStyle(.segmented)
+                    TextField("Servidor", text: $coordinator.serverAddress)
+                        .textContentType(.URL)
+                    if coordinator.connectionMode == .cloud {
+                        TextField("NIF da escola", text: $coordinator.schoolIdentifier)
+                            #if os(iOS)
+                            .textInputAutocapitalization(.characters)
+                            .autocorrectionDisabled()
+                            .keyboardType(.asciiCapable)
+                            #endif
+                        Text("A Cloud usa HTTPS público e associa o equipamento à escola indicada.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    TextField("Nome do equipamento", text: $coordinator.displayName)
+                    if coordinator.connectionMode == .local {
+                        SecureField("Código de registo (se aplicável)", text: $coordinator.enrollmentCode)
+                    }
+                    if coordinator.settings.agentId == nil {
+                        Button("Registar e ligar") {
+                            Task { await coordinator.enrollAndConnect() }
+                        }
+                        .buttonStyle(.borderedProminent)
+                    } else {
+                        Button("Voltar a ligar") {
+                            Task { await coordinator.connectExisting() }
+                        }
+                        .buttonStyle(.borderedProminent)
+                        Button("Registar novamente") {
+                            Task { await coordinator.enrollAndConnect() }
+                        }
+                        .buttonStyle(.bordered)
+                    }
                     statusBadge
                 }
 

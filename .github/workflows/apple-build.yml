@@ -23,6 +23,36 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  tests:
+    name: Shared Apple tests
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+      - name: Generate Xcode project
+        working-directory: src/iWebClassroom.Apple
+        run: xcodegen generate --spec project.yml
+      - name: Test shared Local and Cloud behavior
+        working-directory: src/iWebClassroom.Apple
+        run: |
+          xcodebuild \
+            -project iWebClassroom.xcodeproj \
+            -scheme iWebClassroom-macOS \
+            -configuration Debug \
+            -destination 'platform=macOS' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData-tests" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            test
+
   build:
     name: ${{ matrix.name }}
     runs-on: macos-15-intel

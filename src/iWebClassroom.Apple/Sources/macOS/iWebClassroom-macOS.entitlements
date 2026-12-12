@@ -10,5 +10,9 @@
     <array>
         <string>group.app.iwebclassroom.agent</string>
     </array>
+    <key>keychain-access-groups</key>
+    <array>
+        <string>$(AppIdentifierPrefix)app.iwebclassroom.shared</string>
+    </array>
 </dict>
 </plist>

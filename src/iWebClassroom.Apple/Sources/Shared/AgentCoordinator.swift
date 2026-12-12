@@ -13,6 +13,8 @@ final class AgentCoordinator: ObservableObject {
     @Published private(set) var profile: AgentSummary?
     @Published private(set) var connectionState = "disconnected"
     @Published var serverAddress: String
+    @Published var connectionMode: ServerConnectionMode
+    @Published var schoolIdentifier: String
     @Published var displayName: String
     @Published var enrollmentCode = ""
     @Published var roomCode = ""
@@ -43,6 +45,8 @@ final class AgentCoordinator: ObservableObject {
         let loaded = settingsStore.load()
         settings = loaded
         serverAddress = loaded.serverURL
+        connectionMode = loaded.connectionMode
+        schoolIdentifier = loaded.schoolIdentifier
         displayName = loaded.displayName
     }
 
@@ -82,32 +86,44 @@ final class AgentCoordinator: ObservableObject {
     func enrollAndConnect() async {
         do {
             activity = "A registar o equipamento…"
-            guard let configured = URL(string: serverAddress.trimmingCharacters(in: .whitespacesAndNewlines)) else {
-                throw LocalServerError.invalidURL
+            let configured = try ConnectionConfiguration.serverURL(from: serverAddress, mode: connectionMode)
+            let normalizedSchoolIdentifier = connectionMode == .cloud
+                ? try ConnectionConfiguration.validatedSchoolIdentifier(schoolIdentifier)
+                : ""
+            let destination: URL
+            let certificate: Data?
+            if connectionMode == .local {
+                let trust = try await bootstrapper.ensureTrusted(
+                    configuredURL: configured,
+                    authorizationHeaders: ["X-Enrollment-Code": enrollmentCode]
+                )
+                destination = trust.secureURL
+                certificate = trust.rootCertificate
+            } else {
+                destination = configured
+                certificate = nil
             }
-            let trust = try await bootstrapper.ensureTrusted(
-                configuredURL: configured,
-                authorizationHeaders: ["X-Enrollment-Code": enrollmentCode]
+            rootCertificate = certificate
+            let temporaryAPI = AgentAPIClient(
+                baseURL: destination,
+                session: makeSession(rootCertificate: certificate),
+                settings: nil
             )
-            rootCertificate = trust.rootCertificate
-            let session = URLSession(
-                configuration: .default,
-                delegate: PinnedServerTrustDelegate(rootCertificate: trust.rootCertificate),
-                delegateQueue: nil
-            )
-            let temporaryAPI = AgentAPIClient(baseURL: trust.secureURL, session: session, settings: nil)
             let response = try await temporaryAPI.enroll(
                 EnrollmentRequest(
                     machineId: settings.machineId,
                     displayName: displayName.isEmpty ? settings.displayName : displayName,
                     role: .student,
                     classroomId: "PENDENTE",
-                    enrollmentCode: enrollmentCode,
+                    enrollmentCode: connectionMode == .local ? enrollmentCode : "",
                     isShared: false,
-                    clientPlatform: currentPlatform().rawValue
+                    clientPlatform: currentPlatform().rawValue,
+                    schoolIdentifier: connectionMode == .cloud ? normalizedSchoolIdentifier : nil
                 )
             )
-            settings.serverURL = normalizedServerURL(trust.secureURL)
+            settings.serverURL = normalizedServerURL(destination)
+            settings.connectionMode = connectionMode
+            settings.schoolIdentifier = normalizedSchoolIdentifier
             settings.agentId = response.agentId
             settings.agentToken = response.agentToken
             settings.displayName = displayName
@@ -115,7 +131,9 @@ final class AgentCoordinator: ObservableObject {
             settings.classroomId = "PENDENTE"
             settings.isShared = false
             settingsStore.save(settings)
-            try await connect(using: settings, secureURL: trust.secureURL, rootCertificate: trust.rootCertificate)
+            schoolIdentifier = normalizedSchoolIdentifier
+            serverAddress = settings.serverURL
+            try await connect(using: settings, secureURL: destination, rootCertificate: certificate)
         } catch {
             activity = ""
             alert = AgentAlert(title: "Ligação", message: error.localizedDescription)
@@ -125,17 +143,25 @@ final class AgentCoordinator: ObservableObject {
 
     func connectExisting() async {
         do {
-            guard let configured = URL(string: settings.serverURL),
-                  let agentId = settings.agentId else { throw LocalServerError.notEnrolled }
+            guard let agentId = settings.agentId else { throw LocalServerError.notEnrolled }
             activity = "A ligar ao servidor…"
-            let trust = try await bootstrapper.ensureTrusted(
-                configuredURL: configured,
-                authorizationHeaders: [
-                    "X-Agent-Id": agentId.uuidString,
-                    "X-Agent-Token": settings.agentToken
-                ]
+            let configured = try ConnectionConfiguration.serverURL(
+                from: settings.serverURL,
+                mode: settings.connectionMode
             )
-            try await connect(using: settings, secureURL: trust.secureURL, rootCertificate: trust.rootCertificate)
+            if settings.connectionMode == .local {
+                let trust = try await bootstrapper.ensureTrusted(
+                    configuredURL: configured,
+                    authorizationHeaders: [
+                        "X-Agent-Id": agentId.uuidString,
+                        "X-Agent-Token": settings.agentToken
+                    ]
+                )
+                try await connect(using: settings, secureURL: trust.secureURL, rootCertificate: trust.rootCertificate)
+            } else {
+                _ = try ConnectionConfiguration.validatedSchoolIdentifier(settings.schoolIdentifier)
+                try await connect(using: settings, secureURL: configured, rootCertificate: nil)
+            }
         } catch {
             connectionState = "error"
             activity = ""
@@ -160,22 +186,30 @@ final class AgentCoordinator: ObservableObject {
             for rawURL in resolution.serverUrls {
                 do {
                     guard let destination = URL(string: rawURL) else { continue }
-                    let trust = try await bootstrapper.ensureTrusted(
-                        configuredURL: destination,
-                        authorizationHeaders: ["X-Room-Handoff": token]
-                    )
-                    let session = URLSession(
-                        configuration: .default,
-                        delegate: PinnedServerTrustDelegate(rootCertificate: trust.rootCertificate),
-                        delegateQueue: nil
-                    )
-                    let roamingAPI = AgentAPIClient(baseURL: trust.secureURL, session: session, settings: nil)
+                    let roamingURL: URL
+                    let certificate: Data?
+                    if settings.connectionMode == .local {
+                        let trust = try await bootstrapper.ensureTrusted(
+                            configuredURL: destination,
+                            authorizationHeaders: ["X-Room-Handoff": token]
+                        )
+                        roamingURL = trust.secureURL
+                        certificate = trust.rootCertificate
+                    } else {
+                        roamingURL = try ConnectionConfiguration.serverURL(
+                            from: destination.absoluteString,
+                            mode: .cloud
+                        )
+                        certificate = nil
+                    }
+                    let session = makeSession(rootCertificate: certificate)
+                    let roamingAPI = AgentAPIClient(baseURL: roamingURL, session: session, settings: nil)
                     let roaming = try await roamingAPI.roam(
                         handoffToken: token,
                         clientPlatform: currentPlatform().rawValue
                     )
                     var roamingSettings = settings
-                    roamingSettings.serverURL = trust.secureURL.absoluteString
+                    roamingSettings.serverURL = roamingURL.absoluteString
                     roamingSettings.agentId = roaming.enrollment.agentId
                     roamingSettings.agentToken = roaming.enrollment.agentToken
                     roamingSettings.role = .student
@@ -183,8 +217,8 @@ final class AgentCoordinator: ObservableObject {
                     roamingSettings.isShared = true
                     try await connect(
                         using: roamingSettings,
-                        secureURL: trust.secureURL,
-                        rootCertificate: trust.rootCertificate
+                        secureURL: roamingURL,
+                        rootCertificate: certificate
                     )
                     activity = "Ligado a \(roaming.lesson.roomName)"
                     roomCode = ""
@@ -217,15 +251,11 @@ final class AgentCoordinator: ObservableObject {
     private func connect(
         using activeSettings: AgentSettings,
         secureURL: URL,
-        rootCertificate: Data
+        rootCertificate: Data?
     ) async throws {
         hub?.disconnect()
         self.rootCertificate = rootCertificate
-        let session = URLSession(
-            configuration: .default,
-            delegate: PinnedServerTrustDelegate(rootCertificate: rootCertificate),
-            delegateQueue: nil
-        )
+        let session = makeSession(rootCertificate: rootCertificate)
         let client = AgentAPIClient(baseURL: secureURL, session: session, settings: activeSettings)
         let connection = ClassroomHubConnection(baseURL: secureURL, session: session, settings: activeSettings)
         connection.onCommand = { [weak self] command in await self?.handle(command) }
@@ -247,7 +277,7 @@ final class AgentCoordinator: ObservableObject {
             )
         )
         await refreshProfile()
-        await telemetry.information(category: "Connection", code: "server_connected", message: "Connected to the local classroom server.")
+        await telemetry.information(category: "Connection", code: "server_connected", message: "Connected to the classroom server.")
         await telemetry.uploadIfDue(using: client, force: true)
     }
 
@@ -406,6 +436,15 @@ final class AgentCoordinator: ObservableObject {
     private func normalizedServerURL(_ url: URL) -> String {
         let value = url.absoluteString
         return value.hasSuffix("/") ? String(value.dropLast()) : value
+    }
+
+    private func makeSession(rootCertificate: Data?) -> URLSession {
+        guard let rootCertificate else { return URLSession(configuration: .default) }
+        return URLSession(
+            configuration: .default,
+            delegate: PinnedServerTrustDelegate(rootCertificate: rootCertificate),
+            delegateQueue: nil
+        )
     }
 
     private func currentDisplays() -> [DisplayDescriptor] {

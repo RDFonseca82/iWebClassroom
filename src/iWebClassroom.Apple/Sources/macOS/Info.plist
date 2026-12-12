@@ -24,6 +24,8 @@
     <string>AppIcon</string>
     <key>ITSAppUsesNonExemptEncryption</key>
     <false/>
+    <key>KeychainAccessGroup</key>
+    <string>$(AppIdentifierPrefix)app.iwebclassroom.shared</string>
     <key>LSApplicationCategoryType</key>
     <string>public.app-category.education</string>
     <key>LSMinimumSystemVersion</key>

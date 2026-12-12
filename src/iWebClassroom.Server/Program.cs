@@ -453,6 +453,14 @@ app.MapPost("/api/v1/enrollment", async (
                 LicenseModules.AndroidAgents,
                 "device_platform_not_licensed"));
         }
+        if (tenantPlatform is DevicePlatforms.MacOS or DevicePlatforms.IPadOS && !tenant.AppleAgentsAllowed)
+        {
+            return DevicePlatformLicenseProblem(httpRequest, new DevicePlatformLicenseDecision(
+                false,
+                tenantPlatform,
+                LicenseModules.AppleAgents,
+                "device_platform_not_licensed"));
+        }
         var tenantAgents = agentRegistry.List(tenant.SchoolId);
         var machineAlreadyRegistered = tenantAgents.Any(agent =>
             string.Equals(agent.MachineId, request.MachineId, StringComparison.OrdinalIgnoreCase));

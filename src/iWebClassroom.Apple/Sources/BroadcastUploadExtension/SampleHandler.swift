@@ -14,19 +14,26 @@ final class SampleHandler: RPBroadcastSampleHandler, @unchecked Sendable {
 
     override func broadcastStarted(withSetupInfo setupInfo: [String: NSObject]?) {
         guard let configuration = settingsStore.broadcastConfiguration(),
-              let baseURL = URL(string: configuration.0.serverURL),
-              let host = baseURL.host,
-              let rootCertificate = settingsStore.rootCertificate(for: host) else {
+              let baseURL = URL(string: configuration.0.serverURL) else {
             finishBroadcastWithError(broadcastError("A aplicação ainda não está ligada ao servidor."))
             return
         }
         viewers = configuration.1
         publishesStudentScreen = configuration.2
-        let session = URLSession(
-            configuration: .default,
-            delegate: PinnedServerTrustDelegate(rootCertificate: rootCertificate),
-            delegateQueue: nil
-        )
+        let rootCertificate = baseURL.host.flatMap { settingsStore.rootCertificate(for: $0) }
+        let session: URLSession
+        if configuration.0.connectionMode == .local, let rootCertificate {
+            session = URLSession(
+                configuration: .default,
+                delegate: PinnedServerTrustDelegate(rootCertificate: rootCertificate),
+                delegateQueue: nil
+            )
+        } else if configuration.0.connectionMode == .cloud {
+            session = URLSession(configuration: .default)
+        } else {
+            finishBroadcastWithError(broadcastError("O certificado do servidor local não está disponível."))
+            return
+        }
         let connection = ClassroomHubConnection(baseURL: baseURL, session: session, settings: configuration.0)
         Task { [weak self] in
             do {

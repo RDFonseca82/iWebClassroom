@@ -1,6 +1,6 @@
 # iWebClassroom Apple Agent
 
-Native Swift client for iPadOS and macOS. It intentionally uses the same local Windows server,
+Native Swift client for iPadOS and macOS. It intentionally uses the same local or iWebIT Cloud server,
 enrollment endpoints, agent headers, SignalR hub methods and classroom command payloads as the
 existing Windows agent.
 
@@ -51,6 +51,23 @@ The Windows server exposes its public school CA on the bootstrap HTTP port 7080.
 cannot install a root certificate
 silently. This client stores that CA inside its sandbox and uses it as a private trust anchor for
 HTTPS and WebSocket connections to port 7443. TLS validation is never disabled.
+
+## Local and iWebIT Cloud enrollment
+
+The same iPadOS and macOS applications support two explicit connection modes:
+
+- **Local server** accepts the school server address and keeps the existing private-CA bootstrap
+  on ports 7080/7443. No NIF is sent.
+- **iWebIT Cloud** requires a public HTTPS address and the school's NIF. The NIF is normalized and
+  sent as the existing `schoolIdentifier` enrollment field; the Cloud node resolves the tenant,
+  enforces the device limit and requires the `agents-macos-ipados` license module.
+
+Profile, capabilities and SignalR/WebSocket traffic use the same enrolled agent identity after
+registration. Public Cloud certificates use the Apple system trust store, including connections
+through reverse proxies. Local certificates remain pinned to the school CA. Agent tokens are held
+in a shared, device-only Keychain item so the ReplayKit extension can authenticate without placing
+credentials in the App Group preferences. The NIF is stored only as sandboxed connection
+configuration and no password is retained.
 
 ## Platform constraints
 
