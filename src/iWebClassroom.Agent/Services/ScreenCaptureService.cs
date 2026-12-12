@@ -14,7 +14,8 @@ public sealed class ScreenCaptureService : IAsyncDisposable
 
     public bool IsRunning => _captureTask is { IsCompleted: false };
 
-    public void Start(int displayIndex, Func<byte[], CancellationToken, Task> publishFrame)
+    public void Start(int displayIndex, Func<byte[], CancellationToken, Task> publishFrame,
+        int maxWidth = 1024, int maxHeight = 720, int quality = 44, int intervalMilliseconds = 170)
     {
         if (IsRunning)
         {
@@ -22,7 +23,8 @@ public sealed class ScreenCaptureService : IAsyncDisposable
         }
 
         _captureCancellation = new CancellationTokenSource();
-        _captureTask = CaptureLoopAsync(displayIndex, publishFrame, _captureCancellation.Token);
+        _captureTask = CaptureLoopAsync(displayIndex, publishFrame, _captureCancellation.Token,
+            maxWidth, maxHeight, quality, intervalMilliseconds);
     }
 
     public async Task StopAsync()
@@ -53,29 +55,41 @@ public sealed class ScreenCaptureService : IAsyncDisposable
         }
     }
 
-    private static async Task CaptureLoopAsync(int displayIndex, Func<byte[], CancellationToken, Task> publishFrame, CancellationToken cancellationToken)
+    private static async Task CaptureLoopAsync(int displayIndex, Func<byte[], CancellationToken, Task> publishFrame,
+        CancellationToken cancellationToken, int maxWidth, int maxHeight, int quality, int intervalMilliseconds)
     {
         byte[]? previousFrame = null;
         var lastPublishedUtc = DateTimeOffset.MinValue;
-        using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(170));
+        Task? pendingPublish = null;
+        using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(Math.Max(50, intervalMilliseconds)));
         while (await timer.WaitForNextTickAsync(cancellationToken))
         {
-            var frame = CaptureJpeg(displayIndex, 1024, 720, 44);
+            if (pendingPublish is { IsCompleted: false })
+            {
+                continue;
+            }
+            if (pendingPublish is not null)
+            {
+                await pendingPublish;
+                pendingPublish = null;
+            }
+            var frame = CaptureJpeg(displayIndex, maxWidth, maxHeight, quality);
             var unchanged = previousFrame is not null && previousFrame.AsSpan().SequenceEqual(frame);
             if (unchanged && DateTimeOffset.UtcNow - lastPublishedUtc < TimeSpan.FromSeconds(5))
             {
                 continue;
             }
             previousFrame = frame;
-            await publishFrame(frame, cancellationToken);
+            pendingPublish = publishFrame(frame, cancellationToken);
             lastPublishedUtc = DateTimeOffset.UtcNow;
+        }
+        if (pendingPublish is not null)
+        {
+            await pendingPublish;
         }
     }
 
-    public static byte[] CaptureThumbnailJpeg(int displayIndex = 0) =>
-        CaptureJpeg(displayIndex, 360, 203, 30);
-
-    private static byte[] CaptureJpeg(int displayIndex, int maximumWidth, int maximumHeight, int quality)
+    private static byte[] CaptureJpeg(int displayIndex, int maxWidth, int maxHeight, int quality)
     {
         var screens = System.Windows.Forms.Screen.AllScreens;
         var selected = screens[Math.Clamp(displayIndex, 0, Math.Max(0, screens.Length - 1))];
@@ -98,15 +112,15 @@ public sealed class ScreenCaptureService : IAsyncDisposable
             var source = Imaging.CreateBitmapSourceFromHBitmap(bitmap, IntPtr.Zero, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
             source.Freeze();
             BitmapSource output = source;
-            if (source.PixelWidth > maximumWidth || source.PixelHeight > maximumHeight)
+            if (source.PixelWidth > maxWidth || source.PixelHeight > maxHeight)
             {
-                var scale = Math.Min((double)maximumWidth / source.PixelWidth, (double)maximumHeight / source.PixelHeight);
+                var scale = Math.Min((double)maxWidth / source.PixelWidth, (double)maxHeight / source.PixelHeight);
                 var transformed = new TransformedBitmap(source, new ScaleTransform(scale, scale));
                 transformed.Freeze();
                 output = transformed;
             }
 
-            var encoder = new JpegBitmapEncoder { QualityLevel = quality };
+            var encoder = new JpegBitmapEncoder { QualityLevel = Math.Clamp(quality, 20, 95) };
             encoder.Frames.Add(BitmapFrame.Create(output));
             using var stream = new MemoryStream();
             encoder.Save(stream);

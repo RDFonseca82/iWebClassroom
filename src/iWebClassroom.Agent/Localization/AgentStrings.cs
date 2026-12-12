@@ -45,6 +45,8 @@ public static class AgentStrings
         [nameof(ActiveLesson)] = ["AULA ATIVA", "ACTIVE LESSON", "CLASE ACTIVA"],
         [nameof(InLesson)] = ["Está na aula", "You are in the lesson", "Está en la clase"],
         [nameof(ActiveLessonHelp)] = ["Este computador permanece nesta aula até o professor a terminar ou a ligação deixar de ser válida.", "This computer remains in this lesson until the teacher ends it or the connection is no longer valid.", "Este equipo permanece en esta clase hasta que el profesor la termine o la conexión deje de ser válida."],
+        [nameof(LessonStartedTitle)] = ["Aula iniciada", "Lesson started", "Clase iniciada"],
+        [nameof(LessonStartedMessage)] = ["A aula «{0}» começou com o professor {1}.", "The lesson “{0}” has started with teacher {1}.", "La clase «{0}» ha comenzado con el profesor {1}."],
         [nameof(ConnectedToLesson)] = ["Ligado à aula", "Connected to lesson", "Conectado a la clase"],
         [nameof(ReconnectingToLesson)] = ["A restabelecer a ligação à aula…", "Reconnecting to lesson…", "Reconectando a la clase…"],
         [nameof(TeacherEmail)] = ["E-mail do professor", "Teacher email", "Correo del profesor"],
@@ -83,6 +85,11 @@ public static class AgentStrings
         [nameof(EnrollmentInvalid)] = ["O código de inscrição não é válido.", "The enrollment code is invalid.", "El código de inscripción no es válido."],
         [nameof(EnrollmentUnavailable)] = ["O servidor ainda não tem a inscrição configurada.", "Enrollment is not configured on the server yet.", "La inscripción aún no está configurada en el servidor."],
         [nameof(EnrollmentFailed)] = ["A inscrição falhou ({0}).", "Enrollment failed ({0}).", "La inscripción ha fallado ({0})."],
+        [nameof(SchoolNotAuthorized)] = ["A escola não está autorizada neste servidor Cloud. Confirme no portal a licença Cloud, a atribuição do servidor e o NIF introduzido.", "The school is not authorised on this Cloud server. Check the Cloud licence, server assignment and school identifier in the portal.", "La escuela no está autorizada en este servidor Cloud. Compruebe la licencia Cloud, la asignación del servidor y el identificador introducido."],
+        [nameof(DeviceLimitReached)] = ["O limite de computadores da licença da escola foi atingido.", "The school's licensed computer limit has been reached.", "Se ha alcanzado el límite de equipos de la licencia de la escuela."],
+        [nameof(SchoolValidationUnavailable)] = ["O servidor Cloud não conseguiu validar a escola na gestão central. Abra a consola do servidor Cloud e confirme a ligação central.", "The Cloud server could not validate the school with central management. Open the Cloud server console and check central connectivity.", "El servidor Cloud no pudo validar la escuela con la gestión central. Abra la consola del servidor Cloud y compruebe la conexión central."],
+        [nameof(SchoolIdentifierRequired)] = ["Indique o NIF/identificador da escola no instalador Cloud Agent. O endereço do servidor, por si só, não identifica a escola.", "Enter the school's tax identifier in the Cloud Agent installer. The server address alone does not identify the school.", "Introduzca el identificador fiscal de la escuela en el instalador Cloud Agent. La dirección del servidor por sí sola no identifica la escuela."],
+        [nameof(CloudAgentRequired)] = ["Este endereço é um servidor Cloud. Instale o Cloud Agent e não o agente local normal.", "This address is a Cloud server. Install the Cloud Agent rather than the standard local agent.", "Esta dirección es un servidor Cloud. Instale Cloud Agent, no el agente local estándar."],
         [nameof(EmptyEnrollmentResponse)] = ["O servidor devolveu uma resposta de inscrição vazia.", "The server returned an empty enrollment response.", "El servidor devolvió una respuesta de inscripción vacía."],
         [nameof(CertificateBootstrapFailed)] = ["Não foi possível obter o certificado seguro do servidor local.", "The local server security certificate could not be obtained.", "No se pudo obtener el certificado seguro del servidor local."],
         [nameof(InvalidServerCertificate)] = ["O certificado apresentado não pertence a um servidor iWebClassroom válido.", "The certificate presented does not belong to a valid iWebClassroom server.", "El certificado presentado no pertenece a un servidor iWebClassroom válido."],
@@ -153,6 +160,8 @@ public static class AgentStrings
     public static string ActiveLesson => Text(nameof(ActiveLesson));
     public static string InLesson => Text(nameof(InLesson));
     public static string ActiveLessonHelp => Text(nameof(ActiveLessonHelp));
+    public static string LessonStartedTitle => Text(nameof(LessonStartedTitle));
+    public static string LessonStartedMessage => Text(nameof(LessonStartedMessage));
     public static string ConnectedToLesson => Text(nameof(ConnectedToLesson));
     public static string ReconnectingToLesson => Text(nameof(ReconnectingToLesson));
     public static string TeacherEmail => Text(nameof(TeacherEmail));
@@ -191,6 +200,11 @@ public static class AgentStrings
     public static string EnrollmentInvalid => Text(nameof(EnrollmentInvalid));
     public static string EnrollmentUnavailable => Text(nameof(EnrollmentUnavailable));
     public static string EnrollmentFailed => Text(nameof(EnrollmentFailed));
+    public static string SchoolNotAuthorized => Text(nameof(SchoolNotAuthorized));
+    public static string DeviceLimitReached => Text(nameof(DeviceLimitReached));
+    public static string SchoolValidationUnavailable => Text(nameof(SchoolValidationUnavailable));
+    public static string SchoolIdentifierRequired => Text(nameof(SchoolIdentifierRequired));
+    public static string CloudAgentRequired => Text(nameof(CloudAgentRequired));
     public static string EmptyEnrollmentResponse => Text(nameof(EmptyEnrollmentResponse));
     public static string CertificateBootstrapFailed => Text(nameof(CertificateBootstrapFailed));
     public static string InvalidServerCertificate => Text(nameof(InvalidServerCertificate));

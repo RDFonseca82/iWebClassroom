@@ -3,7 +3,7 @@
 ## Servidor
 
 1. Reserve preferencialmente um nome DNS, por exemplo `classroom.escola.local`; também pode usar qualquer IP estável do servidor.
-2. Publique o servidor com `scripts/build-release.ps1` ou descarregue o MSI da release.
+2. Publique o servidor com a release GitHub criada pela tag `vX.Y.Z` ou descarregue o MSI da release.
 3. Instale o MSI como administrador e escolha o idioma. Para implantação silenciosa use `msiexec /i <ficheiro.msi> /qn INSTALLLANGUAGE=pt-PT /norestart`.
 4. Confirme que as portas TCP 7080 e 7443 estão acessíveis nas VLAN necessárias. O MSI cria regras da Firewall do Windows limitadas à sub-rede local.
 5. Proteja a pasta `C:\ProgramData\iWebClassroom\Server` e faça cópias de segurança.
@@ -14,6 +14,8 @@
 10. Termine e volte a iniciar a sessão Windows, ou execute `iWebClassroom.Server.Tray.exe`, para mostrar o ícone do servidor junto ao relógio.
 
 Os administradores da escola podem obter os dois MSI e copiar os comandos de instalação em **Portal Cloud → Escola → Transferências**. Os downloads exigem uma sessão autenticada com acesso à escola.
+
+O instalador do servidor Cloud central é diferente e não é público. A Action cria o artefacto privado `iWebClassroom-CloudNode-private-vX.Y.Z`; depois de cada release, coloque o MSI em `PLATFORM_CLOUD_SERVER_RELEASE_DIRECTORY` no servidor Laravel. O nome tem de manter o formato `iWebClassroom-CloudNode-X.Y.Z-win-x64.msi`. A área **Transferências da plataforma** mostra a versão, tamanho e SHA-256 do ficheiro que está efetivamente nessa pasta.
 
 ### Aprovar uma atualização do servidor
 
@@ -41,12 +43,21 @@ O portal associa cada credencial técnica a uma única instalação através do 
 
 Numa sala fixa, use a mesma sala predefinida em todos os postos de aluno e marque apenas o computador do professor como `Teacher`. Num portátil de professor que circule entre salas, a sala predefinida é apenas informativa: a consola permite escolhê-lo como professor de qualquer sala.
 
+### Android e Chromebooks
+
+1. Ative o módulo **Agentes Android** na licença da escola. Sem o módulo, o portal não apresenta o APK e os servidores recusam novos registos Android.
+2. Em **Escola → Transferências**, descarregue o APK assinado e instale-o no tablet Android ou Chromebook. Para muitos equipamentos, distribua o mesmo APK com a gestão Android ou Google Admin.
+3. Para um servidor local, escolha **Servidor local**, indique o hostname da escola e importe na aplicação a autoridade HTTPS obtida pelo botão de certificado. A API e o SignalR usam a porta 7443.
+4. Para um servidor iWebIT Cloud, escolha **iWebIT Cloud**, indique o hostname público atribuído e o NIF da escola. O agente usa HTTPS público na porta 443; o servidor resolve o NIF na consola Cloud, valida o módulo e aplica o limite de dispositivos.
+5. Atribua o novo equipamento em **Computadores**. A mesma aplicação pode coexistir em aulas com agentes Windows, Android e ChromeOS.
+
 ## Portas
 
 | Origem | Destino | Porta | Uso |
 | --- | --- | --- | --- |
 | Agentes no primeiro registo | Servidor local | TCP 7080 | obtenção autenticada da autoridade local e redirecionamento HTTPS |
 | Professores/alunos | Servidor local | TCP 7443 | painel, API e WebSocket SignalR por HTTPS |
+| Agentes Android/ChromeOS Cloud | Servidor Cloud atribuído | TCP 443 | registo por NIF, API e WebSocket SignalR por HTTPS público |
 | Servidor | `cloud.iwebclassroom.app` | TCP 443 | autenticação, sincronização, atualizações aprovadas, diretório de salas, bilhetes de roaming e heartbeat de carga |
 
 Não é necessária qualquer ligação iniciada do servidor para os computadores dos alunos.

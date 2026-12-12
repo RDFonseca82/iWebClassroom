@@ -2,7 +2,9 @@ name: build
 
 on:
   push:
-    branches: [main, 'codex/**']
+    branches:
+      - main
+      - 'codex/**'
     tags: ['v*']
   pull_request:
     branches: [main]
@@ -46,7 +48,7 @@ jobs:
             exit $exitCode
           }
       - name: Validate signed Android release
-        if: github.ref == 'refs/heads/codex/android-agent'
+        if: startsWith(github.ref, 'refs/heads/codex/android-')
         shell: pwsh
         env:
           ANDROID_SIGNING_KEY_BASE64: ${{ secrets.ANDROID_SIGNING_KEY_BASE64 }}
@@ -122,6 +124,16 @@ jobs:
             artifacts/*.msi
             artifacts/*.apk
             artifacts/*-stable.json
+          retention-days: 30
+
+      - name: Stage private CloudNode installer
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/upload-artifact@v4
+        with:
+          name: iWebClassroom-CloudNode-private-${{ github.ref_name }}
+          path: artifacts/private/iWebClassroom-CloudNode-*-win-x64.msi
+          if-no-files-found: error
+          retention-days: 30
       - name: Publish GitHub release
         if: startsWith(github.ref, 'refs/tags/v')
         shell: pwsh

@@ -14,15 +14,21 @@ using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Hosting.WindowsServices;
 using Microsoft.Extensions.Options;
 
+var isCloudNodeMode = args.Contains("--cloud", StringComparer.OrdinalIgnoreCase);
 var builder = WindowsServiceHelpers.IsWindowsService()
     ? WebApplication.CreateBuilder(new WebApplicationOptions { Args = args, ContentRootPath = AppContext.BaseDirectory })
     : WebApplication.CreateBuilder(args);
-builder.Host.UseWindowsService(options => options.ServiceName = ServerProduct.ServiceName);
+builder.Host.UseWindowsService(options => options.ServiceName = isCloudNodeMode ? "iWebClassroom.CloudServer" : "iWebClassroom.Server");
 builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: true);
 builder.Configuration.AddJsonFile(
-    Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "iWebClassroom", ServerProduct.DataDirectoryName, "appsettings.Local.json"),
+    Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
+        "iWebClassroom",
+        isCloudNodeMode ? "CloudServer" : "Server",
+        "appsettings.Local.json"),
     optional: true,
     reloadOnChange: true);
+ServerInstallerPreferences.Apply(builder.Configuration, isCloudNodeMode);
 builder.Configuration.AddEnvironmentVariables();
 var configuredDataDirectory = builder.Configuration["Classroom:DataDirectory"] ?? "data";
 builder.Configuration.AddJsonFile(
@@ -32,9 +38,9 @@ builder.Configuration.AddJsonFile(
 // Environment variables remain the highest-priority local override, including in Windows service deployments.
 builder.Configuration.AddEnvironmentVariables();
 BootstrapSecrets.AddOrCreate(builder);
-builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 105_000_000);
+builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 110_000_000);
 builder.Services.Configure<Microsoft.AspNetCore.Http.Features.FormOptions>(options =>
-    options.MultipartBodyLengthLimit = 105_000_000);
+    options.MultipartBodyLengthLimit = 110_000_000);
 builder.Logging.ClearProviders();
 builder.Logging.AddConsole();
 var resolvedDataDirectory = Path.IsPathRooted(configuredDataDirectory)
@@ -46,9 +52,22 @@ builder.Logging.AddProvider(localLogStore);
 // Explicit --urls remains available for development and smoke tests. Installed services use the
 // managed endpoints below, which listen on every active IPv4/IPv6 interface.
 ManagedHttpsCertificateProvider? managedHttps = null;
+PublicHttpsCertificateProvider? publicHttps = null;
+var cloudNodeOptions = builder.Configuration.GetSection("CloudNode").Get<CloudNodeOptions>() ?? new CloudNodeOptions();
+if (cloudNodeOptions.Enabled)
+{
+    builder.Services.AddSingleton<AcmeHttpChallengeStore>();
+}
 if (!args.Contains("--urls", StringComparer.OrdinalIgnoreCase))
 {
-    managedHttps = new ManagedHttpsCertificateProvider(builder.Environment.ContentRootPath, configuredDataDirectory);
+    managedHttps = new ManagedHttpsCertificateProvider(
+        builder.Environment.ContentRootPath,
+        configuredDataDirectory,
+        cloudNodeOptions.Enabled ? cloudNodeOptions.PublicHostname : null);
+    if (cloudNodeOptions.Enabled)
+    {
+        publicHttps = new PublicHttpsCertificateProvider(Options.Create(cloudNodeOptions));
+    }
     if (WindowsServiceHelpers.IsWindowsService())
     {
         try
@@ -61,10 +80,22 @@ if (!args.Contains("--urls", StringComparer.OrdinalIgnoreCase))
         }
     }
     builder.Services.AddSingleton(managedHttps);
+    if (publicHttps is not null)
+    {
+        builder.Services.AddSingleton(publicHttps);
+        builder.Services.AddHostedService<PublicHttpsCertificateRenewalWorker>();
+        if (cloudNodeOptions.AcmeEnabled)
+        {
+            builder.Services.AddHostedService<AcmeCertificateWorker>();
+        }
+    }
     builder.WebHost.ConfigureKestrel(options =>
     {
-        options.ListenAnyIP(7080);
-        options.ListenAnyIP(7443, listen => listen.UseHttps(managedHttps.Current));
+        var httpPort = cloudNodeOptions.Enabled ? Math.Clamp(cloudNodeOptions.HttpPort, 1, 65535) : 7080;
+        var httpsPort = cloudNodeOptions.Enabled ? Math.Clamp(cloudNodeOptions.HttpsPort, 1, 65535) : 7443;
+        options.ListenAnyIP(httpPort);
+        options.ListenAnyIP(httpsPort, listen => listen.UseHttps(https =>
+            https.ServerCertificateSelector = (_, _) => publicHttps?.Current ?? managedHttps.Current));
     });
     builder.Services.AddHostedService<HttpsCertificateRenewalWorker>();
 }
@@ -72,6 +103,7 @@ if (!args.Contains("--urls", StringComparer.OrdinalIgnoreCase))
 builder.Services.Configure<ClassroomOptions>(builder.Configuration.GetSection("Classroom"));
 builder.Services.Configure<ServerUpdateOptions>(builder.Configuration.GetSection("Update"));
 builder.Services.Configure<CloudSyncOptions>(builder.Configuration.GetSection("CloudSync"));
+builder.Services.Configure<CloudNodeOptions>(builder.Configuration.GetSection("CloudNode"));
 builder.Services.AddSingleton<AgentRegistry>();
 builder.Services.AddSingleton<LessonRegistry>();
 builder.Services.AddSingleton<StudentScreenStore>();
@@ -86,6 +118,8 @@ builder.Services.AddSingleton<CloudDirectoryStore>();
 builder.Services.AddSingleton<CloudConfigurationStore>();
 builder.Services.AddSingleton<CloudSyncClient>();
 builder.Services.AddSingleton<CloudSyncService>();
+builder.Services.AddSingleton<CloudTenantClient>();
+builder.Services.AddSingleton<CloudNodeStatusStore>();
 builder.Services.AddSingleton(localLogStore);
 builder.Services.AddSingleton<LocalServerEndpointProvider>();
 builder.Services.AddSingleton<CloudRoomService>();
@@ -97,6 +131,7 @@ builder.Services.AddSingleton<ServerMaintenanceState>();
 builder.Services.AddSingleton<UpdateCatalog>();
 builder.Services.AddHttpClient(nameof(ServerUpdateWorker), client => client.Timeout = TimeSpan.FromMinutes(5));
 builder.Services.AddHttpClient(nameof(CloudSyncClient));
+builder.Services.AddHttpClient(nameof(CloudTenantClient));
 builder.Services.AddHttpClient(nameof(PeerCoordinationService))
     .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
     {
@@ -107,6 +142,7 @@ builder.Services.AddHttpClient(nameof(PeerCoordinationService))
 builder.Services.AddHostedService<CloudSyncWorker>();
 builder.Services.AddHostedService<CloudDirectorySyncWorker>();
 builder.Services.AddHostedService<CloudRoomHeartbeatWorker>();
+builder.Services.AddHostedService<CloudNodeHeartbeatWorker>();
 builder.Services.AddHostedService<CloudLogUploadWorker>();
 builder.Services.AddHostedService<UsageStatisticsWorker>();
 builder.Services.AddHostedService<PeerCoordinationWorker>();
@@ -228,21 +264,64 @@ if (!app.Environment.IsDevelopment())
 if (builder.Configuration.GetValue("Security:RequireHttps", true))
 {
     app.UseWhen(
-        context => !context.Request.Path.StartsWithSegments("/api/v1/certificate/root"),
+        context => !context.Request.Path.StartsWithSegments("/api/v1/certificate/root") &&
+                   !context.Request.Path.StartsWithSegments("/.well-known/acme-challenge"),
         branch => branch.UseHttpsRedirection());
+}
+if (cloudNodeOptions.Enabled)
+{
+    app.Use(async (context, next) =>
+    {
+        if (context.Request.Path.Equals("/admin.html", StringComparison.OrdinalIgnoreCase))
+        {
+            context.Response.Redirect("/cloud-status.html");
+            return;
+        }
+
+        await next();
+    });
 }
 app.UseDefaultFiles();
 app.UseStaticFiles();
 app.UseRateLimiter();
 
-app.MapGet("/health", () => Results.Ok(new
+app.MapGet("/health", (IOptions<CloudNodeOptions> cloudNode, CloudNodeStatusStore centralStatus) =>
+{
+    var central = centralStatus.Snapshot();
+    return Results.Ok(new
 {
     status = "healthy",
     version = Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "0.0.0",
     productFlavor = ServerProduct.Flavor,
     deploymentMode = ServerProduct.DeploymentMode,
-    utc = DateTimeOffset.UtcNow
-}));
+    utc = DateTimeOffset.UtcNow,
+    mode = cloudNode.Value.Enabled ? "cloud" : "local",
+    publicHostname = cloudNode.Value.Enabled ? cloudNode.Value.PublicHostname : null,
+    publicCertificate = cloudNode.Value.Enabled ? publicHttps?.IsAvailable == true : (bool?) null,
+    publicCertificateExpiresUtc = cloudNode.Value.Enabled ? publicHttps?.Current?.NotAfter.ToUniversalTime() : null,
+    acmeEnabled = cloudNode.Value.Enabled ? cloudNode.Value.AcmeEnabled : (bool?) null,
+    centralManagementConfigured = cloudNode.Value.Enabled
+        ? !string.IsNullOrWhiteSpace(cloudNode.Value.PublicHostname)
+        : (bool?) null,
+    centralManagementReachable = cloudNode.Value.Enabled ? central.Reachable : (bool?) null,
+    lastCentralContactUtc = cloudNode.Value.Enabled ? central.LastContactUtc : null,
+    centralManagementError = cloudNode.Value.Enabled ? central.Error : null
+    });
+});
+
+if (cloudNodeOptions.Enabled)
+{
+    app.MapGet("/.well-known/acme-challenge/{token}", (
+        string token,
+        AcmeHttpChallengeStore challenges,
+        HttpResponse response) =>
+    {
+        response.Headers.CacheControl = "no-store";
+        return challenges.TryGet(token, out var keyAuthorization)
+            ? Results.Text(keyAuthorization, "text/plain")
+            : Results.NotFound();
+    }).ExcludeFromDescription();
+}
 
 app.MapGet("/api/v1/version", () => Results.Ok(new
 {
@@ -322,6 +401,8 @@ app.MapPost("/api/v1/enrollment", async (
     HttpRequest httpRequest,
     EnrollmentRequest request,
     AgentRegistry agentRegistry,
+    CloudTenantClient tenants,
+    IOptions<CloudNodeOptions> cloudNode,
     IConfiguration configuration,
     CancellationToken cancellationToken) =>
 {
@@ -339,16 +420,67 @@ app.MapPost("/api/v1/enrollment", async (
             EnrollmentCode = string.Empty
         };
 
+    if (cloudNode.Value.Enabled)
+    {
+        if (string.IsNullOrWhiteSpace(request.SchoolIdentifier))
+        {
+            return Results.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["schoolIdentifier"] = ["The school identifier is required for a Cloud agent."]
+            });
+        }
+
+        CloudTenantIdentity? tenant;
+        try
+        {
+            tenant = await tenants.ResolveSchoolAsync(request.SchoolIdentifier, cancellationToken);
+        }
+        catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException)
+        {
+            app.Logger.LogWarning(exception, "The Cloud school identifier could not be validated.");
+            return Results.Json(new { code = "school_validation_unavailable" }, statusCode: StatusCodes.Status503ServiceUnavailable);
+        }
+        if (tenant is null)
+        {
+            return Results.Json(new { code = "school_not_authorized" }, statusCode: StatusCodes.Status403Forbidden);
+        }
+        var tenantPlatform = DevicePlatforms.Normalize(request.ClientPlatform);
+        if (tenantPlatform == DevicePlatforms.Android && !tenant.AndroidAgentsAllowed)
+        {
+            return DevicePlatformLicenseProblem(httpRequest, new DevicePlatformLicenseDecision(
+                false,
+                DevicePlatforms.Android,
+                LicenseModules.AndroidAgents,
+                "device_platform_not_licensed"));
+        }
+        var tenantAgents = agentRegistry.List(tenant.SchoolId);
+        var machineAlreadyRegistered = tenantAgents.Any(agent =>
+            string.Equals(agent.MachineId, request.MachineId, StringComparison.OrdinalIgnoreCase));
+        if (!machineAlreadyRegistered && tenant.MaxDevices is > 0 && tenantAgents.Count >= tenant.MaxDevices.Value)
+        {
+            return Results.Json(new { code = "device_limit_reached" }, statusCode: StatusCodes.Status403Forbidden);
+        }
+
+        normalizedRequest = normalizedRequest with
+        {
+            SchoolId = tenant.SchoolId,
+            SchoolIdentifier = tenant.SchoolIdentifier
+        };
+    }
+
     var errors = ValidateEnrollment(httpRequest, normalizedRequest);
     if (errors.Count > 0)
     {
         return Results.ValidationProblem(errors);
     }
 
-    var platformLicense = agentRegistry.EvaluateDevicePlatform(normalizedRequest.ClientPlatform);
-    if (!platformLicense.Allowed)
+    if (!cloudNode.Value.Enabled)
     {
-        return DevicePlatformLicenseProblem(httpRequest, platformLicense);
+        var platformLicense = agentRegistry.EvaluateDevicePlatform(normalizedRequest.ClientPlatform);
+        if (!platformLicense.Allowed)
+        {
+            return DevicePlatformLicenseProblem(httpRequest, platformLicense);
+        }
     }
 
     var response = await agentRegistry.EnrollAsync(normalizedRequest, cancellationToken);
@@ -362,10 +494,13 @@ app.MapGet("/api/v1/agent/profile", (HttpRequest request, AgentRegistry agentReg
         return Results.Unauthorized();
     }
 
+    if (agent.SchoolId is not null)
+    {
+        return Results.Ok(agent);
+    }
+
     var platformLicense = agentRegistry.EvaluateDevicePlatform(agent.ClientPlatform);
-    return platformLicense.Allowed
-        ? Results.Ok(agent)
-        : DevicePlatformLicenseProblem(request, platformLicense);
+    return platformLicense.Allowed ? Results.Ok(agent) : DevicePlatformLicenseProblem(request, platformLicense);
 }).RequireRateLimiting("agent-status");
 
 app.MapPut("/api/v1/agent/capabilities", async (
@@ -380,10 +515,13 @@ app.MapPut("/api/v1/agent/capabilities", async (
         return Results.Unauthorized();
     }
 
-    var platformLicense = agentRegistry.EvaluateDevicePlatform(capabilities.ClientPlatform ?? agent.ClientPlatform);
-    if (!platformLicense.Allowed)
+    if (agent.SchoolId is null)
     {
-        return DevicePlatformLicenseProblem(request, platformLicense);
+        var platformLicense = agentRegistry.EvaluateDevicePlatform(capabilities.ClientPlatform ?? agent.ClientPlatform);
+        if (!platformLicense.Allowed)
+        {
+            return DevicePlatformLicenseProblem(request, platformLicense);
+        }
     }
 
     return await agentRegistry.UpdateCapabilitiesAsync(
@@ -452,6 +590,8 @@ app.MapPost("/api/v1/teacher/access/request", async (
     TeacherAccessRequest credentials,
     HttpRequest httpRequest,
     CloudSyncService cloud,
+    CloudTenantClient tenants,
+    IOptions<CloudNodeOptions> cloudNode,
     CancellationToken cancellationToken) =>
 {
     var email = credentials.Email?.Trim() ?? string.Empty;
@@ -462,8 +602,10 @@ app.MapPost("/api/v1/teacher/access/request", async (
 
     try
     {
-        var challenge = await cloud.RequestTeacherAccessAsync(
-            new CloudTeacherAccessRequest(email, TeacherAccessLocale(httpRequest)), cancellationToken);
+        var accessRequest = new CloudTeacherAccessRequest(email, TeacherAccessLocale(httpRequest));
+        var challenge = cloudNode.Value.Enabled
+            ? await tenants.RequestTeacherAccessAsync(accessRequest, cancellationToken)
+            : await cloud.RequestTeacherAccessAsync(accessRequest, cancellationToken);
         return Results.Ok(new TeacherAccessChallengeResponse(challenge.ExpiresAtUtc));
     }
     catch (CloudApiException exception)
@@ -482,6 +624,8 @@ app.MapPost("/api/v1/teacher/access/request", async (
 app.MapPost("/api/v1/teacher/access/verify", async (
     TeacherAccessVerifyRequest credentials,
     CloudSyncService cloud,
+    CloudTenantClient tenants,
+    IOptions<CloudNodeOptions> cloudNode,
     TeacherSessionService sessions,
     CancellationToken cancellationToken) =>
 {
@@ -495,8 +639,10 @@ app.MapPost("/api/v1/teacher/access/verify", async (
 
     try
     {
-        var teacher = await cloud.VerifyTeacherAccessAsync(
-            new CloudTeacherAccessVerifyRequest(email, code), cancellationToken);
+        var accessRequest = new CloudTeacherAccessVerifyRequest(email, code);
+        var teacher = cloudNode.Value.Enabled
+            ? await tenants.VerifyTeacherAccessAsync(accessRequest, cancellationToken)
+            : await cloud.VerifyTeacherAccessAsync(accessRequest, cancellationToken);
         return Results.Ok(sessions.Create(teacher));
     }
     catch (CloudApiException exception) when (exception.StatusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.UnprocessableEntity)
@@ -517,12 +663,36 @@ app.MapDelete("/api/v1/teacher/session", (
     return Results.NoContent();
 }).RequireRateLimiting("teacher");
 
+// The teacher workstation agent can open its embedded console without asking the teacher
+// to repeat the e-mail/code flow. The agent token is never stored in the browser session;
+// it is exchanged once for the normal short-lived teacher session and removed from the URL.
+app.MapPost("/api/v1/teacher/embedded-session", (
+    HttpRequest request,
+    AgentRegistry agentRegistry,
+    TeacherSessionService sessions) =>
+{
+    if (!TryAuthenticateAgentWithSummary(request, agentRegistry, out var agent) || agent is null ||
+        agent.Role != AgentRole.Teacher || agent.IsShared || !agent.IsAssigned)
+    {
+        return Results.Unauthorized();
+    }
+
+    var identity = new CloudTeacherAccessIdentity(
+        $"agent:{agent.AgentId:N}",
+        string.IsNullOrWhiteSpace(agent.DisplayName) ? agent.MachineId : agent.DisplayName,
+        $"agent-{agent.AgentId:N}@local.invalid",
+        agent.SchoolId,
+        agent.SchoolIdentifier);
+    return Results.Ok(sessions.Create(identity));
+}).RequireRateLimiting("teacher");
+
 app.MapGet("/api/v1/teacher/overview", (
     HttpRequest request,
     AgentRegistry agentRegistry,
     LessonRegistry lessonRegistry,
     UsageStatisticsStore statistics,
     CloudDirectoryStore directory,
+    IOptions<CloudNodeOptions> cloudNode,
     IOptionsMonitor<ClassroomOptions> classroomOptions,
     IConfiguration configuration) =>
 {
@@ -531,21 +701,21 @@ app.MapGet("/api/v1/teacher/overview", (
         return Results.Unauthorized();
     }
 
-    var lessons = lessonRegistry.List()
+    var lessons = lessonRegistry.List(teacher.SchoolId)
         .Select(lesson => string.Equals(lesson.TeacherId, teacher.TeacherId, StringComparison.Ordinal)
             ? lesson
             : lesson with { JoinCode = null, Participants = [] })
         .ToArray();
     return Results.Ok(new TeacherOverview(
-        agentRegistry.List(),
+        agentRegistry.List(teacher.SchoolId),
         lessons,
-        directory.Current.Classrooms
+        (cloudNode.Value.Enabled ? Array.Empty<CloudClassroomEntry>() : directory.Current.Classrooms)
             .Select(room => new ClassroomDefinition(room.Id, room.Code, room.Name))
             .OrderBy(room => room.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToArray(),
         teacher,
         Math.Clamp(classroomOptions.CurrentValue.DefaultLessonDurationMinutes, 15, 480),
-        AvailableApplications(directory)));
+        cloudNode.Value.Enabled ? Array.Empty<ClassroomApplication>() : AvailableApplications(directory)));
 }).RequireRateLimiting("teacher");
 
 app.MapGet("/api/v1/rooms/available", (
@@ -558,7 +728,7 @@ app.MapGet("/api/v1/rooms/available", (
         return Results.Unauthorized();
     }
 
-    return Results.Ok(lessonRegistry.List()
+    return Results.Ok(lessonRegistry.List(agent.SchoolId)
         .Where(lesson => lesson.IsTemporary)
         .Select(lesson => new AvailableRoomSummary(
             lesson.LessonId,
@@ -645,7 +815,7 @@ app.MapPost("/api/v1/rooms/resolve", async (
         return Results.BadRequest(new { error = ApiText.Get(request, "StudentNameRequired") });
     }
 
-    if (lessonRegistry.TryGetByJoinCode(code, out var localRoom))
+    if (lessonRegistry.TryGetByJoinCode(code, out var localRoom) && localRoom?.SchoolId == agent.SchoolId)
     {
         var joined = await lessonRegistry.TryJoinAsync(
             localRoom!.LessonId, agent, code, resolve.StudentName.Trim(), cancellationToken);
@@ -943,6 +1113,7 @@ app.MapPost("/api/v1/lessons", async (
     CloudDirectoryStore directory,
     CloudRoomService cloudRooms,
     UsageStatisticsStore statistics,
+    IOptions<CloudNodeOptions> cloudNode,
     IHubContext<ClassroomHub> hub,
     ILoggerFactory loggerFactory,
     IConfiguration configuration,
@@ -958,7 +1129,7 @@ app.MapPost("/api/v1/lessons", async (
         return Results.BadRequest(new { error = ApiText.Get(httpRequest, "InvalidRoom") });
     }
 
-    var fixedRoom = directory.Current.Classrooms.FirstOrDefault(room =>
+    var fixedRoom = (cloudNode.Value.Enabled ? Array.Empty<CloudClassroomEntry>() : directory.Current.Classrooms).FirstOrDefault(room =>
         string.Equals(room.Code, request.RoomId.Trim(), StringComparison.OrdinalIgnoreCase));
     if (request.IsTemporary)
     {
@@ -967,7 +1138,7 @@ app.MapPost("/api/v1/lessons", async (
             return Results.BadRequest(new { error = ApiText.Get(httpRequest, "InvalidRoom") });
         }
     }
-    else if (directory.Current.Classrooms.Count > 0 && fixedRoom is null)
+    else if (!cloudNode.Value.Enabled && directory.Current.Classrooms.Count > 0 && fixedRoom is null)
     {
         return Results.BadRequest(new { error = ApiText.Get(httpRequest, "InvalidRoom") });
     }
@@ -977,7 +1148,7 @@ app.MapPost("/api/v1/lessons", async (
         return Results.BadRequest(new { error = ApiText.Get(httpRequest, "InvalidDuration") });
     }
 
-    var teacher = agentRegistry.List().FirstOrDefault(item => item.AgentId == request.TeacherAgentId);
+    var teacher = agentRegistry.List(teacherIdentity!.SchoolId).FirstOrDefault(item => item.AgentId == request.TeacherAgentId);
     var validFixedTeacher = teacher is not null &&
                             teacher.IsAssigned &&
                             !teacher.IsShared &&
@@ -994,7 +1165,7 @@ app.MapPost("/api/v1/lessons", async (
 
     var lessonUid = Guid.NewGuid();
     CloudRoomAllocationResponse? cloudAllocation = null;
-    if (request.IsTemporary)
+    if (request.IsTemporary && !cloudNode.Value.Enabled)
     {
         try
         {
@@ -1162,7 +1333,9 @@ app.MapGet("/api/v1/lessons/{lessonId:guid}/screens/{agentId:guid}", (
         return Results.Unauthorized();
     }
 
-    if (!screens.Refresh(lessonId, agentId))
+    // Normal student-screen viewing renews its explicit lease on every poll. Thumbnail
+    // refreshes are passive and use the student's lesson membership instead.
+    if (!request.Query.ContainsKey("thumbnail") && !screens.Refresh(lessonId, agentId))
     {
         return Results.NoContent();
     }
@@ -1405,7 +1578,7 @@ app.MapPost("/api/v1/lessons/{lessonId:guid}/media", async (
     {
         return Results.Unauthorized();
     }
-    if (!request.HasFormContentType || request.ContentLength is > 101_000_000)
+    if (!request.HasFormContentType || request.ContentLength is > 110_000_000)
     {
         return Results.BadRequest(new { error = ApiText.Get(request, "InvalidMedia") });
     }
