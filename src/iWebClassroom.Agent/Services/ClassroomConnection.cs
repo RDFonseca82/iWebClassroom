@@ -81,10 +81,6 @@ public sealed class ClassroomConnection : IAsyncDisposable
         _connection?.SendAsync(HubProtocol.PublishStudentThumbnail, frame, cancellationToken)
         ?? Task.CompletedTask;
 
-    public Task PublishStudentThumbnailAsync(byte[] frame, CancellationToken cancellationToken) =>
-        _connection?.InvokeAsync(HubProtocol.PublishStudentThumbnail, frame, cancellationToken)
-        ?? Task.CompletedTask;
-
     public async ValueTask DisposeAsync()
     {
         if (_connection is not null)
