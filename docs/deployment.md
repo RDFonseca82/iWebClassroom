@@ -51,6 +51,14 @@ Numa sala fixa, use a mesma sala predefinida em todos os postos de aluno e marqu
 4. Para um servidor iWebIT Cloud, escolha **iWebIT Cloud**, indique o hostname público atribuído e o NIF da escola. O agente usa HTTPS público na porta 443; o servidor resolve o NIF na consola Cloud, valida o módulo e aplica o limite de dispositivos.
 5. Atribua o novo equipamento em **Computadores**. A mesma aplicação pode coexistir em aulas com agentes Windows, Android e ChromeOS.
 
+### iPadOS e macOS
+
+1. Ative o módulo **Agentes macOS/iPadOS** (`agents-macos-ipados`) na licença da escola.
+2. Instale a mesma aplicação iWebClassroom através do TestFlight/App Store em iPad ou Mac.
+3. Para uma instalação local, escolha **Servidor local** e indique o endereço do servidor. O NIF não é pedido; a aplicação mantém o emparelhamento HTTPS atual pelas portas 7080/7443.
+4. Para uma instalação alojada, escolha **iWebIT Cloud**, indique o endereço HTTPS público do nó e o NIF da escola. O nó valida a escola, o módulo Apple e o limite de equipamentos antes do registo.
+5. Atribua o equipamento em **Computadores**. Alunos e professores usam a mesma aplicação e podem participar em aulas mistas com Windows e Android.
+
 ## Portas
 
 | Origem | Destino | Porta | Uso |
@@ -58,6 +66,7 @@ Numa sala fixa, use a mesma sala predefinida em todos os postos de aluno e marqu
 | Agentes no primeiro registo | Servidor local | TCP 7080 | obtenção autenticada da autoridade local e redirecionamento HTTPS |
 | Professores/alunos | Servidor local | TCP 7443 | painel, API e WebSocket SignalR por HTTPS |
 | Agentes Android/ChromeOS Cloud | Servidor Cloud atribuído | TCP 443 | registo por NIF, API e WebSocket SignalR por HTTPS público |
+| Agentes iPadOS/macOS Cloud | Servidor Cloud atribuído | TCP 443 | registo por NIF, API e WebSocket SignalR por HTTPS público |
 | Servidor | `cloud.iwebclassroom.app` | TCP 443 | autenticação, sincronização, atualizações aprovadas, diretório de salas, bilhetes de roaming e heartbeat de carga |
 
 Não é necessária qualquer ligação iniciada do servidor para os computadores dos alunos.

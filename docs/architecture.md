@@ -32,7 +32,7 @@ O servidor mantém a identidade permanente do computador, a sala predefinida, a 
 
 ### Contrato de dispositivos multiplataforma
 
-O registo e as capacidades incluem `clientPlatform`, normalizado para `windows`, `macos`, `ipados` ou `android`. O inventário leve enviado à Cloud inclui `client_platform`, permitindo distinguir os equipamentos e auditar a utilização dos módulos. Uma plataforma desconhecida ou um módulo inativo recebe HTTP 403 com um `ProblemDetails` que contém `code`, `platform` e `requiredModule`. Os futuros agentes Apple e Android devem apresentar o campo `detail` traduzido devolvido pelo servidor e não tentar abrir uma sessão SignalR enquanto a autorização não mudar.
+O registo e as capacidades incluem `clientPlatform`, normalizado para `windows`, `macos`, `ipados` ou `android`. O inventário leve enviado à Cloud inclui `client_platform`, permitindo distinguir os equipamentos e auditar a utilização dos módulos. Uma plataforma desconhecida ou um módulo inativo recebe HTTP 403 com um `ProblemDetails` que contém `code`, `platform` e `requiredModule`. Os agentes Apple e Android apresentam o detalhe devolvido pelo servidor e não tentam abrir uma sessão SignalR sem autorização. Em modo Cloud, o registo inclui o NIF normalizado no campo `schoolIdentifier`; o nó resolve o `SchoolId`, aplica o limite desse tenant e valida `agents-macos-ipados` ou `agents-android`. Perfil, capacidades e SignalR continuam autenticados pelo par `X-Agent-Id`/`X-Agent-Token` e pelo tenant associado no registo.
 
 ### Diretório multi-servidor de salas temporárias
 

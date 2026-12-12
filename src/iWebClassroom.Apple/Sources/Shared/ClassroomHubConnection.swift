@@ -25,11 +25,12 @@ final class ClassroomHubConnection: @unchecked Sendable {
     }
 
     func connect() async throws {
-        guard let agentId = settings.agentId else { throw LocalServerError.notEnrolled }
+        guard settings.agentId != nil else { throw LocalServerError.notEnrolled }
         var negotiate = URLRequest(url: try hubURL(path: "/hubs/classroom/negotiate?negotiateVersion=1", webSocket: false))
         negotiate.httpMethod = "POST"
-        negotiate.setValue(agentId.uuidString, forHTTPHeaderField: "X-Agent-Id")
-        negotiate.setValue(settings.agentToken, forHTTPHeaderField: "X-Agent-Token")
+        Self.authenticationHeaders(settings: settings).forEach {
+            negotiate.setValue($0.value, forHTTPHeaderField: $0.key)
+        }
         negotiate.setValue(Locale.current.identifier, forHTTPHeaderField: "Accept-Language")
         let (data, response) = try await session.data(for: negotiate)
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode),
@@ -42,8 +43,9 @@ final class ClassroomHubConnection: @unchecked Sendable {
         components?.queryItems = [URLQueryItem(name: "id", value: connectionToken)]
         guard let webSocketURL = components?.url else { throw LocalServerError.invalidURL }
         var request = URLRequest(url: webSocketURL)
-        request.setValue(agentId.uuidString, forHTTPHeaderField: "X-Agent-Id")
-        request.setValue(settings.agentToken, forHTTPHeaderField: "X-Agent-Token")
+        Self.authenticationHeaders(settings: settings).forEach {
+            request.setValue($0.value, forHTTPHeaderField: $0.key)
+        }
         request.setValue(Locale.current.identifier, forHTTPHeaderField: "Accept-Language")
 
         let newSocket = session.webSocketTask(with: request)
@@ -52,6 +54,14 @@ final class ClassroomHubConnection: @unchecked Sendable {
         try await newSocket.send(.string("{\"protocol\":\"json\",\"version\":1}\u{001e}"))
         receiveTask = Task { [weak self] in await self?.receiveLoop(newSocket) }
         await onStateChanged?("connected")
+    }
+
+    static func authenticationHeaders(settings: AgentSettings) -> [String: String] {
+        guard let agentId = settings.agentId else { return [:] }
+        return [
+            "X-Agent-Id": agentId.uuidString,
+            "X-Agent-Token": settings.agentToken
+        ]
     }
 
     func disconnect() {

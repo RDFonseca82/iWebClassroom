@@ -80,8 +80,11 @@ private func handle(
         completionHandler(.performDefaultHandling, nil)
         return
     }
-    guard let rootCertificate,
-          let trust = challenge.protectionSpace.serverTrust,
+    guard let rootCertificate else {
+        completionHandler(.performDefaultHandling, nil)
+        return
+    }
+    guard let trust = challenge.protectionSpace.serverTrust,
           ServerTrustEvaluator.evaluate(trust, rootCertificate: rootCertificate) else {
         completionHandler(.cancelAuthenticationChallenge, nil)
         return

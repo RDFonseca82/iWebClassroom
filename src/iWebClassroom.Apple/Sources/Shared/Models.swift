@@ -10,6 +10,18 @@ enum AgentPlatform: String, Codable, Sendable {
     case iPadOS = "ipados"
 }
 
+enum ServerConnectionMode: String, Codable, CaseIterable, Sendable {
+    case local
+    case cloud
+
+    var title: String {
+        switch self {
+        case .local: return "Servidor local"
+        case .cloud: return "iWebIT Cloud"
+        }
+    }
+}
+
 enum AgentCapability: String, Codable, CaseIterable, Sendable {
     case showMessage = "show_message"
     case launchApplication = "launch_application"
@@ -31,6 +43,7 @@ struct EnrollmentRequest: Codable, Sendable {
     let enrollmentCode: String
     let isShared: Bool
     let clientPlatform: String
+    let schoolIdentifier: String?
 }
 
 struct EnrollmentResponse: Codable, Sendable {
@@ -195,6 +208,8 @@ enum JSONValue: Codable, Sendable, Equatable {
 
 struct AgentSettings: Codable, Equatable, Sendable {
     var serverURL: String
+    var connectionMode: ServerConnectionMode
+    var schoolIdentifier: String
     var agentId: UUID?
     var agentToken: String
     var displayName: String
@@ -211,6 +226,8 @@ struct AgentSettings: Codable, Equatable, Sendable {
         #endif
         return AgentSettings(
             serverURL: "https://localhost:7443",
+            connectionMode: .local,
+            schoolIdentifier: "",
             agentId: nil,
             agentToken: "",
             displayName: defaultDisplayName,
@@ -219,6 +236,49 @@ struct AgentSettings: Codable, Equatable, Sendable {
             isShared: false,
             machineId: UUID().uuidString.lowercased()
         )
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case serverURL, connectionMode, schoolIdentifier, agentId, agentToken, displayName
+        case role, classroomId, isShared, machineId
+    }
+
+    init(
+        serverURL: String,
+        connectionMode: ServerConnectionMode,
+        schoolIdentifier: String,
+        agentId: UUID?,
+        agentToken: String,
+        displayName: String,
+        role: AgentRole,
+        classroomId: String,
+        isShared: Bool,
+        machineId: String
+    ) {
+        self.serverURL = serverURL
+        self.connectionMode = connectionMode
+        self.schoolIdentifier = schoolIdentifier
+        self.agentId = agentId
+        self.agentToken = agentToken
+        self.displayName = displayName
+        self.role = role
+        self.classroomId = classroomId
+        self.isShared = isShared
+        self.machineId = machineId
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        serverURL = try container.decode(String.self, forKey: .serverURL)
+        connectionMode = try container.decodeIfPresent(ServerConnectionMode.self, forKey: .connectionMode) ?? .local
+        schoolIdentifier = try container.decodeIfPresent(String.self, forKey: .schoolIdentifier) ?? ""
+        agentId = try container.decodeIfPresent(UUID.self, forKey: .agentId)
+        agentToken = try container.decodeIfPresent(String.self, forKey: .agentToken) ?? ""
+        displayName = try container.decode(String.self, forKey: .displayName)
+        role = try container.decode(AgentRole.self, forKey: .role)
+        classroomId = try container.decode(String.self, forKey: .classroomId)
+        isShared = try container.decode(Bool.self, forKey: .isShared)
+        machineId = try container.decode(String.self, forKey: .machineId)
     }
 }
 

@@ -71,12 +71,26 @@ targets:
       - path: Resources
     settings:
       base:
+        PRODUCT_MODULE_NAME: iWebClassroomAgent
         INFOPLIST_FILE: Sources/macOS/Info.plist
         GENERATE_INFOPLIST_FILE: NO
         CODE_SIGN_ENTITLEMENTS: Sources/macOS/iWebClassroom-macOS.entitlements
         PRODUCT_BUNDLE_IDENTIFIER: app.iwebclassroom.agent
         PRODUCT_NAME: iWebClassroom
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+  iWebClassroom-macOSTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: Tests/SharedTests
+    dependencies:
+      - target: iWebClassroom-macOS
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.iwebclassroom.agent.tests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/iWebClassroom.app/Contents/MacOS/iWebClassroom"
+        BUNDLE_LOADER: "$(TEST_HOST)"
 schemes:
   iWebClassroom-iPadOS:
     build:
@@ -94,3 +108,7 @@ schemes:
       config: Debug
     archive:
       config: Release
+    test:
+      config: Debug
+      targets:
+        - iWebClassroom-macOSTests

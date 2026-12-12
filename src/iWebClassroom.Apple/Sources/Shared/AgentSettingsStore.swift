@@ -1,13 +1,71 @@
 import Foundation
+import Security
+
+protocol AgentTokenStoring: Sendable {
+    func loadToken() -> String?
+    func saveToken(_ token: String)
+    func deleteToken()
+}
+
+final class KeychainAgentTokenStore: AgentTokenStoring, @unchecked Sendable {
+    private let service = "app.iwebclassroom.agent.credentials"
+    private let account = "agent-token"
+
+    func loadToken() -> String? {
+        var query = baseQuery
+        query[kSecReturnData as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
+        var value: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &value) == errSecSuccess,
+              let data = value as? Data else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    func saveToken(_ token: String) {
+        guard !token.isEmpty, let data = token.data(using: .utf8) else {
+            deleteToken()
+            return
+        }
+        let query = baseQuery
+        let attributes: [String: Any] = [
+            kSecValueData as String: data,
+            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        ]
+        if SecItemUpdate(query as CFDictionary, attributes as CFDictionary) == errSecItemNotFound {
+            var inserted = query
+            attributes.forEach { inserted[$0.key] = $0.value }
+            SecItemAdd(inserted as CFDictionary, nil)
+        }
+    }
+
+    func deleteToken() {
+        SecItemDelete(baseQuery as CFDictionary)
+    }
+
+    private var baseQuery: [String: Any] {
+        var query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account
+        ]
+        if let group = Bundle.main.object(forInfoDictionaryKey: "KeychainAccessGroup") as? String,
+           !group.isEmpty, !group.contains("$(") {
+            query[kSecAttrAccessGroup as String] = group
+        }
+        return query
+    }
+}
 
 final class AgentSettingsStore: @unchecked Sendable {
     static let appGroup = "group.app.iwebclassroom.agent"
     private let defaults: UserDefaults
+    private let tokenStore: AgentTokenStoring
     private let settingsKey = "agent.settings.v1"
     private let rootCertificateKey = "agent.root-certificate.v1"
 
-    init() {
-        defaults = UserDefaults(suiteName: Self.appGroup) ?? .standard
+    init(defaults: UserDefaults? = nil, tokenStore: AgentTokenStoring = KeychainAgentTokenStore()) {
+        self.defaults = defaults ?? UserDefaults(suiteName: Self.appGroup) ?? .standard
+        self.tokenStore = tokenStore
     }
 
     func load() -> AgentSettings {
@@ -17,11 +75,24 @@ final class AgentSettingsStore: @unchecked Sendable {
             save(initial)
             return initial
         }
-        return value
+        var hydrated = value
+        if let protectedToken = tokenStore.loadToken(), !protectedToken.isEmpty {
+            hydrated.agentToken = protectedToken
+        } else if !value.agentToken.isEmpty {
+            tokenStore.saveToken(value.agentToken)
+            var sanitized = value
+            sanitized.agentToken = ""
+            defaults.set(try? JSONEncoder().encode(sanitized), forKey: settingsKey)
+        }
+        return hydrated
     }
 
     func save(_ settings: AgentSettings) {
-        guard let data = try? JSONEncoder().encode(settings) else { return }
+        if settings.agentToken.isEmpty { tokenStore.deleteToken() }
+        else { tokenStore.saveToken(settings.agentToken) }
+        var publicSettings = settings
+        publicSettings.agentToken = ""
+        guard let data = try? JSONEncoder().encode(publicSettings) else { return }
         defaults.set(data, forKey: settingsKey)
     }
 

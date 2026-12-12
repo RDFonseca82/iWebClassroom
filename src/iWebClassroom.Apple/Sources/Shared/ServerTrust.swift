@@ -10,6 +10,8 @@ enum LocalServerError: LocalizedError {
     case server(Int, String)
     case notEnrolled
     case disconnected
+    case cloudRequiresHTTPS
+    case invalidSchoolIdentifier
 
     var errorDescription: String? {
         switch self {
@@ -21,7 +23,56 @@ enum LocalServerError: LocalizedError {
         case .server(let status, let detail): return detail.isEmpty ? "Erro do servidor (HTTP \(status))." : detail
         case .notEnrolled: return "Este equipamento ainda não está registado."
         case .disconnected: return "A ligação ao servidor foi terminada."
+        case .cloudRequiresHTTPS: return "O servidor iWebIT Cloud tem de usar um endereço HTTPS público."
+        case .invalidSchoolIdentifier: return "Introduza um NIF válido para a escola."
         }
+    }
+}
+
+enum ConnectionConfiguration {
+    static func normalizeSchoolIdentifier(_ value: String) -> String {
+        String(value.trimmingCharacters(in: .whitespacesAndNewlines)
+            .filter { $0.isLetter || $0.isNumber })
+            .uppercased()
+    }
+
+    static func validatedSchoolIdentifier(_ value: String) throws -> String {
+        let normalized = normalizeSchoolIdentifier(value)
+        guard (4...64).contains(normalized.count) else { throw LocalServerError.invalidSchoolIdentifier }
+        return normalized
+    }
+
+    static func serverURL(from rawValue: String, mode: ServerConnectionMode) throws -> URL {
+        let trimmed = rawValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { throw LocalServerError.invalidURL }
+        let candidate = trimmed.contains("://") ? trimmed : "https://\(trimmed)"
+        guard var components = URLComponents(string: candidate), let host = components.host, !host.isEmpty else {
+            throw LocalServerError.invalidURL
+        }
+        components.path = components.path == "/" ? "" : components.path
+        components.query = nil
+        components.fragment = nil
+        if mode == .cloud {
+            guard components.scheme?.lowercased() == "https", isPublicCloudHost(host) else {
+                throw LocalServerError.cloudRequiresHTTPS
+            }
+            if components.port == 443 { components.port = nil }
+        }
+        guard let url = components.url else { throw LocalServerError.invalidURL }
+        return url
+    }
+
+    private static func isPublicCloudHost(_ host: String) -> Bool {
+        let lowered = host.lowercased()
+        if lowered == "localhost" || lowered.hasSuffix(".local") { return false }
+        let octets = lowered.split(separator: ".").compactMap { Int($0) }
+        if octets.count == 4, octets.allSatisfy({ (0...255).contains($0) }) {
+            if octets[0] == 10 || octets[0] == 127 { return false }
+            if octets[0] == 192 && octets[1] == 168 { return false }
+            if octets[0] == 172 && (16...31).contains(octets[1]) { return false }
+            if octets[0] == 169 && octets[1] == 254 { return false }
+        }
+        return true
     }
 }
 enum ServerTrustEvaluator {
