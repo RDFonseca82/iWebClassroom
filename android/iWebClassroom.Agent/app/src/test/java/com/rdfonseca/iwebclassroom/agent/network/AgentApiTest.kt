@@ -13,7 +13,7 @@ class AgentApiTest {
     @Test
     fun `rejects invalid school tax number checksum`() {
         assertThrows(IllegalArgumentException::class.java) {
-            AgentApi.normalizeSchoolIdentifier("123456789")
+            AgentApi.normalizeSchoolIdentifier("123456780")
         }
     }
 
