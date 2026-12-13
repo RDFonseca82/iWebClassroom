@@ -66,12 +66,15 @@ IF NOT EXISTS (
       AND name = N'school_devices_approved_at_index'
 )
 BEGIN
-    CREATE INDEX school_devices_approved_at_index
-        ON dbo.school_devices(approved_at);
+    EXEC sys.sp_executesql N'
+        CREATE INDEX school_devices_approved_at_index
+            ON dbo.school_devices(approved_at);';
 END;
 
-UPDATE dbo.school_devices
-SET approved_at = COALESCE(approved_at, SYSUTCDATETIME())
-WHERE school_server_id IS NOT NULL;
+/* Executar dinamicamente: a coluna approved_at pode ter sido criada neste lote. */
+EXEC sys.sp_executesql N'
+    UPDATE dbo.school_devices
+    SET approved_at = COALESCE(approved_at, SYSUTCDATETIME())
+    WHERE school_server_id IS NOT NULL;';
 
 COMMIT TRANSACTION;
