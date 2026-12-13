@@ -188,5 +188,24 @@ public sealed record CloudDeviceReport(
     [property: JsonPropertyName("is_online")] bool IsOnline,
     [property: JsonPropertyName("last_seen_at_utc")] DateTimeOffset LastSeenAtUtc);
 
+public sealed record CloudNodeDeviceReport(
+    [property: JsonPropertyName("agent_id")] Guid AgentId,
+    [property: JsonPropertyName("machine_id")] string MachineId,
+    [property: JsonPropertyName("computer_name")] string ComputerName,
+    [property: JsonPropertyName("client_platform")] string ClientPlatform,
+    [property: JsonPropertyName("is_online")] bool IsOnline,
+    [property: JsonPropertyName("last_seen_at_utc")] DateTimeOffset LastSeenAtUtc);
+
+public sealed record CloudNodeDeviceSyncResponse(
+    [property: JsonPropertyName("devices")] IReadOnlyCollection<CloudNodeDeviceAssignment> Devices);
+
+public sealed record CloudNodeDeviceAssignment(
+    [property: JsonPropertyName("machine_id")] string MachineId,
+    [property: JsonPropertyName("assignment_mode")] string AssignmentMode,
+    [property: JsonPropertyName("role")] string Role,
+    [property: JsonPropertyName("classroom_code")] string? ClassroomCode,
+    [property: JsonPropertyName("shared_zone")] string? SharedZone,
+    [property: JsonPropertyName("approved")] bool Approved);
+
 public sealed record CloudDirectorySyncRequest(
     [property: JsonPropertyName("devices")] IReadOnlyCollection<CloudDeviceReport> Devices);

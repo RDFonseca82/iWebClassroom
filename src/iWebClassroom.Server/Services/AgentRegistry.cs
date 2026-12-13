@@ -79,7 +79,7 @@ public sealed class AgentRegistry(
             !string.Equals(request.ClassroomId, "PENDENTE", StringComparison.OrdinalIgnoreCase),
             null,
             existing?.Displays ?? [],
-            existing?.Platform ?? "windows",
+            NormalizePlatform(request.Platform),
             existing?.Capabilities ?? [],
             existing?.ClientVersion,
             request.SchoolId,
@@ -206,6 +206,7 @@ public sealed class AgentRegistry(
     {
         "macos" => "macos",
         "ipados" => "ipados",
+        "android" => "android",
         _ => "windows"
     };
 

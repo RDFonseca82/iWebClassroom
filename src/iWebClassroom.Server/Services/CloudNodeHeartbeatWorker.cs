@@ -6,6 +6,7 @@ namespace IWebClassroom.Server.Services;
 public sealed class CloudNodeHeartbeatWorker(
     CloudTenantClient client,
     CloudNodeStatusStore status,
+    AgentRegistry agents,
     IOptions<CloudNodeOptions> options,
     ILogger<CloudNodeHeartbeatWorker> logger) : BackgroundService
 {
@@ -22,6 +23,7 @@ public sealed class CloudNodeHeartbeatWorker(
             try
             {
                 await client.SendHeartbeatAsync(stoppingToken);
+                await SynchronizeDevicesAsync(stoppingToken);
                 status.MarkContact();
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -36,7 +38,31 @@ public sealed class CloudNodeHeartbeatWorker(
                 logger.LogWarning(exception, "The Cloud node heartbeat could not reach central management.");
             }
 
-            await Task.Delay(TimeSpan.FromSeconds(30), stoppingToken);
+            await Task.Delay(TimeSpan.FromSeconds(15), stoppingToken);
+        }
+    }
+
+    private async Task SynchronizeDevicesAsync(CancellationToken cancellationToken)
+    {
+        var groups = agents.List()
+            .Where(agent => !agent.IsRoaming && agent.SchoolId.HasValue)
+            .GroupBy(agent => agent.SchoolId!.Value);
+        foreach (var group in groups)
+        {
+            var reports = group.Select(agent => new CloudNodeDeviceReport(
+                agent.AgentId,
+                agent.MachineId,
+                agent.DisplayName,
+                agent.Platform,
+                agent.IsOnline,
+                agent.LastSeenUtc)).ToArray();
+            var result = await client.SynchronizeDevicesAsync(group.Key, reports, cancellationToken);
+            await agents.ApplyAssignmentsAsync(result.Devices.Select(device => new CloudDeviceAssignment(
+                device.MachineId,
+                device.AssignmentMode,
+                device.Role,
+                device.ClassroomCode,
+                device.SharedZone)).ToArray(), cancellationToken);
         }
     }
 }

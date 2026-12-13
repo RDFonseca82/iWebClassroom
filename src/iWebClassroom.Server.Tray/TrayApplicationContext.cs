@@ -143,6 +143,22 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
     private static (Icon Icon, IntPtr Handle) CreateLogoIcon()
     {
+        var brandedPath = Path.Combine(AppContext.BaseDirectory, "iWebClassroom-mark-1024.png");
+        if (File.Exists(brandedPath))
+        {
+            using var source = new Bitmap(brandedPath);
+            using var branded = new Bitmap(32, 32);
+            using (var graphics = Graphics.FromImage(branded))
+            {
+                graphics.Clear(Color.Transparent);
+                graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                graphics.DrawImage(source, new Rectangle(0, 0, 32, 32));
+            }
+
+            var brandedHandle = branded.GetHicon();
+            return (Icon.FromHandle(brandedHandle), brandedHandle);
+        }
+
         var bitmap = new Bitmap(32, 32);
         using (var graphics = Graphics.FromImage(bitmap))
         using (var outline = new Pen(Color.FromArgb(101, 220, 191), 2.2f))

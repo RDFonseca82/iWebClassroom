@@ -10,7 +10,8 @@ public sealed record EnrollmentRequest(
     string EnrollmentCode,
     bool IsShared = false,
     string? SchoolIdentifier = null,
-    Guid? SchoolId = null);
+    Guid? SchoolId = null,
+    string Platform = "windows");
 
 public sealed record EnrollmentResponse(
     Guid AgentId,

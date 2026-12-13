@@ -1740,6 +1740,10 @@ static Dictionary<string, string[]> ValidateEnrollment(HttpRequest httpRequest, 
     ValidateText(httpRequest, request.MachineId, nameof(request.MachineId), 1, 200, errors);
     ValidateText(httpRequest, request.DisplayName, nameof(request.DisplayName), 1, 100, errors);
     ValidateText(httpRequest, request.ClassroomId, nameof(request.ClassroomId), 1, 50, errors);
+    if (!new[] { "windows", "macos", "ipados", "android" }.Contains(request.Platform.Trim().ToLowerInvariant(), StringComparer.Ordinal))
+    {
+        errors[nameof(request.Platform)] = [ApiText.Get(httpRequest, "InvalidPlatform")];
+    }
     if (!Enum.IsDefined(request.Role))
     {
         errors[nameof(request.Role)] = [ApiText.Get(httpRequest, "InvalidRole")];

@@ -49,6 +49,25 @@ public sealed class CloudTenantClient(
         return await response.Content.ReadFromJsonAsync<CloudTenantIdentity>(cancellationToken);
     }
 
+    public async Task<CloudNodeDeviceSyncResponse> SynchronizeDevicesAsync(
+        Guid schoolId,
+        IReadOnlyCollection<CloudNodeDeviceReport> devices,
+        CancellationToken cancellationToken)
+    {
+        using var response = await Client().PostAsJsonAsync(
+            "/api/v1/cloud-node/devices/sync",
+            new
+            {
+                node_hostname = NodeHostname(),
+                school_id = schoolId,
+                devices
+            },
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await response.Content.ReadFromJsonAsync<CloudNodeDeviceSyncResponse>(cancellationToken)
+               ?? new CloudNodeDeviceSyncResponse([]);
+    }
+
     public async Task<CloudTeacherAccessChallenge> RequestTeacherAccessAsync(
         CloudTeacherAccessRequest request,
         CancellationToken cancellationToken)
