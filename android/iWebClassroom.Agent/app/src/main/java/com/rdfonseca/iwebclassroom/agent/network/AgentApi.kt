@@ -79,8 +79,14 @@ class AgentApi {
         }
 
         fun normalizeSchoolIdentifier(value: String): String {
-            val normalized = value.trim().filter(Char::isLetterOrDigit).uppercase()
-            require(normalized.length in 4..64) { "Indique um NIF válido para a escola." }
+            val normalized = value.filter(Char::isDigit)
+            require(normalized.length == 9) { "O NIF da escola deve ter 9 algarismos." }
+            val sum = normalized.take(8).mapIndexed { index, digit ->
+                digit.digitToInt() * (9 - index)
+            }.sum()
+            val remainder = 11 - sum % 11
+            val checkDigit = if (remainder >= 10) 0 else remainder
+            require(normalized.last().digitToInt() == checkDigit) { "O NIF da escola não é válido." }
             return normalized
         }
 

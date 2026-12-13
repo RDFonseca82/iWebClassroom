@@ -1,5 +1,8 @@
 ## Novidades
 
+- Os dispositivos registados numa escola Cloud ficam agora **Pendentes de aprovação**. Só o administrador dessa mesma escola pode aprovar ou revogar o acesso; enquanto aguardam, não abrem o canal SignalR nem recebem comandos de aula.
+- O agente Android passa a usar WebSocket direto no modo Cloud, evitando falhas de negociação através de proxies, e apresenta o estado pendente em português em vez de um erro técnico de handshake.
+- A aplicação Android adota a identidade visual institucional do site e do agente Windows, com azul-marinho, azul, verde-menta e a marca oficial iWebClassroom.
 - O agente Android pode agora escolher entre um servidor local e um servidor iWebIT Cloud. No modo Cloud introduz o endereço público e o NIF da escola, usa HTTPS público na porta 443 e fica associado ao tenant correto na consola central.
 - O servidor Cloud valida o NIF, o módulo **Agentes Android** e o limite de dispositivos antes de criar a credencial; os pedidos autenticados seguintes mantêm o isolamento pelo UUID da escola.
 - Primeira versão do agente nativo para tablets Android e Chromebooks, ligada ao mesmo servidor e compatível com aulas mistas Windows, Apple e Android.
@@ -24,6 +27,8 @@
 
 ## Correções técnicas
 
+- O inventário do nó Cloud é sincronizado por `SchoolId`, preservando o isolamento entre escolas e separando aprovação administrativa de atribuição a sala.
+- O NIF é normalizado e validado pelo dígito de controlo antes do registo; deixa de ficar guardado nas preferências do Android depois de emitida a credencial.
 - O endpoint de versão e o `health check` identificam agora o perfil de produto e o modo de alojamento em execução.
 - A captura das miniaturas passou a ser executada no contexto gráfico correto do Windows.
 - A consulta do estado da aula e restantes pedidos recorrentes usam limites independentes por agente, evitando bloqueios HTTP 429 em escolas com muitos computadores.

@@ -12,17 +12,24 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -44,23 +51,40 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.rdfonseca.iwebclassroom.agent.storage.AgentConfiguration
-import com.rdfonseca.iwebclassroom.agent.storage.AgentPreferences
+import androidx.compose.ui.unit.sp
 import com.rdfonseca.iwebclassroom.agent.network.AgentApi
 import com.rdfonseca.iwebclassroom.agent.network.CertificateTrust
 import com.rdfonseca.iwebclassroom.agent.protocol.EnrollmentRequest
 import com.rdfonseca.iwebclassroom.agent.runtime.AgentRuntime
 import com.rdfonseca.iwebclassroom.agent.runtime.AgentUiState
 import com.rdfonseca.iwebclassroom.agent.service.AgentService
+import com.rdfonseca.iwebclassroom.agent.storage.AgentConfiguration
+import com.rdfonseca.iwebclassroom.agent.storage.AgentPreferences
 import kotlinx.coroutines.launch
 import java.net.URI
+
+private val Navy = Color(0xFF07162D)
+private val Blue = Color(0xFF2563EB)
+private val Mint = Color(0xFF56E3C0)
+private val Paper = Color(0xFFF4F7FB)
+private val Ink = Color(0xFF07162D)
+private val Muted = Color(0xFF61708A)
+private val Line = Color(0xFFDFE6EF)
+private val Success = Color(0xFF08785E)
+private val SuccessBackground = Color(0xFFE7F8F3)
+private val Warning = Color(0xFF9A5B00)
+private val WarningBackground = Color(0xFFFFF5E5)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -70,17 +94,12 @@ class MainActivity : ComponentActivity() {
             AgentRuntime.update { it.copy(configured = true) }
             AgentService.start(this)
         }
-        setContent {
-            IWebClassroomTheme {
-                AgentApp(preferences)
-            }
-        }
+        setContent { IWebClassroomTheme { AgentApp(preferences) } }
     }
 }
 
 @Composable
 private fun AgentApp(preferences: AgentPreferences) {
-    val context = LocalContext.current
     val state by AgentRuntime.state.collectAsState()
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -100,6 +119,50 @@ private fun AgentApp(preferences: AgentPreferences) {
 }
 
 @Composable
+private fun BrandHeader() {
+    Surface(color = Navy, shadowElevation = 8.dp) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 18.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().widthIn(max = 920.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(shape = RoundedCornerShape(14.dp), color = Color.White) {
+                    Image(
+                        painter = painterResource(R.drawable.iwebclassroom_mark),
+                        contentDescription = null,
+                        modifier = Modifier.size(48.dp).padding(7.dp)
+                    )
+                }
+                Spacer(Modifier.width(14.dp))
+                Column {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("iWeb", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                        Text("Classroom", color = Mint, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Text("AGENTE ANDROID", color = Color.White.copy(alpha = 0.68f), fontSize = 11.sp, letterSpacing = 1.6.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BrandPage(content: @Composable () -> Unit) {
+    Column(Modifier.fillMaxSize().background(Paper)) {
+        BrandHeader()
+        Box(
+            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+            contentAlignment = Alignment.TopCenter
+        ) {
+            content()
+        }
+    }
+}
+
+@Composable
 private fun EnrollmentView(preferences: AgentPreferences) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -111,9 +174,7 @@ private fun EnrollmentView(preferences: AgentPreferences) {
     var working by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    val importCertificate = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument()
-    ) { uri ->
+    val importCertificate = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             runCatching {
                 val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
@@ -126,140 +187,129 @@ private fun EnrollmentView(preferences: AgentPreferences) {
         }
     }
 
-    Surface(Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Column(
-                modifier = Modifier.widthIn(max = 620.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+    BrandPage {
+        Column(Modifier.fillMaxWidth().widthIn(max = 680.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Ativar este dispositivo", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Ink)
+                Text("Ligue o tablet ou Chromebook à escola em poucos passos.", color = Muted, style = MaterialTheme.typography.bodyLarge)
+            }
+            Card(
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                shape = RoundedCornerShape(20.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                modifier = Modifier.border(1.dp, Line, RoundedCornerShape(20.dp))
             ) {
-                Text("iWebClassroom", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
-                Text(
-                    "Agente Android para tablets e Chromebooks",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text("Tipo de servidor", fontWeight = FontWeight.SemiBold)
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button(
-                        onClick = { cloudMode = false },
-                        colors = if (!cloudMode) ButtonDefaults.buttonColors()
-                        else ButtonDefaults.outlinedButtonColors()
-                    ) { Text("Servidor local") }
-                    Button(
-                        onClick = { cloudMode = true },
-                        colors = if (cloudMode) ButtonDefaults.buttonColors()
-                        else ButtonDefaults.outlinedButtonColors()
-                    ) { Text("iWebIT Cloud") }
-                }
-                OutlinedTextField(
-                    value = server,
-                    onValueChange = { server = it },
-                    label = { Text(if (cloudMode) "Endereço do servidor Cloud" else "Servidor local da escola") },
-                    placeholder = { Text(if (cloudMode) "classroom-srv01.iwebclassroom.app" else "servidor-escola.local") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                if (cloudMode) {
+                Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Text("Onde está o servidor?", fontWeight = FontWeight.SemiBold, color = Ink)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        if (!cloudMode) {
+                            Button(onClick = { cloudMode = false }, modifier = Modifier.weight(1f)) { Text("Servidor local") }
+                            OutlinedButton(onClick = { cloudMode = true }, modifier = Modifier.weight(1f)) { Text("iWebIT Cloud") }
+                        } else {
+                            OutlinedButton(onClick = { cloudMode = false }, modifier = Modifier.weight(1f)) { Text("Servidor local") }
+                            Button(onClick = { cloudMode = true }, modifier = Modifier.weight(1f)) { Text("iWebIT Cloud") }
+                        }
+                    }
                     OutlinedTextField(
-                        value = schoolIdentifier,
-                        onValueChange = { schoolIdentifier = it },
-                        label = { Text("NIF da escola") },
-                        placeholder = { Text("500000000") },
+                        value = server,
+                        onValueChange = { server = it },
+                        label = { Text(if (cloudMode) "Endereço do servidor Cloud" else "Servidor local da escola") },
+                        placeholder = { Text(if (cloudMode) "escola.iwebclassroom.app" else "servidor-escola.local") },
+                        supportingText = { Text(if (cloudMode) "Utilize o endereço HTTPS indicado na consola." else "Pode indicar apenas o nome ou o endereço HTTPS.") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                }
-                OutlinedTextField(
-                    value = displayName,
-                    onValueChange = { displayName = it },
-                    label = { Text("Nome deste dispositivo") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                if (!cloudMode) Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("1. Certificado da escola", fontWeight = FontWeight.SemiBold)
-                        Text("Descarregue o certificado pelo navegador e importe-o aqui. O agente nunca aceita ligações sem TLS.")
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (cloudMode) {
+                        OutlinedTextField(
+                            value = schoolIdentifier,
+                            onValueChange = { schoolIdentifier = it.filter(Char::isDigit).take(9) },
+                            label = { Text("NIF da escola") },
+                            placeholder = { Text("500000000") },
+                            supportingText = { Text("O NIF associa o dispositivo à escola correta.") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    OutlinedTextField(
+                        value = displayName,
+                        onValueChange = { displayName = it.take(100) },
+                        label = { Text("Nome deste dispositivo") },
+                        supportingText = { Text("Este nome ficará visível ao administrador e aos professores.") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (!cloudMode) {
+                        InfoPanel("Certificado da escola", "Descarregue e importe o certificado do servidor local. A ligação continua sempre protegida por TLS.") {
                             OutlinedButton(onClick = {
                                 runCatching {
-                                    val normalized = AgentApi.normalizeServerUrl(server, false)
-                                    val host = URI(normalized).host
-                                    val url = Uri.parse("http://$host:7080/api/v1/certificate/root")
-                                    context.startActivity(Intent(Intent.ACTION_VIEW, url))
+                                    val host = URI(AgentApi.normalizeServerUrl(server, false)).host
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("http://$host:7080/api/v1/certificate/root")))
                                 }.onFailure { error = it.message }
                             }) { Text("Descarregar") }
                             OutlinedButton(onClick = {
-                                importCertificate.launch(arrayOf(
-                                    "application/x-x509-ca-cert",
-                                    "application/pkix-cert",
-                                    "application/octet-stream"
-                                ))
-                            }) { Text(if (certificateReady) "Certificado importado" else "Importar") }
+                                importCertificate.launch(arrayOf("application/x-x509-ca-cert", "application/pkix-cert", "application/octet-stream"))
+                            }) { Text(if (certificateReady) "Importado ✓" else "Importar") }
+                        }
+                    } else {
+                        InfoPanel("Aprovação da escola", "Depois da ativação, este dispositivo ficará pendente. Um administrador da escola terá de o aprovar antes de poder entrar numa aula.")
+                    }
+                    error?.let {
+                        Surface(color = Color(0xFFFFECEC), shape = RoundedCornerShape(12.dp)) {
+                            Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.fillMaxWidth().padding(14.dp))
                         }
                     }
-                }
-                if (cloudMode) {
-                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-                        Text(
-                            "A ligação Cloud usa um certificado público HTTPS. O NIF associa este dispositivo à escola na consola iWebIT.",
-                            Modifier.padding(16.dp)
-                        )
-                    }
-                }
-                Button(
-                    enabled = !working && server.isNotBlank() && displayName.isNotBlank() &&
-                        (if (cloudMode) schoolIdentifier.isNotBlank() else certificateReady),
-                    onClick = {
-                        working = true
-                        error = null
-                        scope.launch {
-                            runCatching {
-                                val certificate = if (cloudMode) null else requireNotNull(preferences.importedCertificate())
-                                val normalizedIdentifier = if (cloudMode) {
-                                    AgentApi.normalizeSchoolIdentifier(schoolIdentifier)
-                                } else null
-                                val (serverUrl, response) = AgentApi().enroll(
-                                    server,
-                                    certificate,
-                                    EnrollmentRequest(
-                                        machineId = preferences.machineId(),
-                                        displayName = displayName.trim(),
-                                        schoolIdentifier = normalizedIdentifier
-                                    ),
-                                    cloudMode
-                                )
-                                preferences.save(
-                                    AgentConfiguration(
-                                        serverUrl,
-                                        displayName.trim(),
-                                        response.agentId,
-                                        response.agentToken,
+                    Button(
+                        enabled = !working && server.isNotBlank() && displayName.isNotBlank() &&
+                            (if (cloudMode) schoolIdentifier.isNotBlank() else certificateReady),
+                        onClick = {
+                            working = true
+                            error = null
+                            scope.launch {
+                                runCatching {
+                                    val certificate = if (cloudMode) null else requireNotNull(preferences.importedCertificate())
+                                    val normalizedIdentifier = if (cloudMode) AgentApi.normalizeSchoolIdentifier(schoolIdentifier) else null
+                                    val (serverUrl, response) = AgentApi().enroll(
+                                        server,
                                         certificate,
-                                        if (cloudMode) "cloud" else "local",
-                                        normalizedIdentifier
+                                        EnrollmentRequest(
+                                            machineId = preferences.machineId(),
+                                            displayName = displayName.trim(),
+                                            schoolIdentifier = normalizedIdentifier
+                                        ),
+                                        cloudMode
                                     )
-                                )
-                                AgentRuntime.update { it.copy(configured = true, status = "A ligar…") }
-                                AgentService.start(context)
-                            }.onFailure { error = it.message }
-                            working = false
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(if (working) "A ativar…" else "Ativar agente")
-                }
-                error?.let {
-                    Text(it, color = MaterialTheme.colorScheme.error)
+                                    preferences.save(AgentConfiguration(
+                                        serverUrl = serverUrl,
+                                        displayName = displayName.trim(),
+                                        agentId = response.agentId,
+                                        agentToken = response.agentToken,
+                                        certificate = certificate,
+                                        connectionMode = if (cloudMode) "cloud" else "local"
+                                    ))
+                                    AgentRuntime.update { it.copy(configured = true, status = "A validar o dispositivo…") }
+                                    AgentService.start(context)
+                                }.onFailure { error = it.message }
+                                working = false
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Blue)
+                    ) { Text(if (working) "A ativar…" else "Ativar agente", fontWeight = FontWeight.SemiBold) }
                 }
             }
+            Text("iWebClassroom Android · v${BuildConfig.VERSION_NAME}", color = Muted, fontSize = 12.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
+        }
+    }
+}
+
+@Composable
+private fun InfoPanel(title: String, copy: String, actions: (@Composable RowScope.() -> Unit)? = null) {
+    Surface(color = Color(0xFFEEF4FF), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(title, fontWeight = FontWeight.SemiBold, color = Ink)
+            Text(copy, color = Muted)
+            if (actions != null) Row(horizontalArrangement = Arrangement.spacedBy(10.dp), content = actions)
         }
     }
 }
@@ -268,81 +318,98 @@ private fun EnrollmentView(preferences: AgentPreferences) {
 private fun StatusView(state: AgentUiState, preferences: AgentPreferences) {
     val context = LocalContext.current
     val configuration = preferences.load()
-    Surface(Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier.fillMaxSize().padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Column(
-                modifier = Modifier.widthIn(max = 720.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                Text("iWebClassroom", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = if (state.connected) Color(0xFFDCFCE7) else Color(0xFFFFF7ED)
-                    )
-                ) {
-                    Column(Modifier.fillMaxWidth().padding(20.dp)) {
-                        Text(if (state.connected) "Ligado" else "A ligar", fontWeight = FontWeight.Bold)
-                        Text(state.status)
-                        configuration?.let {
-                            Text("Servidor: " + if (it.connectionMode == "cloud") "iWebIT Cloud" else "Local")
-                            it.schoolIdentifier?.let { nif -> Text("NIF: $nif") }
-                        }
-                        state.profile?.let {
-                            Spacer(Modifier.height(8.dp))
-                            Text("Dispositivo: " + it.displayName)
-                            Text("Sala: " + it.classroomId)
-                            Text("Perfil: " + if (it.role == 1) "Professor" else "Aluno")
-                        }
-                    }
-                }
-                state.message?.let {
-                    Card {
-                        Text(it, Modifier.padding(20.dp), style = MaterialTheme.typography.titleMedium)
-                    }
-                }
-                if (state.captureRequested) {
-                    Text(
-                        "A partilha de ecrã requer autorização visível do utilizador no Android.",
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-                if (state.profile?.role == 1 && configuration != null) {
-                    Button(
-                        onClick = {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(configuration.serverUrl)))
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("Abrir painel do professor") }
-                }
-                OutlinedButton(
-                    onClick = {
-                        context.stopService(Intent(context, AgentService::class.java))
-                        preferences.clear()
-                        AgentRuntime.reset()
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
-                ) { Text("Remover configuração") }
+    val pending = configuration?.connectionMode == "cloud" && state.profile?.isApproved == false
+    val title = when {
+        pending -> "Pendente de aprovação"
+        state.connected -> "Ligado"
+        else -> "A ligar"
+    }
+    val accent = when {
+        pending -> Warning
+        state.connected -> Success
+        else -> Blue
+    }
+    val background = when {
+        pending -> WarningBackground
+        state.connected -> SuccessBackground
+        else -> Color(0xFFEEF4FF)
+    }
+
+    BrandPage {
+        Column(Modifier.fillMaxWidth().widthIn(max = 760.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Estado do agente", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Ink)
+                Text(configuration?.displayName.orEmpty(), color = Muted, style = MaterialTheme.typography.titleMedium)
             }
+            Card(colors = CardDefaults.cardColors(containerColor = background), shape = RoundedCornerShape(20.dp)) {
+                Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(12.dp).clip(CircleShape).background(accent))
+                        Spacer(Modifier.width(10.dp))
+                        Text(title, fontWeight = FontWeight.Bold, color = Ink, style = MaterialTheme.typography.titleLarge)
+                    }
+                    Text(state.status, color = Muted)
+                    if (pending) {
+                        Text("O pedido já foi enviado. Um administrador da escola deve aprovar este dispositivo na consola Cloud. A ligação será feita automaticamente depois da aprovação.", color = Ink)
+                    }
+                }
+            }
+            Card(
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                shape = RoundedCornerShape(20.dp),
+                modifier = Modifier.border(1.dp, Line, RoundedCornerShape(20.dp))
+            ) {
+                Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Detalhes", fontWeight = FontWeight.Bold, color = Ink, style = MaterialTheme.typography.titleMedium)
+                    DetailRow("Servidor", configuration?.serverUrl.orEmpty())
+                    DetailRow("Ligação", if (configuration?.connectionMode == "cloud") "iWebIT Cloud" else "Servidor local")
+                    state.profile?.let {
+                        DetailRow("Sala", if (it.isAssigned) it.classroomId else "Por atribuir")
+                        DetailRow("Perfil", if (it.role == 1) "Professor" else "Aluno")
+                    }
+                }
+            }
+            state.message?.let {
+                Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp)) {
+                    Text(it, Modifier.fillMaxWidth().padding(20.dp), style = MaterialTheme.typography.titleMedium, color = Ink)
+                }
+            }
+            if (state.captureRequested) {
+                InfoPanel("Autorização necessária", "A partilha de ecrã requer uma confirmação visível do utilizador no Android.")
+            }
+            if (state.profile?.let { it.role == 1 && it.isApproved } == true && configuration != null) {
+                Button(
+                    onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(configuration.serverUrl))) },
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Blue)
+                ) { Text("Abrir painel do professor") }
+            }
+            OutlinedButton(
+                onClick = {
+                    context.stopService(Intent(context, AgentService::class.java))
+                    preferences.clear()
+                    AgentRuntime.reset()
+                },
+                modifier = Modifier.fillMaxWidth().height(50.dp),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
+            ) { Text("Remover configuração") }
         }
     }
 }
 
 @Composable
+private fun DetailRow(label: String, value: String) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
+        Text(label, color = Muted)
+        Spacer(Modifier.width(18.dp))
+        Text(value, color = Ink, fontWeight = FontWeight.Medium, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
+    }
+}
+
+@Composable
 private fun BlackoutView() {
-    Box(
-        Modifier.fillMaxSize().background(Color.Black),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            "Atenção ao professor",
-            color = Color.White,
-            style = MaterialTheme.typography.headlineLarge,
-            textAlign = TextAlign.Center
-        )
+    Box(Modifier.fillMaxSize().background(Navy), contentAlignment = Alignment.Center) {
+        Text("Atenção ao professor", color = Color.White, style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center)
     }
 }
 
@@ -350,9 +417,7 @@ private fun BlackoutView() {
 private fun ScreenFrameView(frame: ByteArray) {
     val bitmap = remember(frame) { BitmapFactory.decodeByteArray(frame, 0, frame.size)?.asImageBitmap() }
     Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
-        bitmap?.let {
-            Image(it, "Ecrã partilhado pelo professor", Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-        }
+        bitmap?.let { Image(it, "Ecrã partilhado pelo professor", Modifier.fillMaxSize(), contentScale = ContentScale.Fit) }
     }
 }
 
@@ -360,10 +425,13 @@ private fun ScreenFrameView(frame: ByteArray) {
 private fun IWebClassroomTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = lightColorScheme(
-            primary = Color(0xFF4F46E5),
-            secondary = Color(0xFF0891B2),
-            background = Color(0xFFF8FAFC),
-            surface = Color.White
+            primary = Blue,
+            secondary = Mint,
+            background = Paper,
+            surface = Color.White,
+            onSurface = Ink,
+            onBackground = Ink,
+            outline = Line
         ),
         content = content
     )

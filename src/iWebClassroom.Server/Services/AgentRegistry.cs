@@ -71,21 +71,22 @@ public sealed class AgentRegistry(
             existing?.AgentId ?? Guid.NewGuid(),
             request.MachineId,
             request.DisplayName,
-            request.Role,
-            request.ClassroomId,
-            request.IsShared,
+            existing?.Role ?? request.Role,
+            existing?.ClassroomId ?? request.ClassroomId,
+            existing?.IsShared ?? request.IsShared,
             SecretComparer.Hash(token),
             false,
             now,
             isRoaming,
-            !string.Equals(request.ClassroomId, "PENDENTE", StringComparison.OrdinalIgnoreCase),
-            null,
+            existing?.IsAssigned ?? !string.Equals(request.ClassroomId, "PENDENTE", StringComparison.OrdinalIgnoreCase),
+            existing?.SharedZone,
             existing?.Displays ?? [],
             existing?.ClientVersion,
             clientPlatform,
             existing?.Capabilities ?? [],
             request.SchoolId,
-            request.SchoolIdentifier);
+            request.SchoolIdentifier,
+            existing?.IsApproved ?? request.SchoolId is null);
 
         _agents[agent.AgentId] = agent;
         await PersistAsync(cancellationToken);
@@ -112,7 +113,9 @@ public sealed class AgentRegistry(
     public bool TryAuthenticateLicensed(Guid agentId, string? token, out AgentSummary? agent) =>
         TryAuthenticate(agentId, token, out agent) &&
         agent is not null &&
-        (agent.SchoolId is not null || licenseStore.EvaluateDevicePlatform(agent.ClientPlatform).Allowed);
+        (agent.SchoolId is not null
+            ? agent.IsApproved
+            : licenseStore.EvaluateDevicePlatform(agent.ClientPlatform).Allowed);
 
     public DevicePlatformLicenseDecision EvaluateDevicePlatform(string? platform) =>
         licenseStore.EvaluateDevicePlatform(platform);
@@ -234,7 +237,8 @@ public sealed class AgentRegistry(
 
     public async Task ApplyAssignmentsAsync(
         IReadOnlyCollection<CloudDeviceAssignment>? assignments,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Guid? schoolId = null)
     {
         if (assignments is null)
         {
@@ -246,7 +250,9 @@ public sealed class AgentRegistry(
         foreach (var entry in _agents.ToArray())
         {
             var agent = entry.Value;
-            if (agent.IsRoaming || !byMachine.TryGetValue(agent.MachineId, out var assignment))
+            if (agent.IsRoaming ||
+                schoolId is not null && agent.SchoolId != schoolId ||
+                !byMachine.TryGetValue(agent.MachineId, out var assignment))
             {
                 continue;
             }
@@ -269,7 +275,8 @@ public sealed class AgentRegistry(
                 ClassroomId = classroom,
                 IsShared = isShared,
                 IsAssigned = isAssigned,
-                SharedZone = sharedZone
+                SharedZone = sharedZone,
+                IsApproved = schoolId is null ? agent.IsApproved : assignment.Approved
             };
             if (updated != agent)
             {
@@ -325,7 +332,7 @@ public sealed class AgentRegistry(
     }
 
     private static AgentSummary ToSummary(PersistedAgent agent) =>
-        new(agent.AgentId, agent.MachineId, agent.DisplayName, agent.Role, agent.ClassroomId, agent.IsShared, agent.IsOnline, agent.LastSeenUtc, agent.IsRoaming, agent.IsAssigned, agent.SharedZone, agent.Displays ?? [], agent.ClientVersion, agent.ClientPlatform, agent.Capabilities ?? [], agent.SchoolId, agent.SchoolIdentifier);
+        new(agent.AgentId, agent.MachineId, agent.DisplayName, agent.Role, agent.ClassroomId, agent.IsShared, agent.IsOnline, agent.LastSeenUtc, agent.IsRoaming, agent.IsAssigned, agent.SharedZone, agent.Displays ?? [], agent.ClientVersion, agent.ClientPlatform, agent.Capabilities ?? [], agent.SchoolId, agent.SchoolIdentifier, agent.IsApproved);
 
     private static string ResolvePath(string root, string configuredPath, string fileName)
     {
@@ -353,5 +360,6 @@ public sealed class AgentRegistry(
         string ClientPlatform = DevicePlatforms.Windows,
         IReadOnlyCollection<string>? Capabilities = null,
         Guid? SchoolId = null,
-        string? SchoolIdentifier = null);
+        string? SchoolIdentifier = null,
+        bool IsApproved = true);
 }

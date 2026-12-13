@@ -29,7 +29,8 @@ data class AgentProfile(
     val isOnline: Boolean,
     val isAssigned: Boolean,
     val clientPlatform: String,
-    val schoolIdentifier: String? = null
+    val schoolIdentifier: String? = null,
+    val isApproved: Boolean = true
 )
 
 data class ClassroomCommand(

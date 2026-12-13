@@ -81,5 +81,6 @@ dependencies {
     implementation("com.microsoft.signalr:signalr:10.0.0")
     implementation("com.google.code.gson:gson:2.13.2")
     implementation("org.slf4j:slf4j-nop:1.7.36")
+    testImplementation("junit:junit:4.13.2")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

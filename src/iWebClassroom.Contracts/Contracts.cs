@@ -35,7 +35,8 @@ public sealed record AgentSummary(
     string ClientPlatform = DevicePlatforms.Windows,
     IReadOnlyCollection<string>? Capabilities = null,
     Guid? SchoolId = null,
-    string? SchoolIdentifier = null);
+    string? SchoolIdentifier = null,
+    bool IsApproved = true);
 
 public sealed record DisplayDescriptor(
     int Index,
