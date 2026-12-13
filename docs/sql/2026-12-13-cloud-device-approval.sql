@@ -18,7 +18,9 @@ WHERE fk.parent_object_id = OBJECT_ID(N'dbo.school_devices')
 
 IF @schoolServerForeignKey IS NOT NULL
 BEGIN
-    EXEC(N'ALTER TABLE dbo.school_devices DROP CONSTRAINT ' + QUOTENAME(@schoolServerForeignKey));
+    DECLARE @dropConstraintSql NVARCHAR(512);
+    SET @dropConstraintSql = N'ALTER TABLE dbo.school_devices DROP CONSTRAINT ' + QUOTENAME(@schoolServerForeignKey) + N';';
+    EXEC sys.sp_executesql @dropConstraintSql;
 END;
 
 IF COL_LENGTH(N'dbo.school_devices', N'school_server_id') IS NOT NULL
