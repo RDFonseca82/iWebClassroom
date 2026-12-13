@@ -13,7 +13,6 @@ import androidx.core.app.NotificationCompat
 import com.microsoft.signalr.HubConnection
 import com.microsoft.signalr.HubConnectionBuilder
 import com.microsoft.signalr.HubConnectionState
-import com.microsoft.signalr.TransportEnum
 import com.rdfonseca.iwebclassroom.agent.MainActivity
 import com.rdfonseca.iwebclassroom.agent.R
 import com.rdfonseca.iwebclassroom.agent.storage.AgentConfiguration
@@ -123,11 +122,6 @@ class AgentService : Service() {
             .withHeader("X-Agent-Id", configuration.agentId)
             .withHeader("X-Agent-Token", configuration.agentToken)
             .withHandshakeResponseTimeout(30_000L)
-        if (SignalRConnectionPolicy.usesDirectWebSocket(configuration.connectionMode)) {
-            builder
-                .withTransport(TransportEnum.WEBSOCKETS)
-                .shouldSkipNegotiate(true)
-        }
         val tls = configuration.certificate?.let(CertificateTrust::create)
         builder.setHttpClientBuilderCallback { http ->
             http.pingInterval(20, TimeUnit.SECONDS)
