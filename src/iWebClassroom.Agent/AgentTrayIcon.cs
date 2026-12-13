@@ -131,6 +131,22 @@ internal sealed class AgentTrayIcon : IDisposable
 
     private static (Icon Icon, IntPtr Handle) CreatePortalIcon()
     {
+        var brandedPath = Path.Combine(AppContext.BaseDirectory, "iWebClassroom-mark-1024.png");
+        if (File.Exists(brandedPath))
+        {
+            using var source = new Bitmap(brandedPath);
+            using var branded = new Bitmap(64, 64);
+            using (var graphics = Graphics.FromImage(branded))
+            {
+                graphics.Clear(Color.Transparent);
+                graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                graphics.DrawImage(source, new Rectangle(0, 0, 64, 64));
+            }
+
+            var brandedHandle = branded.GetHicon();
+            return (Icon.FromHandle(brandedHandle), brandedHandle);
+        }
+
         var bitmap = new Bitmap(64, 64);
         using (var graphics = Graphics.FromImage(bitmap))
         using (var darkBrush = new SolidBrush(Color.FromArgb(7, 22, 45)))
@@ -181,7 +197,10 @@ internal sealed class AgentTrayIcon : IDisposable
         _notifyIcon.ContextMenuStrip?.Dispose();
         _notifyIcon.Dispose();
         _icon.Dispose();
-        DestroyIcon(_iconHandle);
+        if (_iconHandle != IntPtr.Zero)
+        {
+            DestroyIcon(_iconHandle);
+        }
     }
 
     [DllImport("user32.dll", SetLastError = true)]

@@ -44,7 +44,16 @@ class AgentService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (connectionJob?.isActive != true) {
+        if (intent?.action == ACTION_RECONNECT) {
+            AgentRuntime.update { it.copy(connected = false, status = "A reconectar…") }
+            updateOngoingNotification("A reconectar…")
+            val previous = connectionJob
+            previous?.cancel()
+            connectionJob = scope.launch {
+                previous?.join()
+                connectionLoop()
+            }
+        } else if (connectionJob?.isActive != true) {
             connectionJob = scope.launch { connectionLoop() }
         }
         return START_STICKY
@@ -237,9 +246,17 @@ class AgentService : Service() {
         private const val COMMAND_CHANNEL = "teacher-commands"
         private const val ONGOING_ID = 1001
         private const val COMMAND_ID = 1002
+        private const val ACTION_RECONNECT = "com.rdfonseca.iwebclassroom.agent.RECONNECT"
 
         fun start(context: Context) {
-            val intent = Intent(context, AgentService::class.java)
+            launch(context, Intent(context, AgentService::class.java))
+        }
+
+        fun reconnect(context: Context) {
+            launch(context, Intent(context, AgentService::class.java).setAction(ACTION_RECONNECT))
+        }
+
+        private fun launch(context: Context, intent: Intent) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 context.startForegroundService(intent)
             } else {

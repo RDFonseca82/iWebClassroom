@@ -21,11 +21,13 @@ if (-not [string]::IsNullOrWhiteSpace($directory)) {
     New-Item -ItemType Directory -Path $directory -Force | Out-Null
 }
 
+$brandPath = Join-Path $PSScriptRoot '..\brand-assets\iwebclassroom\iWebClassroom-mark-1024.png'
+$sourceImage = if (Test-Path -LiteralPath $brandPath) { [System.Drawing.Image]::FromFile((Resolve-Path $brandPath).Path) } else { $null }
 $bitmap = New-Object System.Drawing.Bitmap 64, 64
 $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
-$dark = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(7, 22, 45))
-$mint = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(86, 227, 192))
-$check = New-Object System.Drawing.Pen ([System.Drawing.Color]::FromArgb(86, 227, 192)), 4
+    $dark = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(7, 22, 45))
+    $mint = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(86, 227, 192))
+    $check = New-Object System.Drawing.Pen ([System.Drawing.Color]::FromArgb(86, 227, 192)), 4
 $rounded = New-Object System.Drawing.Drawing2D.GraphicsPath
 $iconHandle = [IntPtr]::Zero
 $icon = $null
@@ -39,7 +41,11 @@ try {
     $rounded.AddArc(32, 32, 32, 32, 0, 90)
     $rounded.AddArc(0, 32, 32, 32, 90, 90)
     $rounded.CloseFigure()
-    $graphics.FillPath($dark, $rounded)
+    if ($null -ne $sourceImage) {
+        $graphics.DrawImage($sourceImage, 1, 1, 62, 62)
+    }
+    else {
+        $graphics.FillPath($dark, $rounded)
 
     $outer = [System.Drawing.PointF[]]@(
         [System.Drawing.PointF]::new(12, 18), [System.Drawing.PointF]::new(32, 9),
@@ -57,6 +63,7 @@ try {
     $graphics.DrawLines($check, [System.Drawing.PointF[]]@(
         [System.Drawing.PointF]::new(26, 32), [System.Drawing.PointF]::new(30, 36),
         [System.Drawing.PointF]::new(38, 27)))
+    }
 
     $iconHandle = $bitmap.GetHicon()
     $icon = [System.Drawing.Icon]::FromHandle($iconHandle).Clone()
@@ -73,4 +80,5 @@ finally {
     $dark.Dispose()
     $graphics.Dispose()
     $bitmap.Dispose()
+    if ($null -ne $sourceImage) { $sourceImage.Dispose() }
 }

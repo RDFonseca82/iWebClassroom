@@ -5,11 +5,20 @@
     <RootNamespace>IWebClassroom.Server</RootNamespace>
     <ProductFlavor Condition="'$(ProductFlavor)' == ''">Local</ProductFlavor>
     <DefineConstants Condition="'$(ProductFlavor)' == 'CloudNode'">$(DefineConstants);IWEBCLASSROOM_CLOUD_NODE</DefineConstants>
+    <GeneratedApplicationIcon>$(MSBuildProjectDirectory)\obj\iWebClassroom.ico</GeneratedApplicationIcon>
+    <ApplicationIcon>$(GeneratedApplicationIcon)</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\iWebClassroom.Contracts\iWebClassroom.Contracts.csproj" />
     <Compile Include="..\iWebClassroom.Agent\Services\AuthenticodeVerifier.cs" Link="Security\AuthenticodeVerifier.cs" />
     <PackageReference Include="Certes" Version="4.1.0" />
     <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="10.0.15" />
+    <Content Include="$(GeneratedApplicationIcon)" Link="iWebClassroom.ico" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
+  <Target Name="GenerateApplicationIcon" BeforeTargets="CoreCompile"
+          Inputs="$(MSBuildProjectDirectory)\..\..\scripts\Generate-AgentBrandIcon.ps1"
+          Outputs="$(GeneratedApplicationIcon)">
+    <MakeDir Directories="$(IntermediateOutputPath)" />
+    <Exec Command="pwsh -NoProfile -NonInteractive -File &quot;$(MSBuildProjectDirectory)\..\..\scripts\Generate-AgentBrandIcon.ps1&quot; -OutputPath &quot;$(GeneratedApplicationIcon)&quot;" />
+  </Target>
 </Project>

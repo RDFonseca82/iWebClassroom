@@ -385,6 +385,11 @@ private fun StatusView(state: AgentUiState, preferences: AgentPreferences) {
                 ) { Text("Abrir painel do professor") }
             }
             OutlinedButton(
+                onClick = { AgentService.reconnect(context) },
+                modifier = Modifier.fillMaxWidth().height(50.dp),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = Blue)
+            ) { Text("Reconectar agora") }
+            OutlinedButton(
                 onClick = {
                     context.stopService(Intent(context, AgentService::class.java))
                     preferences.clear()
