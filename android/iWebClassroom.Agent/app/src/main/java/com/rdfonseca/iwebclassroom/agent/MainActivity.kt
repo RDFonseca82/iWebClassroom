@@ -132,7 +132,7 @@ private fun BrandHeader() {
                     Image(
                         painter = painterResource(R.drawable.iwebclassroom_mark),
                         contentDescription = null,
-                        modifier = Modifier.size(48.dp).padding(7.dp)
+                        modifier = Modifier.size(52.dp).padding(3.dp)
                     )
                 }
                 Spacer(Modifier.width(14.dp))
