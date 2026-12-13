@@ -5,6 +5,8 @@
     <RootNamespace>IWebClassroom.Server</RootNamespace>
     <ProductFlavor Condition="'$(ProductFlavor)' == ''">Local</ProductFlavor>
     <DefineConstants Condition="'$(ProductFlavor)' == 'CloudNode'">$(DefineConstants);IWEBCLASSROOM_CLOUD_NODE</DefineConstants>
+    <GeneratedApplicationIcon>$(MSBuildProjectDirectory)\obj\iWebClassroom.ico</GeneratedApplicationIcon>
+    <ApplicationIcon>$(GeneratedApplicationIcon)</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\iWebClassroom.Contracts\iWebClassroom.Contracts.csproj" />

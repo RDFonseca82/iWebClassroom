@@ -1,5 +1,7 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util" xmlns:fire="http://wixtoolset.org/schemas/v4/wxs/firewall">
   <Package Id="IWebClassroom.CloudServer" Name="iWebClassroom Cloud Server" Manufacturer="Fundação Salesianos" Version="$(var.ProductVersion)" UpgradeCode="{D12F4908-32D6-4D0B-AEDB-B2A2F0C1E109}" Scope="perMachine" Compressed="yes">
+    <Icon Id="CloudServerAppIcon.ico" SourceFile="$(var.PublishDir)\iWebClassroom.ico" />
+    <Property Id="ARPPRODUCTICON" Value="CloudServerAppIcon.ico" />
     <MajorUpgrade DowngradeErrorMessage="A newer Cloud Server version is already installed." />
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
 

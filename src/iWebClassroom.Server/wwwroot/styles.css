@@ -33,7 +33,7 @@ p { color: var(--muted); line-height: 1.55; }
 .cloud-shell { display: flex; min-height: 100vh; }
 .cloud-sidebar { position: fixed; inset: 0 auto 0 0; z-index: 40; display: flex; width: 270px; flex-direction: column; overflow-y: auto; color: #d8e6f8; background: radial-gradient(circle at 12% 4%, rgba(36,107,253,.28), transparent 30%), linear-gradient(180deg,#091a35,#061329); border-right: 1px solid rgba(255,255,255,.08); }
 .cloud-brand { display: flex; align-items: center; gap: 12px; padding: 27px 24px 23px; border-bottom: 1px solid rgba(255,255,255,.08); }
-.cloud-brand svg { width: 40px; height: 40px; flex: 0 0 auto; fill: none; stroke: #64d9bc; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.cloud-brand img { width: 40px; height: 40px; flex: 0 0 auto; object-fit: contain; }
 .cloud-brand > span { font-size: 18px; line-height: 1.1; letter-spacing: -.4px; }
 .cloud-brand strong { color: #67dcbf; }
 .cloud-brand small { display: block; margin-top: 6px; color: #8297b5; font-size: 10px; font-weight: 700; letter-spacing: 1.6px; text-transform: uppercase; }
@@ -221,7 +221,7 @@ html.embedded-agent .actions-card { top: 12px; min-width: 410px; }
   .cloud-shell { display: block; }
   .cloud-sidebar { position: static; width: 100%; min-height: auto; overflow: visible; }
   .cloud-brand { padding: 17px 20px; }
-  .cloud-brand svg { width: 34px; height: 34px; }
+  .cloud-brand img { width: 34px; height: 34px; }
   .cloud-nav { display: flex; overflow-x: auto; padding: 10px 14px 14px; }
   .cloud-nav > span, .sidebar-school { display: none; }
   .cloud-nav a { min-width: max-content; }

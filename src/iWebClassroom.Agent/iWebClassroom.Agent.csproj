@@ -19,6 +19,7 @@
   <ItemGroup>
     <Content Include="apps.json" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="update.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="$(MSBuildProjectDirectory)\..\..\brand-assets\iwebclassroom\iWebClassroom-mark-1024.png" Link="iWebClassroom-mark-1024.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="$(GeneratedApplicationIcon)" Link="iWebClassroom.ico" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <Target Name="GenerateApplicationIcon" BeforeTargets="CoreCompile"

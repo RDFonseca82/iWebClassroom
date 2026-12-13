@@ -6,4 +6,7 @@
     <RootNamespace>IWebClassroom.Server.Tray</RootNamespace>
     <AssemblyName>iWebClassroom.Server.Tray</AssemblyName>
   </PropertyGroup>
+  <ItemGroup>
+    <Content Include="$(MSBuildProjectDirectory)\..\..\brand-assets\iwebclassroom\iWebClassroom-mark-1024.png" Link="iWebClassroom-mark-1024.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

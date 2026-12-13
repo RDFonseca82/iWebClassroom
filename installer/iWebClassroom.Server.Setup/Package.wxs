@@ -9,6 +9,9 @@
            Scope="perMachine"
            Compressed="yes">
 
+    <Icon Id="ServerAppIcon.ico" SourceFile="$(var.PublishDir)\iWebClassroom.ico" />
+    <Property Id="ARPPRODUCTICON" Value="ServerAppIcon.ico" />
+
     <MajorUpgrade DowngradeErrorMessage="A newer version is already installed. / Já está instalada uma versão mais recente. / Ya está instalada una versión más reciente." />
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
 
