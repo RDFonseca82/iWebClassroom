@@ -1,0 +1,101 @@
+name: Android release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Android app version, for example 0.15.10
+        required: true
+        type: string
+      release_tag:
+        description: Existing GitHub release tag that will receive the APK
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-release-${{ inputs.release_tag }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-publish:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      RELEASE_VERSION: ${{ inputs.version }}
+      RELEASE_TAG: ${{ inputs.release_tag }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      GH_TOKEN: ${{ github.token }}
+
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v5
+
+      - name: Validate release inputs and secrets
+        shell: pwsh
+        run: |
+          if ($env:RELEASE_VERSION -notmatch '^\d+\.\d+\.\d+(?:\.\d+)?$') {
+            throw 'version must use the form 1.2.3 or 1.2.3.4'
+          }
+          if ($env:RELEASE_TAG -ne "v$env:RELEASE_VERSION") {
+            throw 'release_tag must be v followed by the Android version'
+          }
+          if ([string]::IsNullOrWhiteSpace('${{ secrets.ANDROID_SIGNING_KEY_BASE64 }}') -or
+              [string]::IsNullOrWhiteSpace($env:ANDROID_KEYSTORE_PASSWORD) -or
+              [string]::IsNullOrWhiteSpace($env:ANDROID_KEY_ALIAS) -or
+              [string]::IsNullOrWhiteSpace($env:ANDROID_KEY_PASSWORD)) {
+            throw 'The Android signing secrets are required.'
+          }
+          gh release view $env:RELEASE_TAG | Out-Null
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: '8.13'
+
+      - name: Run Android tests
+        run: gradle -p android/iWebClassroom.Agent :app:testDebugUnitTest --console=plain
+
+      - name: Prepare Android signing key
+        shell: pwsh
+        run: |
+          $env:ANDROID_KEYSTORE_PATH = Join-Path $env:RUNNER_TEMP 'iwebclassroom-android-release.jks'
+          [IO.File]::WriteAllBytes(
+            $env:ANDROID_KEYSTORE_PATH,
+            [Convert]::FromBase64String('${{ secrets.ANDROID_SIGNING_KEY_BASE64 }}')
+          )
+          "ANDROID_KEYSTORE_PATH=$env:ANDROID_KEYSTORE_PATH" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Build signed Android APK
+        shell: pwsh
+        run: ./scripts/build-android-release.ps1 -Version $env:RELEASE_VERSION
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: iWebClassroom-Android-${{ inputs.release_tag }}
+          path: |
+            artifacts/iWebClassroom-Android-Agent-${{ inputs.version }}.apk
+            artifacts/android-stable.json
+          retention-days: 30
+
+      - name: Attach Android files to GitHub release
+        shell: pwsh
+        run: |
+          gh release upload $env:RELEASE_TAG `
+            "artifacts/iWebClassroom-Android-Agent-$env:RELEASE_VERSION.apk" `
+            artifacts/android-stable.json `
+            --clobber
+
+      - name: Remove signing key
+        if: always()
+        shell: pwsh
+        run: Remove-Item -LiteralPath $env:ANDROID_KEYSTORE_PATH -Force -ErrorAction SilentlyContinue
