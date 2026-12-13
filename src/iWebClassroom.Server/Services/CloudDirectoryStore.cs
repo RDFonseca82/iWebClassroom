@@ -151,4 +151,6 @@ public sealed record CloudDeviceAssignment(
     [property: JsonPropertyName("classroom_code")]
     string? ClassroomCode,
     [property: JsonPropertyName("shared_zone")]
-    string? SharedZone);
+    string? SharedZone,
+    [property: JsonPropertyName("approved")]
+    bool Approved = true);

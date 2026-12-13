@@ -39,7 +39,7 @@ jobs:
       - name: Build Android agent
         shell: pwsh
         run: |
-          $output = & gradle -p android/iWebClassroom.Agent :app:assembleDebug --console=plain 2>&1
+          $output = & gradle -p android/iWebClassroom.Agent :app:testDebugUnitTest :app:assembleDebug --console=plain 2>&1
           $exitCode = $LASTEXITCODE
           $output | ForEach-Object { Write-Host $_ }
           if ($exitCode -ne 0) {

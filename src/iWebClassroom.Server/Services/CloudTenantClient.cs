@@ -49,6 +49,25 @@ public sealed class CloudTenantClient(
         return await response.Content.ReadFromJsonAsync<CloudTenantIdentity>(cancellationToken);
     }
 
+    public async Task<IReadOnlyCollection<CloudDeviceAssignment>> SynchronizeDevicesAsync(
+        Guid schoolId,
+        IReadOnlyCollection<CloudHostedDeviceReport> devices,
+        CancellationToken cancellationToken)
+    {
+        using var response = await Client().PostAsJsonAsync(
+            "/api/v1/cloud-node/devices/sync",
+            new
+            {
+                node_hostname = NodeHostname(),
+                school_id = schoolId,
+                devices
+            },
+            cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        var result = await response.Content.ReadFromJsonAsync<CloudHostedDeviceSyncResponse>(cancellationToken);
+        return result?.Devices ?? [];
+    }
+
     public async Task<CloudTeacherAccessChallenge> RequestTeacherAccessAsync(
         CloudTeacherAccessRequest request,
         CancellationToken cancellationToken)
@@ -125,3 +144,14 @@ public sealed record CloudTenantIdentity(
     [property: JsonPropertyName("max_devices")] int? MaxDevices,
     [property: JsonPropertyName("android_agents_allowed")] bool AndroidAgentsAllowed = false,
     [property: JsonPropertyName("apple_agents_allowed")] bool AppleAgentsAllowed = false);
+
+public sealed record CloudHostedDeviceReport(
+    [property: JsonPropertyName("agent_id")] Guid AgentId,
+    [property: JsonPropertyName("machine_id")] string MachineId,
+    [property: JsonPropertyName("computer_name")] string ComputerName,
+    [property: JsonPropertyName("client_platform")] string ClientPlatform,
+    [property: JsonPropertyName("is_online")] bool IsOnline,
+    [property: JsonPropertyName("last_seen_at_utc")] DateTimeOffset LastSeenAtUtc);
+
+public sealed record CloudHostedDeviceSyncResponse(
+    [property: JsonPropertyName("devices")] IReadOnlyCollection<CloudDeviceAssignment> Devices);

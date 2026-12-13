@@ -368,7 +368,9 @@ Na primeira abertura, escolha o tipo de servidor:
 - **Servidor local**: indique o endereço da escola, descarregue e importe na aplicação a autoridade HTTPS apresentada pelo servidor e conclua o registo na porta 7443.
 - **iWebIT Cloud**: indique o endereço público do servidor Cloud e o NIF da escola. A aplicação usa HTTPS público na porta 443 e o nó valida o NIF, a licença do módulo Android e o limite de dispositivos junto da consola Cloud.
 
-Depois do registo, o tablet Android ou Chromebook aparece em **Computadores** com a plataforma Android e pode ser atribuído a uma sala, função ou zona partilhada tal como os agentes Windows. O token do agente é cifrado com Android Keystore e o certificado local, quando aplicável, fica nas preferências privadas da aplicação.
+Depois do registo Cloud, o tablet Android ou Chromebook aparece em **Computadores** com o estado **Pendente de aprovação**. O agente consulta apenas o seu perfil e não abre o canal de aula enquanto um administrador da própria escola não o aprovar. A aprovação é independente da atribuição: depois de aprovado, o dispositivo pode continuar **Por atribuir** ou ser associado a uma sala, função ou zona partilhada. O inventário e as decisões são sincronizados pelo UUID interno da escola, impedindo que um administrador de outro tenant aprove o equipamento.
+
+No modo Cloud, o cliente SignalR Java usa WebSocket direto sobre HTTPS público, sem a fase de negociação que pode ser encaminhada para outro nó por um proxy. A aplicação volta a consultar automaticamente a aprovação e liga-se poucos segundos depois da decisão do administrador. O token do agente é cifrado com Android Keystore; o NIF é usado apenas no pedido inicial e não permanece guardado nas preferências. O certificado local, quando aplicável, fica nas preferências privadas da aplicação.
 
 O MSI do servidor instala ainda `iWebClassroom.Server.Tray`, iniciado quando um utilizador entra no Windows. O ícone com o logótipo iWebClassroom permite abrir os dois portais, consultar estado e versão, copiar `https://localhost:7443` e encerrar apenas o ícone sem parar o serviço.
 

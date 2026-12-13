@@ -143,6 +143,7 @@ builder.Services.AddHostedService<CloudSyncWorker>();
 builder.Services.AddHostedService<CloudDirectorySyncWorker>();
 builder.Services.AddHostedService<CloudRoomHeartbeatWorker>();
 builder.Services.AddHostedService<CloudNodeHeartbeatWorker>();
+builder.Services.AddHostedService<CloudNodeDeviceSyncWorker>();
 builder.Services.AddHostedService<CloudLogUploadWorker>();
 builder.Services.AddHostedService<UsageStatisticsWorker>();
 builder.Services.AddHostedService<PeerCoordinationWorker>();

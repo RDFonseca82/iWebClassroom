@@ -41,7 +41,7 @@ class AgentPreferences(private val context: Context) {
                 secureField.decrypt(encryptedToken),
                 encodedCertificate?.let { Base64.decode(it, Base64.NO_WRAP) },
                 preferences.getString("connection_mode", "local") ?: "local",
-                preferences.getString("school_identifier", null)
+                null
             )
         }.getOrNull()
     }
@@ -63,7 +63,7 @@ class AgentPreferences(private val context: Context) {
             .putString("agent_id", configuration.agentId)
             .putString("agent_token", secureField.encrypt(configuration.agentToken))
             .putString("connection_mode", configuration.connectionMode)
-            .putString("school_identifier", configuration.schoolIdentifier)
+            .remove("school_identifier")
             .remove("pending_certificate")
         if (configuration.certificate == null) {
             editor.remove("certificate")

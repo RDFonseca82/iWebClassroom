@@ -13,6 +13,7 @@ import androidx.core.app.NotificationCompat
 import com.microsoft.signalr.HubConnection
 import com.microsoft.signalr.HubConnectionBuilder
 import com.microsoft.signalr.HubConnectionState
+import com.microsoft.signalr.TransportEnum
 import com.rdfonseca.iwebclassroom.agent.MainActivity
 import com.rdfonseca.iwebclassroom.agent.R
 import com.rdfonseca.iwebclassroom.agent.storage.AgentConfiguration
@@ -29,6 +30,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.util.concurrent.TimeUnit
 
 class AgentService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -67,12 +69,26 @@ class AgentService : Service() {
             }
 
             try {
-                AgentRuntime.update { it.copy(configured = true, status = "A ligar ao servidor…") }
+                AgentRuntime.update { it.copy(configured = true, status = "A validar o dispositivo…") }
+                val profile = AgentApi().profile(configuration)
+                if (configuration.connectionMode.equals("cloud", ignoreCase = true) && !profile.isApproved) {
+                    AgentRuntime.update {
+                        it.copy(
+                            configured = true,
+                            connected = false,
+                            status = "A aguardar aprovação do administrador da escola",
+                            profile = profile
+                        )
+                    }
+                    updateOngoingNotification("A aguardar aprovação da escola")
+                    delay(10_000)
+                    continue
+                }
+                AgentRuntime.update { it.copy(profile = profile, status = "A ligar ao servidor…") }
                 connection = createConnection(configuration).also { hub ->
                     configureHandlers(hub)
                     hub.start().blockingAwait()
                 }
-                val profile = AgentApi().profile(configuration)
                 AgentRuntime.update {
                     it.copy(configured = true, connected = true, status = "Ligado", profile = profile)
                 }
@@ -82,7 +98,7 @@ class AgentService : Service() {
                 }
             } catch (exception: Exception) {
                 AgentRuntime.update {
-                    it.copy(connected = false, status = exception.message ?: "Ligação interrompida")
+                    it.copy(connected = false, status = ConnectionDiagnostics.userMessage(exception))
                 }
                 updateOngoingNotification("A tentar restabelecer ligação")
             } finally {
@@ -97,9 +113,16 @@ class AgentService : Service() {
         val builder = HubConnectionBuilder.create(configuration.serverUrl + "/hubs/classroom")
             .withHeader("X-Agent-Id", configuration.agentId)
             .withHeader("X-Agent-Token", configuration.agentToken)
-        configuration.certificate?.let { certificate ->
-            val tls = CertificateTrust.create(certificate)
-            builder.setHttpClientBuilderCallback { http ->
+            .withHandshakeResponseTimeout(30_000L)
+        if (SignalRConnectionPolicy.usesDirectWebSocket(configuration.connectionMode)) {
+            builder
+                .withTransport(TransportEnum.WEBSOCKETS)
+                .shouldSkipNegotiate(true)
+        }
+        val tls = configuration.certificate?.let(CertificateTrust::create)
+        builder.setHttpClientBuilderCallback { http ->
+            http.pingInterval(20, TimeUnit.SECONDS)
+            tls?.let {
                 http.sslSocketFactory(tls.socketFactory, tls.trustManager)
             }
         }
@@ -179,7 +202,7 @@ class AgentService : Service() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         return NotificationCompat.Builder(this, ONGOING_CHANNEL)
-            .setSmallIcon(android.R.drawable.stat_notify_sync)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(getString(R.string.app_name))
             .setContentText(text)
             .setContentIntent(pendingIntent)
@@ -199,7 +222,7 @@ class AgentService : Service() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         val notification = NotificationCompat.Builder(this, COMMAND_CHANNEL)
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
