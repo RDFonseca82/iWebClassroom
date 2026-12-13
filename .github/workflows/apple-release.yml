@@ -101,12 +101,31 @@ jobs:
             -authenticationKeyID "$APP_STORE_CONNECT_KEY_ID"
             -authenticationKeyIssuerID "$APP_STORE_CONNECT_ISSUER_ID"
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID"
-            CODE_SIGN_STYLE=Automatic
+            CODE_SIGNING_ALLOWED=NO
+            CODE_SIGNING_REQUIRED=NO
+            CODE_SIGN_IDENTITY=""
             MARKETING_VERSION="$RELEASE_VERSION"
             CURRENT_PROJECT_VERSION="$RELEASE_BUILD_NUMBER"
             clean archive
           )
           xcodebuild "${args[@]}"
+
+      - name: Embed iPadOS entitlements in archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          ipad_app="$RUNNER_TEMP/iWebClassroom-iPadOS.xcarchive/Products/Applications/iWebClassroom.app"
+          ipad_extension="$ipad_app/PlugIns/iWebClassroom Broadcast.appex"
+          app_entitlements="$RUNNER_TEMP/iWebClassroom-iPadOS.entitlements"
+          extension_entitlements="$RUNNER_TEMP/iWebClassroom-Broadcast.entitlements"
+          cp src/iWebClassroom.Apple/Sources/iPadOS/iWebClassroom-iPadOS.entitlements "$app_entitlements"
+          cp src/iWebClassroom.Apple/Sources/BroadcastUploadExtension/iWebClassroom-Broadcast.entitlements "$extension_entitlements"
+          /usr/libexec/PlistBuddy -c "Set :keychain-access-groups:0 $APPLE_TEAM_ID.app.iwebclassroom.shared" "$app_entitlements"
+          /usr/libexec/PlistBuddy -c "Set :keychain-access-groups:0 $APPLE_TEAM_ID.app.iwebclassroom.shared" "$extension_entitlements"
+          codesign --force --sign - --entitlements "$extension_entitlements" "$ipad_extension"
+          codesign --force --sign - --entitlements "$app_entitlements" "$ipad_app"
+          codesign --verify --strict "$ipad_extension"
+          codesign --verify --strict "$ipad_app"
 
       - name: Archive macOS
         working-directory: src/iWebClassroom.Apple
