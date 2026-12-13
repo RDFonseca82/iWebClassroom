@@ -1,10 +1,5 @@
 package com.rdfonseca.iwebclassroom.agent.service
 
-internal object SignalRConnectionPolicy {
-    fun usesDirectWebSocket(connectionMode: String): Boolean =
-        connectionMode.equals("cloud", ignoreCase = true)
-}
-
 internal object ConnectionDiagnostics {
     fun userMessage(error: Throwable): String {
         val details = generateSequence(error) { it.cause }
@@ -12,7 +7,7 @@ internal object ConnectionDiagnostics {
             .joinToString(" · ")
         return when {
             details.contains("invalid handshake response", ignoreCase = true) ->
-                "O proxy Cloud não concluiu a ligação em tempo real. O agente vai tentar novamente por WebSocket direto."
+                "O transporte WebSocket não concluiu a ligação. O agente vai negociar automaticamente um transporte alternativo."
             details.contains("handshake", ignoreCase = true) ->
                 "Não foi possível concluir a ligação segura em tempo real ao servidor. Nova tentativa automática em 5 segundos."
             details.contains("401", ignoreCase = true) || details.contains("403", ignoreCase = true) ->

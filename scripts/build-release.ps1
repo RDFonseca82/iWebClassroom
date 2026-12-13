@@ -33,11 +33,12 @@ if (Test-Path -LiteralPath $artifactsRoot) {
 
 $agentOutput = Join-Path $artifactsRoot 'agent'
 $serverOutput = Join-Path $artifactsRoot 'server'
+$cloudServerOutput = Join-Path $artifactsRoot 'cloud-server'
 $serverTrayOutput = Join-Path $artifactsRoot 'server-tray'
 $updaterOutput = Join-Path $artifactsRoot 'updater'
 $installerBuildRoot = Join-Path $artifactsRoot 'installer-build'
 $privateArtifactsRoot = Join-Path $artifactsRoot 'private'
-New-Item -ItemType Directory -Path $agentOutput, $serverOutput, $serverTrayOutput, $updaterOutput, $installerBuildRoot, $privateArtifactsRoot | Out-Null
+New-Item -ItemType Directory -Path $agentOutput, $serverOutput, $cloudServerOutput, $serverTrayOutput, $updaterOutput, $installerBuildRoot, $privateArtifactsRoot | Out-Null
 
 & $dotnet publish (Join-Path $repositoryRoot 'src\iWebClassroom.Updater\iWebClassroom.Updater.csproj') -c Release -r $Runtime --self-contained true -p:Version=$Version -p:NuGetAudit=false -o $updaterOutput
 if ($LASTEXITCODE -ne 0) { throw 'Publishing the updater failed.' }
@@ -45,9 +46,12 @@ if ($LASTEXITCODE -ne 0) { throw 'Publishing the updater failed.' }
 if ($LASTEXITCODE -ne 0) { throw 'Publishing the agent failed.' }
 & $dotnet publish (Join-Path $repositoryRoot 'src\iWebClassroom.Server\iWebClassroom.Server.csproj') -c Release -r $Runtime --self-contained true -p:Version=$Version -p:NuGetAudit=false -o $serverOutput
 if ($LASTEXITCODE -ne 0) { throw 'Publishing the server failed.' }
+& $dotnet publish (Join-Path $repositoryRoot 'src\iWebClassroom.Server\iWebClassroom.Server.csproj') -c Release -r $Runtime --self-contained true -p:Version=$Version -p:ProductFlavor=CloudNode -p:NuGetAudit=false -o $cloudServerOutput
+if ($LASTEXITCODE -ne 0) { throw 'Publishing the CloudNode server failed.' }
 & $dotnet publish (Join-Path $repositoryRoot 'src\iWebClassroom.Server.Tray\iWebClassroom.Server.Tray.csproj') -c Release -r $Runtime --self-contained true -p:Version=$Version -p:NuGetAudit=false -o $serverTrayOutput
 if ($LASTEXITCODE -ne 0) { throw 'Publishing the server tray application failed.' }
 Copy-Item -Path (Join-Path $serverTrayOutput '*') -Destination $serverOutput -Recurse -Force
+Copy-Item -Path (Join-Path $serverTrayOutput '*') -Destination $cloudServerOutput -Recurse -Force
 
 $updaterFiles = @(
     'iWebClassroom.Updater.exe',
@@ -75,7 +79,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Building the agent MSI failed.' }
 if ($LASTEXITCODE -ne 0) { throw 'Building the server MSI failed.' }
 & $dotnet build (Join-Path $repositoryRoot 'installer\iWebClassroom.CloudAgent.Setup\iWebClassroom.CloudAgent.Setup.wixproj') -t:Rebuild -c Release -p:ProductVersion=$Version -p:PublishDir=$agentOutput -p:OutputPath=$cloudAgentInstallerOutput -p:NuGetAudit=false -p:SuppressValidation=$($SkipMsiValidation.IsPresent.ToString().ToLowerInvariant())
 if ($LASTEXITCODE -ne 0) { throw 'Building the Cloud agent MSI failed.' }
-& $dotnet build (Join-Path $repositoryRoot 'installer\iWebClassroom.CloudServer.Setup\iWebClassroom.CloudServer.Setup.wixproj') -t:Rebuild -c Release -p:ProductVersion=$Version -p:PublishDir=$serverOutput -p:OutputPath=$cloudServerInstallerOutput -p:NuGetAudit=false -p:SuppressValidation=$($SkipMsiValidation.IsPresent.ToString().ToLowerInvariant())
+& $dotnet build (Join-Path $repositoryRoot 'installer\iWebClassroom.CloudServer.Setup\iWebClassroom.CloudServer.Setup.wixproj') -t:Rebuild -c Release -p:ProductVersion=$Version -p:PublishDir=$cloudServerOutput -p:OutputPath=$cloudServerInstallerOutput -p:NuGetAudit=false -p:SuppressValidation=$($SkipMsiValidation.IsPresent.ToString().ToLowerInvariant())
 if ($LASTEXITCODE -ne 0) { throw 'Building the private Cloud server MSI failed.' }
 
 $agentInstaller = Join-Path $artifactsRoot "iWebClassroom-Agent-$Version-win-x64.msi"
