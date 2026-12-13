@@ -360,6 +360,7 @@ private fun StatusView(state: AgentUiState, preferences: AgentPreferences) {
             ) {
                 Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Detalhes", fontWeight = FontWeight.Bold, color = Ink, style = MaterialTheme.typography.titleMedium)
+                    DetailRow("Versão", BuildConfig.VERSION_NAME)
                     DetailRow("Servidor", configuration?.serverUrl.orEmpty())
                     DetailRow("Ligação", if (configuration?.connectionMode == "cloud") "iWebIT Cloud" else "Servidor local")
                     state.profile?.let {
