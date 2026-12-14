@@ -7,45 +7,41 @@ final class SampleHandler: RPBroadcastSampleHandler, @unchecked Sendable {
     private let imageContext = CIContext()
     private let stateLock = NSLock()
     private var hub: ClassroomHubConnection?
+    private var reconnectTask: Task<Void, Never>?
+    private var broadcastActive = false
     private var viewers: [UUID] = []
     private var publishesStudentScreen = false
     private var lastFrameTime = Date.distantPast
+    private var lastHeartbeatTime = Date.distantPast
     private var previousJPEG: Data?
 
     override func broadcastStarted(withSetupInfo setupInfo: [String: NSObject]?) {
         guard let configuration = settingsStore.broadcastConfiguration(),
-              let baseURL = URL(string: configuration.0.serverURL) else {
+              URL(string: configuration.0.serverURL) != nil else {
             finishBroadcastWithError(broadcastError("A aplicação ainda não está ligada ao servidor."))
             return
         }
         viewers = configuration.1
         publishesStudentScreen = configuration.2
-        let rootCertificate = baseURL.host.flatMap { settingsStore.rootCertificate(for: $0) }
-        let session: URLSession
-        if configuration.0.connectionMode == .local, let rootCertificate {
-            session = URLSession(
-                configuration: .default,
-                delegate: PinnedServerTrustDelegate(rootCertificate: rootCertificate),
-                delegateQueue: nil
-            )
-        } else if configuration.0.connectionMode == .cloud {
-            session = URLSession(configuration: .default)
-        } else {
+        if configuration.0.connectionMode == .local,
+           let host = URL(string: configuration.0.serverURL)?.host,
+           settingsStore.rootCertificate(for: host) == nil {
             finishBroadcastWithError(broadcastError("O certificado do servidor local não está disponível."))
             return
         }
-        let connection = ClassroomHubConnection(baseURL: baseURL, session: session, settings: configuration.0)
-        Task { [weak self] in
-            do {
-                try await connection.connect()
-                self?.stateLock.withBroadcastLock { self?.hub = connection }
-            } catch {
-                self?.finishBroadcastWithError(self?.broadcastError(error.localizedDescription) ?? error)
-            }
+
+        stateLock.withBroadcastLock { broadcastActive = true }
+        settingsStore.markBroadcastActive(true)
+        reconnectTask = Task { [weak self] in
+            await self?.maintainConnection()
         }
     }
 
     override func broadcastFinished() {
+        stateLock.withBroadcastLock { broadcastActive = false }
+        reconnectTask?.cancel()
+        reconnectTask = nil
+        settingsStore.markBroadcastActive(false)
         let currentHub = stateLock.withBroadcastLock { () -> ClassroomHubConnection? in
             let value = hub
             hub = nil
@@ -64,6 +60,10 @@ final class SampleHandler: RPBroadcastSampleHandler, @unchecked Sendable {
               let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer),
               let currentHub = stateLock.withBroadcastLock({ hub }) else { return }
         lastFrameTime = Date()
+        if Date().timeIntervalSince(lastHeartbeatTime) >= 5 {
+            lastHeartbeatTime = Date()
+            settingsStore.markBroadcastActive(true, now: lastHeartbeatTime)
+        }
 
         let input = CIImage(cvPixelBuffer: pixelBuffer)
         let scale = min(1, min(1024 / input.extent.width, 720 / input.extent.height))
@@ -81,12 +81,72 @@ final class SampleHandler: RPBroadcastSampleHandler, @unchecked Sendable {
         let targetViewers = viewers
         let isStudentScreen = publishesStudentScreen
         Task {
-            if isStudentScreen {
-                try? await currentHub.publishStudentFrame(jpeg, viewers: targetViewers)
-            } else {
-                try? await currentHub.publishTeacherFrame(jpeg, viewers: targetViewers)
+            do {
+                if isStudentScreen {
+                    try await currentHub.publishStudentFrame(jpeg, viewers: targetViewers)
+                } else {
+                    try await currentHub.publishTeacherFrame(jpeg, viewers: targetViewers)
+                }
+            } catch {
+                self.invalidate(currentHub)
             }
         }
+    }
+
+    private func maintainConnection() async {
+        while !Task.isCancelled, stateLock.withBroadcastLock({ broadcastActive }) {
+            if stateLock.withBroadcastLock({ hub }) == nil,
+               let configuration = settingsStore.broadcastConfiguration() {
+                do {
+                    let connection = try makeConnection(settings: configuration.0)
+                    connection.onStateChanged = { [weak self, weak connection] state in
+                        guard state != "connected", let connection else { return }
+                        self?.invalidate(connection)
+                    }
+                    try await connection.connect()
+                    let keepConnection = stateLock.withBroadcastLock { () -> Bool in
+                        guard broadcastActive else { return false }
+                        hub = connection
+                        return true
+                    }
+                    if !keepConnection { connection.disconnect() }
+                } catch {
+                    // ReplayKit owns this process while broadcasting. Keep the broadcast alive
+                    // and retry the same authenticated classroom connection after a short delay.
+                }
+            }
+            try? await Task.sleep(for: .seconds(3))
+        }
+    }
+
+    private func makeConnection(settings: AgentSettings) throws -> ClassroomHubConnection {
+        guard let baseURL = URL(string: settings.serverURL) else {
+            throw broadcastError("O endereço do servidor deixou de ser válido.")
+        }
+        let session: URLSession
+        if settings.connectionMode == .local {
+            guard let host = baseURL.host,
+                  let rootCertificate = settingsStore.rootCertificate(for: host) else {
+                throw broadcastError("O certificado do servidor local não está disponível.")
+            }
+            session = URLSession(
+                configuration: .default,
+                delegate: PinnedServerTrustDelegate(rootCertificate: rootCertificate),
+                delegateQueue: nil
+            )
+        } else {
+            session = URLSession(configuration: .default)
+        }
+        return ClassroomHubConnection(baseURL: baseURL, session: session, settings: settings)
+    }
+
+    private func invalidate(_ connection: ClassroomHubConnection) {
+        let shouldDisconnect = stateLock.withBroadcastLock { () -> Bool in
+            guard hub === connection else { return false }
+            hub = nil
+            return true
+        }
+        if shouldDisconnect { connection.disconnect() }
     }
 
     private func broadcastError(_ message: String) -> NSError {

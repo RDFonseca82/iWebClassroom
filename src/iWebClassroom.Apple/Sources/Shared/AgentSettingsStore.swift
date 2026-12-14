@@ -62,6 +62,8 @@ final class AgentSettingsStore: @unchecked Sendable {
     private let tokenStore: AgentTokenStoring
     private let settingsKey = "agent.settings.v1"
     private let rootCertificateKey = "agent.root-certificate.v1"
+    private let broadcastActiveKey = "broadcast.active"
+    private let broadcastHeartbeatKey = "broadcast.heartbeat"
 
     init(defaults: UserDefaults? = nil, tokenStore: AgentTokenStoring = KeychainAgentTokenStore()) {
         self.defaults = defaults ?? UserDefaults(suiteName: Self.appGroup) ?? .standard
@@ -118,6 +120,40 @@ final class AgentSettingsStore: @unchecked Sendable {
         let viewers = defaults.stringArray(forKey: "broadcast.viewerAgentIds")?
             .compactMap(UUID.init(uuidString:)) ?? []
         return (settings, viewers, defaults.bool(forKey: "broadcast.studentScreen"))
+    }
+
+    func markBroadcastActive(_ active: Bool, now: Date = Date()) {
+        defaults.set(active, forKey: broadcastActiveKey)
+        if active {
+            defaults.set(now.timeIntervalSince1970, forKey: broadcastHeartbeatKey)
+        } else {
+            defaults.removeObject(forKey: broadcastHeartbeatKey)
+        }
+        defaults.synchronize()
+    }
+
+    func isBroadcastLikelyActive(now: Date = Date()) -> Bool {
+        guard defaults.bool(forKey: broadcastActiveKey) else { return false }
+        let heartbeat = defaults.double(forKey: broadcastHeartbeatKey)
+        return heartbeat > 0 && now.timeIntervalSince1970 - heartbeat < 20
+    }
+
+    @discardableResult
+    func clearRegistration(preserving current: AgentSettings) -> AgentSettings {
+        tokenStore.deleteToken()
+        defaults.removeObject(forKey: settingsKey)
+        defaults.removeObject(forKey: rootCertificateKey)
+        defaults.removeObject(forKey: "broadcast.viewerAgentIds")
+        defaults.removeObject(forKey: "broadcast.studentScreen")
+        defaults.removeObject(forKey: broadcastActiveKey)
+        defaults.removeObject(forKey: broadcastHeartbeatKey)
+
+        var reset = AgentSettings.initial
+        reset.machineId = current.machineId
+        reset.displayName = current.displayName
+        save(reset)
+        defaults.synchronize()
+        return reset
     }
 
     private func rootCertificates() -> [String: Data] {

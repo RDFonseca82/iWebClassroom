@@ -16,6 +16,28 @@ struct AgentAPIClient: Sendable {
         try await send("/api/v1/agent/profile", method: "GET", body: Optional<Int>.none)
     }
 
+    func activeLesson() async throws -> LessonSessionSummary? {
+        guard let url = URL(string: "/api/v1/agent/lesson", relativeTo: baseURL)?.absoluteURL else {
+            throw LocalServerError.invalidURL
+        }
+        var request = URLRequest(url: url)
+        request.httpMethod = "GET"
+        request.timeoutInterval = 20
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue(Locale.current.identifier, forHTTPHeaderField: "Accept-Language")
+        addAgentHeaders(to: &request)
+
+        let (data, response) = try await session.data(for: request)
+        guard let http = response as? HTTPURLResponse else { throw LocalServerError.invalidResponse }
+        if http.statusCode == 204 { return nil }
+        guard (200..<300).contains(http.statusCode) else {
+            let detail = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])
+                .flatMap { ($0["error"] ?? $0["detail"]) as? String } ?? ""
+            throw LocalServerError.server(http.statusCode, detail)
+        }
+        return try decoder.decode(LessonSessionSummary.self, from: data)
+    }
+
     func updateCapabilities(_ capabilities: AgentCapabilitiesRequest) async throws {
         let _: EmptyResponse = try await send(
             "/api/v1/agent/capabilities",

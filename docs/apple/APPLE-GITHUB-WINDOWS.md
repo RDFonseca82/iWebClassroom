@@ -236,6 +236,16 @@ Teste pelo menos:
 13. Mudança entre servidores através de roaming.
 14. ReplayKit no iPad com a confirmação do sistema.
 15. Screen Recording no macOS.
+16. Fechar a janela do macOS, utilizar outra aplicação durante pelo menos dois minutos e confirmar
+    no portal que o agente continua online e recebe um comando.
+17. Terminar sessão e voltar a entrar no macOS, confirmar o arranque automático e o item na barra
+    de menus.
+18. No iPad, iniciar ReplayKit, mudar para outra aplicação, interromper temporariamente a rede e
+    confirmar a recuperação da transmissão.
+19. No iPad, voltar à aplicação sem ReplayKit e confirmar que o agente atualiza a aula e reconecta;
+    não é esperado que uma aplicação iPadOS normal permaneça ativa indefinidamente em background.
+20. Confirmar que um dispositivo registado não permite editar servidor/NIF e que o desregisto
+    confirmado elimina a credencial antes de voltar ao ecrã de configuração.
 
 No firewall da escola, os equipamentos precisam de alcançar o servidor Windows nas portas TCP 7080
 e 7443. A porta 7080 serve apenas o bootstrap do certificado; API, consola e SignalR usam HTTPS/WSS
@@ -244,6 +254,8 @@ na porta 7443.
 ## 17. Limitações que devem aparecer na documentação da Store
 
 - No iPad, o início da partilha de ecrã exige confirmação explícita no seletor ReplayKit.
+- Sem uma transmissão ReplayKit ativa, o iPadOS pode suspender a aplicação quando outra app fica em
+  primeiro plano. O agente reconecta ao regressar; não usa modos de background artificiais.
 - O blackout fora da aplicação exige iPad supervisionado e uma política MDM App Lock.
 - O iPad só abre aplicações que disponibilizem Universal Links ou URL schemes permitidos.
 - O macOS solicita autorização de Screen Recording.

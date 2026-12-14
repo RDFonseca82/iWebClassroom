@@ -10,8 +10,13 @@ struct iWebClassroomApp: App {
             RootView(coordinator: coordinator)
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active {
-                coordinator.start()
+            switch phase {
+            case .active:
+                coordinator.applicationBecameActive()
+            case .background:
+                coordinator.applicationEnteredBackground()
+            default:
+                break
             }
         }
     }
