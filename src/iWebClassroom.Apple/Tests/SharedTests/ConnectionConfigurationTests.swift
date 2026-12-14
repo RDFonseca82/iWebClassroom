@@ -97,9 +97,9 @@ final class ConnectionConfigurationTests: XCTestCase {
         let schoolId = UUID()
         let json = """
         {
-          "lessonId": "(lessonId.uuidString)",
+          "lessonId": "\(lessonId.uuidString)",
           "roomId": "7A",
-          "teacherAgentId": "(teacherAgentId.uuidString)",
+          "teacherAgentId": "\(teacherAgentId.uuidString)",
           "teacherId": "teacher-1",
           "teacherDisplayName": "Ana Professora",
           "roomName": "Matemática · 7.º A",
@@ -108,11 +108,11 @@ final class ConnectionConfigurationTests: XCTestCase {
           "isCloudRouted": true,
           "startedAtUtc": "2026-12-14T08:00:00Z",
           "expiresAtUtc": "2026-12-14T09:30:00Z",
-          "memberAgentIds": ["(studentAgentId.uuidString)"],
-          "participants": [{"agentId":"(studentAgentId.uuidString)","studentName":"Joana"}],
+          "memberAgentIds": ["\(studentAgentId.uuidString)"],
+          "participants": [{"agentId":"\(studentAgentId.uuidString)","studentName":"Joana"}],
           "teacherEmail": "ana@example.test",
           "activePresentation": null,
-          "schoolId": "(schoolId.uuidString)"
+          "schoolId": "\(schoolId.uuidString)"
         }
         """
         let lesson = try JSONDecoder().decode(LessonSessionSummary.self, from: Data(json.utf8))
