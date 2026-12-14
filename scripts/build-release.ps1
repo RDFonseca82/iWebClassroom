@@ -152,7 +152,7 @@ Assert-MsiPayload -InstallerPath $agentInstaller -PublishPath $agentOutput
 Assert-MsiPayload -InstallerPath $cloudAgentInstaller -PublishPath $agentOutput
 $serverSettingsTemplate = Join-Path $repositoryRoot 'installer\iWebClassroom.Server.Setup\appsettings.Installer.json'
 Assert-MsiPayload -InstallerPath $serverInstaller -PublishPath $serverOutput -AdditionalFileCount 1 -AdditionalBytes (Get-Item -LiteralPath $serverSettingsTemplate).Length
-Assert-MsiPayload -InstallerPath $cloudServerInstaller -PublishPath $serverOutput
+Assert-MsiPayload -InstallerPath $cloudServerInstaller -PublishPath $cloudServerOutput
 
 if (-not [string]::IsNullOrWhiteSpace($SigningCertificateThumbprint)) {
     $normalizedThumbprint = $SigningCertificateThumbprint.Replace(' ', '')
