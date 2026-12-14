@@ -315,7 +315,6 @@
                   Description="iWebClassroom classroom agent"
                   Icon="AgentAppIcon.ico"
                   IconIndex="0"
-                  Target="[#AgentExecutable]"
                   WorkingDirectory="INSTALLFOLDER"
                   Advertise="no" />
         <Shortcut Id="AgentDesktopShortcut"
@@ -324,7 +323,6 @@
                   Description="iWebClassroom Agent"
                   Icon="AgentAppIcon.ico"
                   IconIndex="0"
-                  Target="[#AgentExecutable]"
                   WorkingDirectory="INSTALLFOLDER"
                   Advertise="no" />
       </File>
