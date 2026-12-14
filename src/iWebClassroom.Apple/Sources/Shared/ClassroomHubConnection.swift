@@ -8,6 +8,7 @@ final class ClassroomHubConnection: @unchecked Sendable {
     var onCommand: CommandHandler?
     var onScreenFrame: FrameHandler?
     var onScreenStopped: (@Sendable () async -> Void)?
+    var onLessonEnded: (@Sendable (UUID) async -> Void)?
     var onStateChanged: StateHandler?
 
     private let baseURL: URL
@@ -16,7 +17,10 @@ final class ClassroomHubConnection: @unchecked Sendable {
     private let stateLock = NSLock()
     private var socket: URLSessionWebSocketTask?
     private var receiveTask: Task<Void, Never>?
+    private var pingTask: Task<Void, Never>?
     private var invocationSequence = 0
+
+    static let pingFrame = "{\"type\":6}\u{001e}"
 
     init(baseURL: URL, session: URLSession, settings: AgentSettings) {
         self.baseURL = baseURL
@@ -53,6 +57,18 @@ final class ClassroomHubConnection: @unchecked Sendable {
         newSocket.resume()
         try await newSocket.send(.string("{\"protocol\":\"json\",\"version\":1}\u{001e}"))
         receiveTask = Task { [weak self] in await self?.receiveLoop(newSocket) }
+        pingTask = Task { [weak self, weak newSocket] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(10))
+                guard !Task.isCancelled, let self, let newSocket else { return }
+                do {
+                    try await newSocket.send(.string(Self.pingFrame))
+                } catch {
+                    await self.onStateChanged?("disconnected")
+                    return
+                }
+            }
+        }
         await onStateChanged?("connected")
     }
 
@@ -67,6 +83,8 @@ final class ClassroomHubConnection: @unchecked Sendable {
     func disconnect() {
         receiveTask?.cancel()
         receiveTask = nil
+        pingTask?.cancel()
+        pingTask = nil
         stateLock.withLock {
             socket?.cancel(with: .goingAway, reason: nil)
             socket = nil
@@ -142,9 +160,18 @@ final class ClassroomHubConnection: @unchecked Sendable {
             await onScreenFrame?(frame)
         case "ScreenStopped":
             await onScreenStopped?()
+        case "LessonEnded":
+            guard let lessonId = Self.lessonEndedIdentifier(target: target, arguments: arguments) else { return }
+            await onLessonEnded?(lessonId)
         default:
             break
         }
+    }
+
+    static func lessonEndedIdentifier(target: String, arguments: [Any]) -> UUID? {
+        guard target == "LessonEnded",
+              let rawIdentifier = arguments.first as? String else { return nil }
+        return UUID(uuidString: rawIdentifier)
     }
 
     private func hubURL(path: String, webSocket: Bool) throws -> URL {

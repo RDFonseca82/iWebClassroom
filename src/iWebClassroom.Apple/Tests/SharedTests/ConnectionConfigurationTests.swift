@@ -90,6 +90,104 @@ final class ConnectionConfigurationTests: XCTestCase {
         XCTAssertEqual(hub["X-Agent-Token"], "protected-agent-token")
     }
 
+    func testLessonSummaryDecodesExistingServerContract() throws {
+        let lessonId = UUID()
+        let teacherAgentId = UUID()
+        let studentAgentId = UUID()
+        let schoolId = UUID()
+        let json = """
+        {
+          "lessonId": "(lessonId.uuidString)",
+          "roomId": "7A",
+          "teacherAgentId": "(teacherAgentId.uuidString)",
+          "teacherId": "teacher-1",
+          "teacherDisplayName": "Ana Professora",
+          "roomName": "Matemática · 7.º A",
+          "isTemporary": false,
+          "joinCode": null,
+          "isCloudRouted": true,
+          "startedAtUtc": "2026-12-14T08:00:00Z",
+          "expiresAtUtc": "2026-12-14T09:30:00Z",
+          "memberAgentIds": ["(studentAgentId.uuidString)"],
+          "participants": [{"agentId":"(studentAgentId.uuidString)","studentName":"Joana"}],
+          "teacherEmail": "ana@example.test",
+          "activePresentation": null,
+          "schoolId": "(schoolId.uuidString)"
+        }
+        """
+        let lesson = try JSONDecoder().decode(LessonSessionSummary.self, from: Data(json.utf8))
+        XCTAssertEqual(lesson.lessonId, lessonId)
+        XCTAssertEqual(lesson.roomName, "Matemática · 7.º A")
+        XCTAssertEqual(lesson.teacherDisplayName, "Ana Professora")
+        XCTAssertEqual(lesson.teacherEmail, "ana@example.test")
+        XCTAssertEqual(lesson.participants.first?.studentName, "Joana")
+        XCTAssertEqual(lesson.schoolId, schoolId)
+    }
+
+    func testSignalRHeartbeatAndLessonEndedUseExistingHubProtocol() {
+        XCTAssertEqual(ClassroomHubConnection.pingFrame, "{\"type\":6}\u{001e}")
+        let lessonId = UUID()
+        XCTAssertEqual(
+            ClassroomHubConnection.lessonEndedIdentifier(
+                target: "LessonEnded",
+                arguments: [lessonId.uuidString]
+            ),
+            lessonId
+        )
+        XCTAssertNil(
+            ClassroomHubConnection.lessonEndedIdentifier(
+                target: "OtherEvent",
+                arguments: [lessonId.uuidString]
+            )
+        )
+    }
+
+    func testUnregisterClearsCredentialsAndConnectionConfiguration() throws {
+        let suite = "iWebClassroom-tests-(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let tokens = MemoryTokenStore()
+        let store = AgentSettingsStore(defaults: defaults, tokenStore: tokens)
+        var settings = AgentSettings.initial
+        settings.serverURL = "https://cloud.example.test"
+        settings.connectionMode = .cloud
+        settings.schoolIdentifier = "500123456"
+        settings.agentId = UUID()
+        settings.agentToken = "protected-agent-token"
+        settings.machineId = "stable-machine-id"
+        settings.displayName = "Mac da biblioteca"
+        store.save(settings)
+        store.saveRootCertificate(Data([1, 2, 3]), for: "cloud.example.test")
+        store.prepareBroadcast(viewers: [UUID()], publishesStudentScreen: true)
+        store.markBroadcastActive(true, now: Date(timeIntervalSince1970: 100))
+
+        let reset = store.clearRegistration(preserving: settings)
+
+        XCTAssertNil(reset.agentId)
+        XCTAssertTrue(reset.agentToken.isEmpty)
+        XCTAssertFalse(reset.isRegistered)
+        XCTAssertEqual(reset.machineId, "stable-machine-id")
+        XCTAssertEqual(reset.displayName, "Mac da biblioteca")
+        XCTAssertEqual(reset.connectionMode, .local)
+        XCTAssertTrue(reset.schoolIdentifier.isEmpty)
+        XCTAssertNil(tokens.token)
+        XCTAssertNil(store.rootCertificate(for: "cloud.example.test"))
+        XCTAssertFalse(store.isBroadcastLikelyActive(now: Date(timeIntervalSince1970: 101)))
+    }
+
+    func testReplayKitHeartbeatExpiresWhenExtensionStopsUpdating() throws {
+        let suite = "iWebClassroom-tests-(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = AgentSettingsStore(defaults: defaults, tokenStore: MemoryTokenStore())
+        let start = Date(timeIntervalSince1970: 1_000)
+        store.markBroadcastActive(true, now: start)
+        XCTAssertTrue(store.isBroadcastLikelyActive(now: start.addingTimeInterval(10)))
+        XCTAssertFalse(store.isBroadcastLikelyActive(now: start.addingTimeInterval(21)))
+        store.markBroadcastActive(false, now: start)
+        XCTAssertFalse(store.isBroadcastLikelyActive(now: start))
+    }
+
     private func jsonObject<T: Encodable>(_ value: T) throws -> [String: Any] {
         try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(value)) as? [String: Any])
     }

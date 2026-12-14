@@ -129,6 +129,9 @@ struct LessonSessionSummary: Codable, Sendable {
     let expiresAtUtc: String
     let memberAgentIds: [UUID]
     let participants: [LessonParticipantSummary]
+    let teacherEmail: String?
+    let activePresentation: String?
+    let schoolId: UUID?
 }
 
 enum ClassroomCommandKind: Int, Codable, Sendable {
@@ -236,6 +239,10 @@ struct AgentSettings: Codable, Equatable, Sendable {
             isShared: false,
             machineId: UUID().uuidString.lowercased()
         )
+    }
+
+    var isRegistered: Bool {
+        agentId != nil && !agentToken.isEmpty
     }
 
     private enum CodingKeys: String, CodingKey {

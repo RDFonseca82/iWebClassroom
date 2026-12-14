@@ -39,5 +39,9 @@
     <string>O iWebClassroom liga este Mac ao servidor da sala de aula na rede local.</string>
     <key>NSPrincipalClass</key>
     <string>NSApplication</string>
+    <key>NSSupportsAutomaticTermination</key>
+    <false/>
+    <key>NSSupportsSuddenTermination</key>
+    <false/>
 </dict>
 </plist>

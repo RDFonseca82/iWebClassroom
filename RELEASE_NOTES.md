@@ -1,5 +1,9 @@
 ## Novidades
 
+- Os agentes Apple passam a apresentar um dashboard próprio depois do registo: a configuração do servidor fica bloqueada, a aula ativa mostra professor, sala/turma, aluno e hora prevista de fim, e o único caminho para voltar à configuração é **Desregistar este dispositivo** com confirmação.
+- O agente macOS mantém a ligação quando a janela é fechada ou fica em segundo plano, disponibiliza o estado na barra de menus e regista-se como aplicação de arranque no login através da API oficial `SMAppService`.
+- A extensão ReplayKit do iPadOS mantém o canal autenticado enquanto a transmissão está ativa, envia heartbeat e recupera automaticamente de quebras de rede. Fora de uma transmissão ReplayKit, o iPadOS pode suspender a aplicação e esta reconecta ao regressar ao primeiro plano.
+- iPadOS e macOS usam agora a marca e os AppIcon institucionais mais recentes, alinhados com os agentes Windows e Android.
 - Os dispositivos registados numa escola Cloud ficam agora **Pendentes de aprovação**. Só o administrador dessa mesma escola pode aprovar ou revogar o acesso; enquanto aguardam, não abrem o canal SignalR nem recebem comandos de aula.
 - O agente Android passa a usar WebSocket direto no modo Cloud, evitando falhas de negociação através de proxies, e apresenta o estado pendente em português em vez de um erro técnico de handshake.
 - A aplicação Android adota a identidade visual institucional do site e do agente Windows, com azul-marinho, azul, verde-menta e a marca oficial iWebClassroom.
@@ -27,6 +31,8 @@
 
 ## Correções técnicas
 
+- O cliente Apple passou a consumir o contrato existente `/api/v1/agent/lesson`, a reagir ao evento SignalR `LessonEnded` e a enviar mensagens ping do protocolo SignalR para manter a sessão ativa.
+- O desregisto Apple elimina a credencial do Keychain, certificados locais, configuração Cloud/NIF e estado ReplayKit, preservando apenas a identidade física do equipamento para um registo posterior.
 - O inventário do nó Cloud é sincronizado por `SchoolId`, preservando o isolamento entre escolas e separando aprovação administrativa de atribuição a sala.
 - O NIF é normalizado e validado pelo dígito de controlo antes do registo; deixa de ficar guardado nas preferências do Android depois de emitida a credencial.
 - O endpoint de versão e o `health check` identificam agora o perfil de produto e o modo de alojamento em execução.

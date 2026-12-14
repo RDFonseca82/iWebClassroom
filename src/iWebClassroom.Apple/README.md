@@ -21,7 +21,11 @@ decides whether the UI presents the embedded teacher console or the student/shar
 - Receives teacher screens, presents verified media, shows messages and handles blackout commands.
 - Publishes teacher or student screens with ScreenCaptureKit on macOS and ReplayKit on iPadOS.
 - Embeds the existing teacher web console when the server assigns the device as a teacher.
+- Reads the existing active-lesson endpoint, reacts to `LessonEnded` and presents the room,
+  teacher, participant and expected end time without introducing another protocol.
 - Reconnects automatically and reports the same diagnostic and usage data as the Windows agent.
+- Hides connection editing after enrollment. Deregistration is an explicit confirmed action that
+  deletes the Keychain token, local trust and saved tenant configuration.
 
 ## Generate the Xcode project
 
@@ -72,8 +76,14 @@ configuration and no password is retained.
 ## Platform constraints
 
 - macOS uses ScreenCaptureKit and requires Screen Recording permission.
+- The macOS coordinator starts with the application, remains alive behind a menu bar item when its
+  window closes and uses the App Store-compatible `SMAppService.mainApp` login item API.
 - iPadOS uses ReplayKit. The teacher can request capture, but the person using the iPad must start
   the system broadcast explicitly.
+- iPadOS does not permit a normal classroom WebSocket to run indefinitely after the app is
+  suspended. While ReplayKit is active, the broadcast extension owns an authenticated connection,
+  sends SignalR heartbeats and reconnects independently while another app is foreground. Without
+  an active broadcast, the main application reconnects and refreshes the lesson when it returns.
 - iPadOS blackout covers the iWebClassroom app. A true device-wide lock requires a supervised iPad
   and an MDM App Lock command.
 - macOS can open the native TextEdit and Calculator equivalents. iPadOS only opens applications

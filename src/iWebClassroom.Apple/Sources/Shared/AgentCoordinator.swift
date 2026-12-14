@@ -11,7 +11,9 @@ import UIKit
 final class AgentCoordinator: ObservableObject {
     @Published private(set) var settings: AgentSettings
     @Published private(set) var profile: AgentSummary?
+    @Published private(set) var activeLesson: LessonSessionSummary?
     @Published private(set) var connectionState = "disconnected"
+    @Published private(set) var isReplayKitBroadcasting = false
     @Published var serverAddress: String
     @Published var connectionMode: ServerConnectionMode
     @Published var schoolIdentifier: String
@@ -32,6 +34,8 @@ final class AgentCoordinator: ObservableObject {
     private var api: AgentAPIClient?
     private var hub: ClassroomHubConnection?
     private var refreshTask: Task<Void, Never>?
+    private var isConnecting = false
+    private var activeConnectionSettings: AgentSettings?
     private var activeViewers: [UUID] = []
     private var activeCapturePublishesStudentScreen = false
     private(set) var rootCertificate: Data?
@@ -55,6 +59,8 @@ final class AgentCoordinator: ObservableObject {
     }
 
     var isConnected: Bool { connectionState == "connected" }
+    var isRegistered: Bool { settings.isRegistered }
+    var isInLesson: Bool { activeLesson != nil }
     var isTeacher: Bool { settings.role == .teacher && profile?.isAssigned == true && !settings.isShared }
     var isSharedDevice: Bool { settings.isShared }
 
@@ -66,7 +72,7 @@ final class AgentCoordinator: ObservableObject {
         }
         refreshTask = Task { [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(30))
+                try? await Task.sleep(for: .seconds(15))
                 await self?.maintainConnection()
             }
         }
@@ -142,6 +148,9 @@ final class AgentCoordinator: ObservableObject {
     }
 
     func connectExisting() async {
+        guard settings.isRegistered, !isConnecting else { return }
+        isConnecting = true
+        defer { isConnecting = false }
         do {
             guard let agentId = settings.agentId else { throw LocalServerError.notEnrolled }
             activity = "A ligar ao servidor…"
@@ -169,6 +178,50 @@ final class AgentCoordinator: ObservableObject {
         }
     }
 
+    func applicationBecameActive() {
+        isReplayKitBroadcasting = settingsStore.isBroadcastLikelyActive()
+        start()
+        guard settings.isRegistered else { return }
+        Task { await connectExisting() }
+    }
+
+    func applicationEnteredBackground() {
+        #if os(iOS)
+        hub?.disconnect()
+        hub = nil
+        connectionState = isReplayKitBroadcasting ? "broadcasting" : "suspended"
+        #endif
+    }
+
+    func unregisterDevice() async {
+        hub?.disconnect()
+        hub = nil
+        api = nil
+        activeConnectionSettings = nil
+        activeLesson = nil
+        profile = nil
+        receivedScreenFrame = nil
+        blackout = false
+        removeMedia()
+        broadcastAuthorizationRequested = false
+        isReplayKitBroadcasting = false
+        connectionState = "disconnected"
+        activity = ""
+        #if os(macOS)
+        await screenCapture.stop()
+        blackoutController.setEnabled(false)
+        #endif
+
+        settings = settingsStore.clearRegistration(preserving: settings)
+        serverAddress = settings.serverURL
+        connectionMode = settings.connectionMode
+        schoolIdentifier = ""
+        displayName = settings.displayName
+        enrollmentCode = ""
+        roomCode = ""
+        studentName = ""
+    }
+
     func joinSharedRoom() async {
         guard roomCode.count == 6, let api else {
             alert = AgentAlert(title: "Sala", message: "Introduza o código de seis algarismos.")
@@ -177,6 +230,7 @@ final class AgentCoordinator: ObservableObject {
         do {
             let resolution = try await api.resolveRoom(code: roomCode, studentName: studentName)
             if resolution.isLocal, let lesson = resolution.lesson {
+                activeLesson = lesson
                 activity = "Ligado a \(lesson.roomName)"
                 roomCode = ""
                 return
@@ -220,6 +274,7 @@ final class AgentCoordinator: ObservableObject {
                         secureURL: roamingURL,
                         rootCertificate: certificate
                     )
+                    activeLesson = roaming.lesson
                     activity = "Ligado a \(roaming.lesson.roomName)"
                     roomCode = ""
                     return
@@ -261,10 +316,12 @@ final class AgentCoordinator: ObservableObject {
         connection.onCommand = { [weak self] command in await self?.handle(command) }
         connection.onScreenFrame = { [weak self] frame in await self?.receive(frame: frame) }
         connection.onScreenStopped = { [weak self] in await self?.stopReceivedScreen() }
+        connection.onLessonEnded = { [weak self] lessonId in await self?.lessonEnded(lessonId) }
         connection.onStateChanged = { [weak self] state in await self?.setConnectionState(state) }
         try await connection.connect()
         api = client
         hub = connection
+        activeConnectionSettings = activeSettings
         connectionState = "connected"
         activity = ""
         try await client.updateCapabilities(
@@ -277,16 +334,20 @@ final class AgentCoordinator: ObservableObject {
             )
         )
         await refreshProfile()
+        await refreshActiveLesson()
         await telemetry.information(category: "Connection", code: "server_connected", message: "Connected to the classroom server.")
         await telemetry.uploadIfDue(using: client, force: true)
     }
 
     private func maintainConnection() async {
+        guard settings.isRegistered else { return }
+        isReplayKitBroadcasting = settingsStore.isBroadcastLikelyActive()
         if !isConnected {
             await connectExisting()
         } else {
-            await telemetry.recordConnected(seconds: 30)
+            await telemetry.recordConnected(seconds: 15)
             await refreshProfile()
+            await refreshActiveLesson()
             if let api { await telemetry.uploadIfDue(using: api) }
         }
     }
@@ -310,6 +371,35 @@ final class AgentCoordinator: ObservableObject {
             }
         } catch {
             // Keep the live hub connection; the next maintenance cycle retries the profile.
+        }
+    }
+
+    private func refreshActiveLesson() async {
+        guard let api else { return }
+        do {
+            activeLesson = try await api.activeLesson()
+        } catch {
+            // Preserve the last known lesson during a transient outage. SignalR's LessonEnded
+            // event and the next successful refresh independently clear stale state.
+        }
+    }
+
+    private func lessonEnded(_ lessonId: UUID) async {
+        guard activeLesson?.lessonId == lessonId else { return }
+        activeLesson = nil
+        receivedScreenFrame = nil
+        blackout = false
+        removeMedia()
+        await stopSharing()
+
+        if activeConnectionSettings?.serverURL != settings.serverURL {
+            api = nil
+            hub?.disconnect()
+            hub = nil
+            activeConnectionSettings = nil
+            connectionState = "disconnected"
+            try? await Task.sleep(for: .milliseconds(150))
+            await connectExisting()
         }
     }
 
