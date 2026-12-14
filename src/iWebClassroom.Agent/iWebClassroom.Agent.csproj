@@ -23,7 +23,7 @@
     <Content Include="$(GeneratedApplicationIcon)" Link="iWebClassroom.ico" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <Target Name="GenerateApplicationIcon" BeforeTargets="CoreCompile"
-          Inputs="$(MSBuildProjectDirectory)\..\..\scripts\Generate-AgentBrandIcon.ps1"
+          Inputs="$(MSBuildProjectDirectory)\..\..\scripts\Generate-AgentBrandIcon.ps1;$(MSBuildProjectDirectory)\..\..\brand-assets\iwebclassroom\iWebClassroom-mark-1024.png"
           Outputs="$(GeneratedApplicationIcon)">
     <MakeDir Directories="$(IntermediateOutputPath)" />
     <Exec Command="pwsh -NoProfile -NonInteractive -File &quot;$(MSBuildProjectDirectory)\..\..\scripts\Generate-AgentBrandIcon.ps1&quot; -OutputPath &quot;$(GeneratedApplicationIcon)&quot;" />

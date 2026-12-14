@@ -9,6 +9,6 @@ class ConnectionDiagnosticsTest {
         val message = ConnectionDiagnostics.userMessage(
             IllegalStateException("An invalid handshake response was received from the server.")
         )
-        assertTrue(message.contains("transporte alternativo"))
+        assertTrue(message.contains("nova sessão automaticamente"))
     }
 }

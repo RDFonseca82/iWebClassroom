@@ -37,6 +37,8 @@
     </dict>
     <key>NSLocalNetworkUsageDescription</key>
     <string>O iWebClassroom liga este Mac ao servidor da sala de aula na rede local.</string>
+    <key>NSScreenCaptureUsageDescription</key>
+    <string>O iWebClassroom precisa de acesso ao ecrã para o professor poder partilhá-lo ou acompanhar a atividade durante uma aula.</string>
     <key>NSPrincipalClass</key>
     <string>NSApplication</string>
     <key>NSSupportsAutomaticTermination</key>

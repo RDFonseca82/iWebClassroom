@@ -10,18 +10,15 @@ import android.content.Intent
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
-import com.microsoft.signalr.HubConnection
-import com.microsoft.signalr.HubConnectionBuilder
-import com.microsoft.signalr.HubConnectionState
 import com.rdfonseca.iwebclassroom.agent.MainActivity
 import com.rdfonseca.iwebclassroom.agent.R
-import com.rdfonseca.iwebclassroom.agent.storage.AgentConfiguration
-import com.rdfonseca.iwebclassroom.agent.storage.AgentPreferences
 import com.rdfonseca.iwebclassroom.agent.network.AgentApi
-import com.rdfonseca.iwebclassroom.agent.network.CertificateTrust
+import com.rdfonseca.iwebclassroom.agent.network.ClassroomHubConnection
 import com.rdfonseca.iwebclassroom.agent.protocol.ClassroomCommand
 import com.rdfonseca.iwebclassroom.agent.protocol.CommandKind
 import com.rdfonseca.iwebclassroom.agent.runtime.AgentRuntime
+import com.rdfonseca.iwebclassroom.agent.storage.AgentConfiguration
+import com.rdfonseca.iwebclassroom.agent.storage.AgentPreferences
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -29,11 +26,10 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import java.util.concurrent.TimeUnit
 
 class AgentService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private var connection: HubConnection? = null
+    private var connection: ClassroomHubConnection? = null
     private var connectionJob: Job? = null
 
     override fun onCreate() {
@@ -93,59 +89,40 @@ class AgentService : Service() {
                     continue
                 }
                 AgentRuntime.update { it.copy(profile = profile, status = "A ligar ao servidor…") }
-                connection = createConnection(configuration).also { hub ->
-                    configureHandlers(hub)
-                    hub.start().blockingAwait()
-                }
+                connection = createConnection(configuration).also { it.start() }
                 AgentRuntime.update {
                     it.copy(configured = true, connected = true, status = "Ligado", profile = profile)
                 }
                 updateOngoingNotification("Ligado a " + profile.classroomId)
-                while (scope.isActive && connection?.connectionState == HubConnectionState.CONNECTED) {
-                    delay(2_000)
-                }
+                connection?.awaitClosed()?.let { throw it }
             } catch (exception: Exception) {
                 AgentRuntime.update {
                     it.copy(connected = false, status = ConnectionDiagnostics.userMessage(exception))
                 }
                 updateOngoingNotification("A tentar restabelecer ligação")
             } finally {
-                runCatching { connection?.stop()?.blockingAwait() }
+                runCatching { connection?.stop() }
                 connection = null
             }
             delay(5_000)
         }
     }
 
-    private fun createConnection(configuration: AgentConfiguration): HubConnection {
-        val builder = HubConnectionBuilder.create(configuration.serverUrl + "/hubs/classroom")
-            .withHeader("X-Agent-Id", configuration.agentId)
-            .withHeader("X-Agent-Token", configuration.agentToken)
-            .withHandshakeResponseTimeout(30_000L)
-        val tls = configuration.certificate?.let(CertificateTrust::create)
-        builder.setHttpClientBuilderCallback { http ->
-            http.pingInterval(20, TimeUnit.SECONDS)
-            tls?.let {
-                http.sslSocketFactory(tls.socketFactory, tls.trustManager)
-            }
-        }
-        return builder.build()
-    }
-
-    private fun configureHandlers(hub: HubConnection) {
-        hub.on("ReceiveCommand", { command: ClassroomCommand -> handle(command) }, ClassroomCommand::class.java)
-        hub.on("ScreenFrame", { frame: ByteArray ->
+    private fun createConnection(configuration: AgentConfiguration) = ClassroomHubConnection(
+        configuration = configuration,
+        onCommand = ::handle,
+        onScreenFrame = { frame ->
             AgentRuntime.update { it.copy(screenFrame = frame, blackout = false) }
-        }, ByteArray::class.java)
-        hub.on("ScreenStopped", {
+        },
+        onScreenStopped = {
             AgentRuntime.update { it.copy(screenFrame = null) }
-        })
-        hub.on("LessonEnded", { _: String? ->
+        },
+        onLessonEnded = {
             AgentRuntime.update {
                 it.copy(message = null, blackout = false, screenFrame = null, captureRequested = false)
             }
-        }, String::class.java)
-    }
+        }
+    )
 
     private fun handle(command: ClassroomCommand) {
         when (command.kind) {

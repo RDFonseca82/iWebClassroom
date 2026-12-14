@@ -140,10 +140,37 @@ final class ConnectionConfigurationTests: XCTestCase {
                 arguments: [lessonId.uuidString]
             )
         )
+        XCTAssertEqual(
+            ClassroomHubConnection.documentsChangedIdentifier(
+                target: "DocumentsChanged",
+                arguments: [lessonId.uuidString]
+            ),
+            lessonId
+        )
+    }
+
+    func testLessonDocumentDecodesExistingServerContract() throws {
+        let documentId = UUID()
+        let json = """
+        {
+          "documentId": "\(documentId.uuidString)",
+          "fileName": "Ficha 1.pdf",
+          "fileSize": 4096,
+          "uploadedAtUtc": "2026-12-14T09:00:00Z",
+          "isSubmission": false,
+          "submittedByAgentId": null,
+          "submittedByName": null
+        }
+        """
+        let document = try JSONDecoder().decode(LessonDocumentSummary.self, from: Data(json.utf8))
+        XCTAssertEqual(document.id, documentId)
+        XCTAssertEqual(document.fileName, "Ficha 1.pdf")
+        XCTAssertEqual(document.fileSize, 4096)
+        XCTAssertFalse(document.isSubmission)
     }
 
     func testUnregisterClearsCredentialsAndConnectionConfiguration() throws {
-        let suite = "iWebClassroom-tests-(UUID().uuidString)"
+        let suite = "iWebClassroom-tests-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let tokens = MemoryTokenStore()
@@ -176,7 +203,7 @@ final class ConnectionConfigurationTests: XCTestCase {
     }
 
     func testReplayKitHeartbeatExpiresWhenExtensionStopsUpdating() throws {
-        let suite = "iWebClassroom-tests-(UUID().uuidString)"
+        let suite = "iWebClassroom-tests-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let store = AgentSettingsStore(defaults: defaults, tokenStore: MemoryTokenStore())

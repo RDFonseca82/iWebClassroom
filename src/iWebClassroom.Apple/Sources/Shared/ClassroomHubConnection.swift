@@ -9,6 +9,7 @@ final class ClassroomHubConnection: @unchecked Sendable {
     var onScreenFrame: FrameHandler?
     var onScreenStopped: (@Sendable () async -> Void)?
     var onLessonEnded: (@Sendable (UUID) async -> Void)?
+    var onDocumentsChanged: (@Sendable (UUID) async -> Void)?
     var onStateChanged: StateHandler?
 
     private let baseURL: URL
@@ -163,6 +164,12 @@ final class ClassroomHubConnection: @unchecked Sendable {
         case "LessonEnded":
             guard let lessonId = Self.lessonEndedIdentifier(target: target, arguments: arguments) else { return }
             await onLessonEnded?(lessonId)
+        case "DocumentsChanged":
+            guard let lessonId = Self.documentsChangedIdentifier(
+                target: target,
+                arguments: arguments
+            ) else { return }
+            await onDocumentsChanged?(lessonId)
         default:
             break
         }
@@ -170,6 +177,12 @@ final class ClassroomHubConnection: @unchecked Sendable {
 
     static func lessonEndedIdentifier(target: String, arguments: [Any]) -> UUID? {
         guard target == "LessonEnded",
+              let rawIdentifier = arguments.first as? String else { return nil }
+        return UUID(uuidString: rawIdentifier)
+    }
+
+    static func documentsChangedIdentifier(target: String, arguments: [Any]) -> UUID? {
+        guard target == "DocumentsChanged",
               let rawIdentifier = arguments.first as? String else { return nil }
         return UUID(uuidString: rawIdentifier)
     }
