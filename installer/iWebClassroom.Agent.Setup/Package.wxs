@@ -315,16 +315,14 @@
                   Description="iWebClassroom classroom agent"
                   Icon="AgentAppIcon.ico"
                   IconIndex="0"
-                  WorkingDirectory="INSTALLFOLDER"
-                  Advertise="no" />
+                  Advertise="yes" />
         <Shortcut Id="AgentDesktopShortcut"
                   Directory="DesktopFolder"
                   Name="iWebClassroom"
                   Description="iWebClassroom Agent"
                   Icon="AgentAppIcon.ico"
                   IconIndex="0"
-                  WorkingDirectory="INSTALLFOLDER"
-                  Advertise="no" />
+                  Advertise="yes" />
       </File>
       <RemoveFolder Id="RemoveAgentProgramsFolder" Directory="AgentProgramsFolder" On="uninstall" />
     </Component>
