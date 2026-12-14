@@ -23,6 +23,25 @@ if (-not [string]::IsNullOrWhiteSpace($PortalDirectory)) {
 }
 
 $sourceImage = [System.Drawing.Image]::FromFile((Resolve-Path -LiteralPath $Source).Path)
+$sourceBitmap = New-Object System.Drawing.Bitmap $sourceImage
+$minX = $sourceBitmap.Width
+$minY = $sourceBitmap.Height
+$maxX = -1
+$maxY = -1
+for ($y = 0; $y -lt $sourceBitmap.Height; $y++) {
+    for ($x = 0; $x -lt $sourceBitmap.Width; $x++) {
+        if ($sourceBitmap.GetPixel($x, $y).A -gt 8) {
+            $minX = [Math]::Min($minX, $x)
+            $minY = [Math]::Min($minY, $y)
+            $maxX = [Math]::Max($maxX, $x)
+            $maxY = [Math]::Max($maxY, $y)
+        }
+    }
+}
+if ($maxX -lt $minX -or $maxY -lt $minY) {
+    throw 'The supplied brand artwork contains no visible pixels.'
+}
+$sourceBounds = [System.Drawing.Rectangle]::FromLTRB($minX, $minY, $maxX + 1, $maxY + 1)
 
 function New-Canvas {
     param(
@@ -30,8 +49,8 @@ function New-Canvas {
         [int]$Height,
         [System.Drawing.Color]$Background,
         [switch]$Transparent,
-        [double]$MaxWidthRatio = 0.88,
-        [double]$MaxHeightRatio = 0.88
+        [double]$MaxWidthRatio = 0.94,
+        [double]$MaxHeightRatio = 0.94
     )
 
     $bitmap = New-Object System.Drawing.Bitmap($Width, $Height, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
@@ -44,12 +63,16 @@ function New-Canvas {
     $graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::HighQuality
     $graphics.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
 
-    $scale = [Math]::Min(($Width * $MaxWidthRatio) / $sourceImage.Width, ($Height * $MaxHeightRatio) / $sourceImage.Height)
-    $drawWidth = [int][Math]::Round($sourceImage.Width * $scale)
-    $drawHeight = [int][Math]::Round($sourceImage.Height * $scale)
+    $scale = [Math]::Min(($Width * $MaxWidthRatio) / $sourceBounds.Width, ($Height * $MaxHeightRatio) / $sourceBounds.Height)
+    $drawWidth = [int][Math]::Round($sourceBounds.Width * $scale)
+    $drawHeight = [int][Math]::Round($sourceBounds.Height * $scale)
     $x = [int][Math]::Round(($Width - $drawWidth) / 2)
     $y = [int][Math]::Round(($Height - $drawHeight) / 2)
-    $graphics.DrawImage($sourceImage, $x, $y, $drawWidth, $drawHeight)
+    $graphics.DrawImage(
+        $sourceImage,
+        [System.Drawing.Rectangle]::new($x, $y, $drawWidth, $drawHeight),
+        $sourceBounds,
+        [System.Drawing.GraphicsUnit]::Pixel)
     $graphics.Dispose()
     return $bitmap
 }
@@ -87,12 +110,16 @@ function New-Wordmark {
     $graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::HighQuality
     $graphics.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
 
-    $iconScale = [Math]::Min(500 / $sourceImage.Width, 500 / $sourceImage.Height)
-    $iconWidth = [int][Math]::Round($sourceImage.Width * $iconScale)
-    $iconHeight = [int][Math]::Round($sourceImage.Height * $iconScale)
+    $iconScale = [Math]::Min(570 / $sourceBounds.Width, 570 / $sourceBounds.Height)
+    $iconWidth = [int][Math]::Round($sourceBounds.Width * $iconScale)
+    $iconHeight = [int][Math]::Round($sourceBounds.Height * $iconScale)
     $iconX = 105
     $iconY = [int][Math]::Round(($height - $iconHeight) / 2)
-    $graphics.DrawImage($sourceImage, $iconX, $iconY, $iconWidth, $iconHeight)
+    $graphics.DrawImage(
+        $sourceImage,
+        [System.Drawing.Rectangle]::new($iconX, $iconY, $iconWidth, $iconHeight),
+        $sourceBounds,
+        [System.Drawing.GraphicsUnit]::Pixel)
 
     $font = New-Object System.Drawing.Font('Segoe UI Semibold', 116, [System.Drawing.FontStyle]::Regular, [System.Drawing.GraphicsUnit]::Pixel)
     $brush = New-Object System.Drawing.SolidBrush($TextColor)
@@ -105,10 +132,10 @@ function New-Wordmark {
     Save-Png -Bitmap $bitmap -Path $Path
 }
 
-$transparentMark = New-Canvas -Width 1024 -Height 1024 -Transparent -MaxWidthRatio 0.88 -MaxHeightRatio 0.88
+$transparentMark = New-Canvas -Width 1024 -Height 1024 -Transparent -MaxWidthRatio 0.94 -MaxHeightRatio 0.94
 Save-Png -Bitmap $transparentMark -Path (Join-Path $OutputDirectory 'iWebClassroom-mark-1024.png')
 
-$whiteMark = New-Canvas -Width 1024 -Height 1024 -Transparent -MaxWidthRatio 0.88 -MaxHeightRatio 0.88
+$whiteMark = New-Canvas -Width 1024 -Height 1024 -Transparent -MaxWidthRatio 0.94 -MaxHeightRatio 0.94
 New-MonochromeWhite -Bitmap $whiteMark -Path (Join-Path $OutputDirectory 'iWebClassroom-mark-white-1024.png')
 
 New-Wordmark -Background ([System.Drawing.Color]::White) -TextColor ([System.Drawing.Color]::FromArgb(7, 27, 56)) -Path (Join-Path $OutputDirectory 'iWebClassroom-logo-light.png')
@@ -125,7 +152,10 @@ $svg = @"
 "@
 [System.IO.File]::WriteAllText((Join-Path $OutputDirectory 'iWebClassroom-mark.svg'), $svg, [System.Text.UTF8Encoding]::new($false))
 
-Copy-Item -LiteralPath (Resolve-Path -LiteralPath $Source).Path -Destination (Join-Path $OutputDirectory 'iWebClassroom-mark-master.png') -Force
+$masterDestination = Join-Path $OutputDirectory 'iWebClassroom-mark-master.png'
+if ((Resolve-Path -LiteralPath $Source).Path -ne [System.IO.Path]::GetFullPath($masterDestination)) {
+    Copy-Item -LiteralPath (Resolve-Path -LiteralPath $Source).Path -Destination $masterDestination -Force
+}
 
 $readme = @'
 # iWebClassroom commercial logo assets
@@ -146,4 +176,5 @@ if (-not [string]::IsNullOrWhiteSpace($PortalDirectory)) {
 }
 
 $sourceImage.Dispose()
+$sourceBitmap.Dispose()
 Write-Host "Brand assets created in $OutputDirectory"

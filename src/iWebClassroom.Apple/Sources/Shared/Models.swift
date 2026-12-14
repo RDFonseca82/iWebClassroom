@@ -134,6 +134,18 @@ struct LessonSessionSummary: Codable, Sendable {
     let schoolId: UUID?
 }
 
+struct LessonDocumentSummary: Codable, Identifiable, Sendable {
+    let documentId: UUID
+    let fileName: String
+    let fileSize: Int64
+    let uploadedAtUtc: String
+    let isSubmission: Bool
+    let submittedByAgentId: UUID?
+    let submittedByName: String?
+
+    var id: UUID { documentId }
+}
+
 enum ClassroomCommandKind: Int, Codable, Sendable {
     case showMessage = 0
     case launchApplication = 1

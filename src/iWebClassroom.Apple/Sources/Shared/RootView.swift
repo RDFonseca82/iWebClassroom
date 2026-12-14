@@ -1,5 +1,6 @@
 import AVKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 #if os(macOS)
 import AppKit
@@ -10,6 +11,7 @@ import UIKit
 struct RootView: View {
     @ObservedObject var coordinator: AgentCoordinator
     @State private var confirmsUnregister = false
+    @State private var importsStudentDocument = false
 
     var body: some View {
         ZStack {
@@ -41,6 +43,7 @@ struct RootView: View {
             }
         }
         .background(BrandPalette.canvas.ignoresSafeArea())
+        .preferredColorScheme(.light)
         .alert(item: $coordinator.alert) { alert in
             Alert(title: Text(alert.title), message: Text(alert.message), dismissButton: .default(Text("OK")))
         }
@@ -57,6 +60,14 @@ struct RootView: View {
             Text("A ligação, o identificador e as credenciais guardadas no Keychain serão removidos. O dispositivo terá de ser registado novamente para voltar a entrar nas aulas.")
         }
         .task { coordinator.start() }
+        .fileImporter(
+            isPresented: $importsStudentDocument,
+            allowedContentTypes: [.item],
+            allowsMultipleSelection: false
+        ) { result in
+            guard case .success(let urls) = result, let url = urls.first else { return }
+            Task { await coordinator.uploadDocument(url) }
+        }
     }
 
     private var registrationView: some View {
@@ -91,9 +102,11 @@ struct RootView: View {
 
                     TextField("Endereço do servidor", text: $coordinator.serverAddress)
                         .textContentType(.URL)
+                        .textFieldStyle(.roundedBorder)
 
                     if coordinator.connectionMode == .cloud {
                         TextField("NIF da escola", text: $coordinator.schoolIdentifier)
+                            .textFieldStyle(.roundedBorder)
                             #if os(iOS)
                             .textInputAutocapitalization(.characters)
                             .autocorrectionDisabled()
@@ -105,8 +118,10 @@ struct RootView: View {
                     }
 
                     TextField("Nome do equipamento", text: $coordinator.displayName)
+                        .textFieldStyle(.roundedBorder)
                     if coordinator.connectionMode == .local {
                         SecureField("Código de registo (se aplicável)", text: $coordinator.enrollmentCode)
+                            .textFieldStyle(.roundedBorder)
                     }
                 }
 
@@ -135,6 +150,9 @@ struct RootView: View {
 
                     if let lesson = coordinator.activeLesson {
                         lessonCard(lesson)
+                        if coordinator.settings.role == .student {
+                            documentsCard
+                        }
                     } else {
                         waitingCard
                     }
@@ -251,6 +269,73 @@ struct RootView: View {
         .cardStyle(border: BrandPalette.blue.opacity(0.28))
     }
 
+    private var documentsCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Label("Ficheiros da aula", systemImage: "folder.fill")
+                    .font(.title3.bold())
+                    .foregroundStyle(BrandPalette.navy)
+                Spacer()
+                Button {
+                    importsStudentDocument = true
+                } label: {
+                    Label("Enviar ao professor", systemImage: "square.and.arrow.up")
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(BrandPalette.blue)
+            }
+
+            Text("Receba as fichas disponibilizadas pelo professor e entregue os seus trabalhos.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+
+            if coordinator.lessonDocuments.isEmpty {
+                Text("O professor ainda não disponibilizou ficheiros.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .padding(.vertical, 4)
+            } else {
+                ForEach(coordinator.lessonDocuments) { document in
+                    Divider()
+                    HStack(spacing: 12) {
+                        Image(systemName: "doc.fill")
+                            .foregroundStyle(BrandPalette.blue)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(document.fileName)
+                                .font(.body.weight(.semibold))
+                                .foregroundStyle(BrandPalette.navy)
+                            Text(ByteCountFormatter.string(fromByteCount: document.fileSize, countStyle: .file))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        if let url = coordinator.downloadedDocuments[document.documentId] {
+                            ShareLink(item: url) {
+                                Label("Guardar", systemImage: "square.and.arrow.down")
+                            }
+                            .buttonStyle(.bordered)
+                        } else {
+                            Button {
+                                Task { await coordinator.downloadDocument(document) }
+                            } label: {
+                                Label("Transferir", systemImage: "arrow.down.circle")
+                            }
+                            .buttonStyle(.bordered)
+                        }
+                    }
+                }
+            }
+
+            if !coordinator.documentActivity.isEmpty {
+                Label(coordinator.documentActivity, systemImage: "arrow.triangle.2.circlepath")
+                    .font(.caption)
+                    .foregroundStyle(BrandPalette.blue)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .cardStyle(border: BrandPalette.green.opacity(0.28))
+    }
+
     private var waitingCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             Label("Agente preparado", systemImage: "person.crop.circle.badge.checkmark")
@@ -320,6 +405,29 @@ struct RootView: View {
             )
             .font(.callout)
             .foregroundStyle(.secondary)
+
+            if !coordinator.isReplayKitBroadcasting {
+                Button("Preparar modo aula") {
+                    coordinator.prepareClassroomMode()
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(BrandPalette.blue)
+
+                if coordinator.broadcastAuthorizationRequested {
+                    HStack(spacing: 14) {
+                        BroadcastPicker()
+                            .frame(width: 52, height: 52)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("Toque no botão e escolha «Iniciar transmissão»")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(BrandPalette.navy)
+                            Text("É necessária uma confirmação do iPadOS por aula. Depois pode usar qualquer aplicação.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
         }
         .cardStyle()
     }

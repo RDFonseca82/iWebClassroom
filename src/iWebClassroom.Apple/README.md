@@ -23,6 +23,9 @@ decides whether the UI presents the embedded teacher console or the student/shar
 - Embeds the existing teacher web console when the server assigns the device as a teacher.
 - Reads the existing active-lesson endpoint, reacts to `LessonEnded` and presents the room,
   teacher, participant and expected end time without introducing another protocol.
+- Lists the teacher's lesson documents, downloads them through the authenticated agent endpoint
+  and lets students upload submissions through the existing multipart contract. The
+  `DocumentsChanged` hub event refreshes the list without polling delays.
 - Reconnects automatically and reports the same diagnostic and usage data as the Windows agent.
 - Hides connection editing after enrollment. Deregistration is an explicit confirmed action that
   deletes the Keychain token, local trust and saved tenant configuration.
@@ -81,9 +84,15 @@ configuration and no password is retained.
 - iPadOS uses ReplayKit. The teacher can request capture, but the person using the iPad must start
   the system broadcast explicitly.
 - iPadOS does not permit a normal classroom WebSocket to run indefinitely after the app is
-  suspended. While ReplayKit is active, the broadcast extension owns an authenticated connection,
-  sends SignalR heartbeats and reconnects independently while another app is foreground. Without
-  an active broadcast, the main application reconnects and refreshes the lesson when it returns.
+  suspended. The dashboard therefore offers a visible **Modo aula** action at the start of each
+  lesson. After the required system confirmation, the ReplayKit extension owns an authenticated
+  connection, receives classroom commands, sends SignalR heartbeats and reconnects independently
+  while another app is foreground. It does not upload frames until the teacher requests them.
+  Without an active broadcast, the main application reconnects and refreshes the lesson when it
+  returns, but Apple does not allow an App Store app to promise permanent background presence.
+- Notification permission is requested after registration. macOS also requests Screen Recording
+  permission at that point and the system remembers the decision. ReplayKit consent on iPadOS is a
+  protected system action and must be confirmed by the user for each broadcast session.
 - iPadOS blackout covers the iWebClassroom app. A true device-wide lock requires a supervised iPad
   and an MDM App Lock command.
 - macOS can open the native TextEdit and Calculator equivalents. iPadOS only opens applications

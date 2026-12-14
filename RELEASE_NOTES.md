@@ -1,5 +1,11 @@
 ## Novidades
 
+- O modo aula do iPadOS passa a entregar a ligação à extensão ReplayKit: depois da confirmação obrigatória do sistema no início da aula, o iPad mantém heartbeat, recebe comandos e continua online enquanto o aluno trabalha noutras aplicações; o ecrã só é enviado quando o professor pede.
+- iPadOS e macOS apresentam agora uma área de ficheiros da aula, com receção das fichas do professor, gravação/partilha através do seletor do sistema e envio de trabalhos dos alunos pelo contrato existente.
+- As permissões suportadas são pedidas depois do registo: notificações em ambas as plataformas e captura de ecrã no macOS. A autorização ReplayKit continua a exigir confirmação explícita do iPadOS em cada transmissão.
+- O agente Android substitui o cliente SignalR Java incompatível com o proxy Cloud por negociação e WebSocket autenticados explícitos, com confirmação do handshake e heartbeat SignalR, mantendo o serviço ligado quando o aluno usa outras aplicações.
+- Os ícones Windows, Android, iPadOS e macOS foram regenerados com a marca oficial a ocupar uma área maior; os atalhos Windows passam a usar alvo, índice e recurso de ícone explícitos.
+- A configuração iPadOS é apresentada sempre no esquema claro institucional, com campos e texto de elevado contraste.
 - Os agentes Apple passam a apresentar um dashboard próprio depois do registo: a configuração do servidor fica bloqueada, a aula ativa mostra professor, sala/turma, aluno e hora prevista de fim, e o único caminho para voltar à configuração é **Desregistar este dispositivo** com confirmação.
 - O agente macOS mantém a ligação quando a janela é fechada ou fica em segundo plano, disponibiliza o estado na barra de menus e regista-se como aplicação de arranque no login através da API oficial `SMAppService`.
 - A extensão ReplayKit do iPadOS mantém o canal autenticado enquanto a transmissão está ativa, envia heartbeat e recupera automaticamente de quebras de rede. Fora de uma transmissão ReplayKit, o iPadOS pode suspender a aplicação e esta reconecta ao regressar ao primeiro plano.
@@ -31,6 +37,8 @@
 
 ## Correções técnicas
 
+- A extensão ReplayKit recebe diretamente `ReceiveCommand`, `LessonEnded` e `DocumentsChanged`, mantém presença sem enviar imagens quando não existem visualizadores e atualiza os destinatários quando o professor inicia ou termina a observação.
+- O agente Apple passa a consumir os endpoints autenticados de documentos da aula e preserva o isolamento por aula, agente e escola já imposto pelo servidor.
 - O cliente Apple passou a consumir o contrato existente `/api/v1/agent/lesson`, a reagir ao evento SignalR `LessonEnded` e a enviar mensagens ping do protocolo SignalR para manter a sessão ativa.
 - O desregisto Apple elimina a credencial do Keychain, certificados locais, configuração Cloud/NIF e estado ReplayKit, preservando apenas a identidade física do equipamento para um registo posterior.
 - O inventário do nó Cloud é sincronizado por `SchoolId`, preservando o isolamento entre escolas e separando aprovação administrativa de atribuição a sala.

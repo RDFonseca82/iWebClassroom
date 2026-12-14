@@ -12,6 +12,9 @@ final class AgentCoordinator: ObservableObject {
     @Published private(set) var settings: AgentSettings
     @Published private(set) var profile: AgentSummary?
     @Published private(set) var activeLesson: LessonSessionSummary?
+    @Published private(set) var lessonDocuments: [LessonDocumentSummary] = []
+    @Published private(set) var downloadedDocuments: [UUID: URL] = [:]
+    @Published private(set) var documentActivity = ""
     @Published private(set) var connectionState = "disconnected"
     @Published private(set) var isReplayKitBroadcasting = false
     @Published var serverAddress: String
@@ -199,6 +202,7 @@ final class AgentCoordinator: ObservableObject {
         api = nil
         activeConnectionSettings = nil
         activeLesson = nil
+        clearLessonDocuments()
         profile = nil
         receivedScreenFrame = nil
         blackout = false
@@ -317,6 +321,9 @@ final class AgentCoordinator: ObservableObject {
         connection.onScreenFrame = { [weak self] frame in await self?.receive(frame: frame) }
         connection.onScreenStopped = { [weak self] in await self?.stopReceivedScreen() }
         connection.onLessonEnded = { [weak self] lessonId in await self?.lessonEnded(lessonId) }
+        connection.onDocumentsChanged = { [weak self] lessonId in
+            await self?.documentsChanged(lessonId)
+        }
         connection.onStateChanged = { [weak self] state in await self?.setConnectionState(state) }
         try await connection.connect()
         api = client
@@ -335,6 +342,7 @@ final class AgentCoordinator: ObservableObject {
         )
         await refreshProfile()
         await refreshActiveLesson()
+        await ApplePermissionManager.requestAfterRegistration()
         await telemetry.information(category: "Connection", code: "server_connected", message: "Connected to the classroom server.")
         await telemetry.uploadIfDue(using: client, force: true)
     }
@@ -377,7 +385,17 @@ final class AgentCoordinator: ObservableObject {
     private func refreshActiveLesson() async {
         guard let api else { return }
         do {
+            let previousIdentifier = activeLesson?.lessonId
             activeLesson = try await api.activeLesson()
+            if activeLesson?.lessonId != previousIdentifier {
+                clearLessonDocuments()
+                #if os(iOS)
+                if activeLesson != nil, !isReplayKitBroadcasting {
+                    prepareClassroomMode()
+                }
+                #endif
+            }
+            await refreshDocuments()
         } catch {
             // Preserve the last known lesson during a transient outage. SignalR's LessonEnded
             // event and the next successful refresh independently clear stale state.
@@ -387,6 +405,7 @@ final class AgentCoordinator: ObservableObject {
     private func lessonEnded(_ lessonId: UUID) async {
         guard activeLesson?.lessonId == lessonId else { return }
         activeLesson = nil
+        clearLessonDocuments()
         receivedScreenFrame = nil
         blackout = false
         removeMedia()
@@ -508,6 +527,67 @@ final class AgentCoordinator: ObservableObject {
 
     private func setConnectionState(_ value: String) {
         connectionState = value
+    }
+
+    func prepareClassroomMode() {
+        #if os(iOS)
+        settingsStore.prepareBroadcast(viewers: [], publishesStudentScreen: false)
+        broadcastAuthorizationRequested = true
+        activity = "Confirme «Iniciar transmissão» para manter o agente ligado noutras aplicações."
+        #endif
+    }
+
+    func downloadDocument(_ document: LessonDocumentSummary) async {
+        guard let api, let lessonId = activeLesson?.lessonId else { return }
+        do {
+            documentActivity = "A transferir \(document.fileName)…"
+            let url = try await api.downloadDocument(lessonId: lessonId, document: document)
+            downloadedDocuments[document.documentId] = url
+            documentActivity = "Ficheiro pronto para guardar ou partilhar."
+        } catch {
+            documentActivity = ""
+            alert = AgentAlert(title: "Ficheiros da aula", message: error.localizedDescription)
+        }
+    }
+
+    func uploadDocument(_ url: URL) async {
+        guard let api, let lessonId = activeLesson?.lessonId else { return }
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        do {
+            documentActivity = "A enviar \(url.lastPathComponent)…"
+            try await api.uploadDocument(lessonId: lessonId, fileURL: url)
+            documentActivity = "Ficheiro enviado ao professor."
+            await refreshDocuments()
+        } catch {
+            documentActivity = ""
+            alert = AgentAlert(title: "Enviar ficheiro", message: error.localizedDescription)
+        }
+    }
+
+    private func refreshDocuments() async {
+        guard settings.role == .student, let api, let lessonId = activeLesson?.lessonId else {
+            lessonDocuments = []
+            return
+        }
+        do {
+            lessonDocuments = try await api.lessonDocuments(lessonId: lessonId)
+                .filter { !$0.isSubmission }
+        } catch {
+            // DocumentsChanged and the next maintenance pass retry transient failures.
+        }
+    }
+
+    private func documentsChanged(_ lessonId: UUID) async {
+        guard activeLesson?.lessonId == lessonId else { return }
+        await refreshDocuments()
+    }
+
+    private func clearLessonDocuments() {
+        downloadedDocuments.values.forEach { try? FileManager.default.removeItem(at: $0) }
+        downloadedDocuments = [:]
+        lessonDocuments = []
+        documentActivity = ""
     }
 
     func removeMedia() {

@@ -1,6 +1,7 @@
 import CoreImage
 import ReplayKit
 import UIKit
+import UserNotifications
 
 final class SampleHandler: RPBroadcastSampleHandler, @unchecked Sendable {
     private let settingsStore = AgentSettingsStore()
@@ -57,13 +58,19 @@ final class SampleHandler: RPBroadcastSampleHandler, @unchecked Sendable {
     override func processSampleBuffer(_ sampleBuffer: CMSampleBuffer, with sampleBufferType: RPSampleBufferType) {
         guard sampleBufferType == .video,
               Date().timeIntervalSince(lastFrameTime) >= 0.16,
-              let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer),
               let currentHub = stateLock.withBroadcastLock({ hub }) else { return }
         lastFrameTime = Date()
         if Date().timeIntervalSince(lastHeartbeatTime) >= 5 {
             lastHeartbeatTime = Date()
             settingsStore.markBroadcastActive(true, now: lastHeartbeatTime)
         }
+
+        let broadcastTarget = stateLock.withBroadcastLock { (viewers, publishesStudentScreen) }
+        // An empty viewer list is the supported iPadOS classroom-presence mode. ReplayKit keeps
+        // the authenticated WebSocket alive while the student works in another app, without
+        // uploading screen frames until the teacher explicitly requests them.
+        guard !broadcastTarget.0.isEmpty,
+              let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
 
         let input = CIImage(cvPixelBuffer: pixelBuffer)
         let scale = min(1, min(1024 / input.extent.width, 720 / input.extent.height))
@@ -78,8 +85,8 @@ final class SampleHandler: RPBroadcastSampleHandler, @unchecked Sendable {
         }
         guard shouldSend else { return }
 
-        let targetViewers = viewers
-        let isStudentScreen = publishesStudentScreen
+        let targetViewers = broadcastTarget.0
+        let isStudentScreen = broadcastTarget.1
         Task {
             do {
                 if isStudentScreen {
@@ -99,6 +106,18 @@ final class SampleHandler: RPBroadcastSampleHandler, @unchecked Sendable {
                let configuration = settingsStore.broadcastConfiguration() {
                 do {
                     let connection = try makeConnection(settings: configuration.0)
+                    connection.onCommand = { [weak self] command in
+                        self?.handle(command)
+                    }
+                    connection.onLessonEnded = { [weak self] _ in
+                        self?.updateViewers([], studentScreen: false)
+                    }
+                    connection.onDocumentsChanged = { [weak self] _ in
+                        self?.notify(
+                            title: "Ficheiros da aula",
+                            message: "O professor atualizou os ficheiros. Abra o iWebClassroom para consultar."
+                        )
+                    }
                     connection.onStateChanged = { [weak self, weak connection] state in
                         guard state != "connected", let connection else { return }
                         self?.invalidate(connection)
@@ -115,8 +134,55 @@ final class SampleHandler: RPBroadcastSampleHandler, @unchecked Sendable {
                     // and retry the same authenticated classroom connection after a short delay.
                 }
             }
+            if stateLock.withBroadcastLock({ broadcastActive }) {
+                settingsStore.markBroadcastActive(true)
+            }
             try? await Task.sleep(for: .seconds(3))
         }
+    }
+
+    private func handle(_ command: ClassroomCommand) {
+        switch command.kind {
+        case .startScreenShare:
+            updateViewers(command.payload["viewerAgentIds"]?.uuidArray ?? [], studentScreen: false)
+        case .startStudentView:
+            updateViewers(command.payload["viewerAgentIds"]?.uuidArray ?? [], studentScreen: true)
+        case .stopScreenShare, .stopStudentView:
+            updateViewers([], studentScreen: false)
+        case .showMessage:
+            notify(
+                title: "Mensagem do professor",
+                message: command.payload["message"]?.stringValue ?? ""
+            )
+        case .startBlackout, .showMedia, .launchApplication:
+            notify(
+                title: "Ação do professor",
+                message: "Abra o iWebClassroom para continuar a atividade da aula."
+            )
+        case .checkForUpdate, .stopBlackout, .stopMedia:
+            break
+        }
+    }
+
+    private func updateViewers(_ newViewers: [UUID], studentScreen: Bool) {
+        stateLock.withBroadcastLock {
+            viewers = newViewers
+            publishesStudentScreen = studentScreen
+            previousJPEG = nil
+        }
+    }
+
+    private func notify(title: String, message: String) {
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = message
+        content.sound = .default
+        let request = UNNotificationRequest(
+            identifier: "classroom-\(UUID().uuidString)",
+            content: content,
+            trigger: nil
+        )
+        UNUserNotificationCenter.current().add(request, withCompletionHandler: nil)
     }
 
     private func makeConnection(settings: AgentSettings) throws -> ClassroomHubConnection {
