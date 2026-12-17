@@ -222,13 +222,15 @@
                   Name="iWebClassroom Server"
                   Description="Abrir a administração local do iWebClassroom"
                   Icon="ServerAppIcon.ico"
-                  Advertise="no" />
+                  IconIndex="0"
+                  Advertise="yes" />
         <Shortcut Id="ServerDesktopShortcut"
                   Directory="DesktopFolder"
                   Name="iWebClassroom Server"
                   Description="Abrir a administração local do iWebClassroom"
                   Icon="ServerAppIcon.ico"
-                  Advertise="no" />
+                  IconIndex="0"
+                  Advertise="yes" />
       </File>
       <RemoveFolder Id="RemoveServerProgramsFolder" Directory="ServerProgramsFolder" On="uninstall" />
     </Component>
