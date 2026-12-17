@@ -70,6 +70,26 @@ internal class ClassroomHubConnection(
 
     suspend fun awaitClosed(): Throwable? = closed.await()
 
+    fun publishScreenFrame(frame: ByteArray, viewers: List<String>, studentScreen: Boolean): Boolean {
+        if (!connected.get() || viewers.isEmpty()) return false
+        val payload = mapOf(
+            "type" to 1,
+            "target" to if (studentScreen) "PublishStudentScreenFrame" else "PublishScreenFrame",
+            "arguments" to listOf(Base64.getEncoder().encodeToString(frame), viewers)
+        )
+        return socket?.send(gson.toJson(payload) + RECORD_SEPARATOR) == true
+    }
+
+    fun publishScreenStopped(viewers: List<String>): Boolean {
+        if (!connected.get() || viewers.isEmpty()) return false
+        val payload = mapOf(
+            "type" to 1,
+            "target" to "PublishScreenStopped",
+            "arguments" to listOf(viewers)
+        )
+        return socket?.send(gson.toJson(payload) + RECORD_SEPARATOR) == true
+    }
+
     private suspend fun negotiate(): String = withContext(Dispatchers.IO) {
         val request = authenticated(
             Request.Builder()

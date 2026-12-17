@@ -33,6 +33,50 @@ data class AgentProfile(
     val isApproved: Boolean = true
 )
 
+data class ResolveRoomRequest(
+    val code: String,
+    val studentName: String
+)
+
+data class RoamingJoinRequest(
+    val handoffToken: String,
+    val clientPlatform: String = "android"
+)
+
+data class LessonParticipantSummary(
+    val agentId: String,
+    val studentName: String
+)
+
+data class LessonSessionSummary(
+    val lessonId: String,
+    val roomId: String,
+    val teacherAgentId: String,
+    val teacherId: String,
+    val teacherDisplayName: String,
+    val roomName: String,
+    val startedAtUtc: String,
+    val expiresAtUtc: String,
+    val participants: List<LessonParticipantSummary> = emptyList(),
+    val joinCode: String? = null,
+    val isTemporary: Boolean = false,
+    val activePresentation: String? = null
+)
+
+data class ResolveRoomResponse(
+    val isLocal: Boolean,
+    val roomName: String,
+    val serverUrls: List<String> = emptyList(),
+    val handoffToken: String? = null,
+    val lesson: LessonSessionSummary? = null
+)
+
+data class RoamingJoinResponse(
+    val serverUrl: String,
+    val enrollment: EnrollmentResponse,
+    val lesson: LessonSessionSummary
+)
+
 data class ClassroomCommand(
     val commandId: String,
     val kind: Int,

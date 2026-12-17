@@ -15,6 +15,8 @@ final class SampleHandler: RPBroadcastSampleHandler, @unchecked Sendable {
     private var lastFrameTime = Date.distantPast
     private var lastHeartbeatTime = Date.distantPast
     private var previousJPEG: Data?
+    private var sessionRevision = 0
+    private var screenNotificationShown = false
 
     override func broadcastStarted(withSetupInfo setupInfo: [String: NSObject]?) {
         guard let configuration = settingsStore.broadcastConfiguration(),
@@ -24,6 +26,7 @@ final class SampleHandler: RPBroadcastSampleHandler, @unchecked Sendable {
         }
         viewers = configuration.1
         publishesStudentScreen = configuration.2
+        sessionRevision = settingsStore.broadcastSessionRevision()
         if configuration.0.connectionMode == .local,
            let host = URL(string: configuration.0.serverURL)?.host,
            settingsStore.rootCertificate(for: host) == nil {
@@ -102,6 +105,16 @@ final class SampleHandler: RPBroadcastSampleHandler, @unchecked Sendable {
 
     private func maintainConnection() async {
         while !Task.isCancelled, stateLock.withBroadcastLock({ broadcastActive }) {
+            let latestRevision = settingsStore.broadcastSessionRevision()
+            if latestRevision != sessionRevision {
+                sessionRevision = latestRevision
+                let previous = stateLock.withBroadcastLock { () -> ClassroomHubConnection? in
+                    let value = hub
+                    hub = nil
+                    return value
+                }
+                previous?.disconnect()
+            }
             if stateLock.withBroadcastLock({ hub }) == nil,
                let configuration = settingsStore.broadcastConfiguration() {
                 do {
@@ -109,8 +122,24 @@ final class SampleHandler: RPBroadcastSampleHandler, @unchecked Sendable {
                     connection.onCommand = { [weak self] command in
                         self?.handle(command)
                     }
+                    connection.onScreenFrame = { [weak self] frame in
+                        self?.settingsStore.saveReceivedScreenFrame(frame)
+                        guard let self, !self.screenNotificationShown else { return }
+                        self.screenNotificationShown = true
+                        self.notify(
+                            title: "Ecrã do professor",
+                            message: "O professor está a partilhar o ecrã. Toque para abrir o iWebClassroom."
+                        )
+                    }
+                    connection.onScreenStopped = { [weak self] in
+                        self?.settingsStore.saveReceivedScreenFrame(nil)
+                        self?.screenNotificationShown = false
+                    }
                     connection.onLessonEnded = { [weak self] _ in
-                        self?.updateViewers([], studentScreen: false)
+                        guard let self else { return }
+                        self.updateViewers([], studentScreen: false)
+                        self.settingsStore.clearBackgroundPresentation()
+                        self.settingsStore.updateBroadcastSession(self.settingsStore.load())
                     }
                     connection.onDocumentsChanged = { [weak self] _ in
                         self?.notify(
@@ -155,11 +184,23 @@ final class SampleHandler: RPBroadcastSampleHandler, @unchecked Sendable {
                 message: command.payload["message"]?.stringValue ?? ""
             )
         case .startBlackout, .showMedia, .launchApplication:
-            notify(
-                title: "Ação do professor",
-                message: "Abra o iWebClassroom para continuar a atividade da aula."
-            )
-        case .checkForUpdate, .stopBlackout, .stopMedia:
+            if command.kind == .startBlackout {
+                settingsStore.setPendingBlackout(true)
+                notify(
+                    title: "Atenção ao Professor",
+                    message: "O professor bloqueou os ecrãs. Toque para abrir o iWebClassroom."
+                )
+            } else {
+                notify(
+                    title: "Ação do professor",
+                    message: "Abra o iWebClassroom para continuar a atividade da aula."
+                )
+            }
+        case .stopBlackout:
+            settingsStore.setPendingBlackout(false)
+        case .stopMedia:
+            break
+        case .checkForUpdate:
             break
         }
     }

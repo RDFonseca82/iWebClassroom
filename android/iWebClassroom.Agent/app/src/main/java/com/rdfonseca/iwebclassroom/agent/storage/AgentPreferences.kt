@@ -3,6 +3,8 @@ package com.rdfonseca.iwebclassroom.agent.storage
 import android.content.Context
 import android.provider.Settings
 import android.util.Base64
+import com.google.gson.Gson
+import com.rdfonseca.iwebclassroom.agent.protocol.LessonSessionSummary
 import java.nio.ByteBuffer
 import java.security.KeyStore
 import javax.crypto.Cipher
@@ -20,9 +22,15 @@ data class AgentConfiguration(
     val schoolIdentifier: String? = null
 )
 
+data class ActiveRoomSession(
+    val configuration: AgentConfiguration,
+    val lesson: LessonSessionSummary
+)
+
 class AgentPreferences(private val context: Context) {
     private val preferences = context.getSharedPreferences("iwebclassroom-agent", Context.MODE_PRIVATE)
     private val secureField = SecureField()
+    private val gson = Gson()
 
     fun machineId(): String =
         "android-" + Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID)
@@ -71,6 +79,56 @@ class AgentPreferences(private val context: Context) {
             editor.putString("certificate", Base64.encodeToString(configuration.certificate, Base64.NO_WRAP))
         }
         editor.apply()
+    }
+
+    fun loadRoomSession(): ActiveRoomSession? {
+        val serverUrl = preferences.getString("room_server_url", null) ?: return null
+        val agentId = preferences.getString("room_agent_id", null) ?: return null
+        val encryptedToken = preferences.getString("room_agent_token", null) ?: return null
+        val lessonJson = preferences.getString("room_lesson", null) ?: return null
+        val encodedCertificate = preferences.getString("room_certificate", null)
+        return runCatching {
+            ActiveRoomSession(
+                configuration = AgentConfiguration(
+                    serverUrl = serverUrl,
+                    displayName = preferences.getString("display_name", null) ?: return null,
+                    agentId = agentId,
+                    agentToken = secureField.decrypt(encryptedToken),
+                    certificate = encodedCertificate?.let { Base64.decode(it, Base64.NO_WRAP) },
+                    connectionMode = preferences.getString("room_connection_mode", "local") ?: "local"
+                ),
+                lesson = gson.fromJson(lessonJson, LessonSessionSummary::class.java)
+            )
+        }.getOrNull()
+    }
+
+    fun saveRoomSession(session: ActiveRoomSession) {
+        val editor = preferences.edit()
+            .putString("room_server_url", session.configuration.serverUrl)
+            .putString("room_agent_id", session.configuration.agentId)
+            .putString("room_agent_token", secureField.encrypt(session.configuration.agentToken))
+            .putString("room_connection_mode", session.configuration.connectionMode)
+            .putString("room_lesson", gson.toJson(session.lesson))
+        if (session.configuration.certificate == null) {
+            editor.remove("room_certificate")
+        } else {
+            editor.putString(
+                "room_certificate",
+                Base64.encodeToString(session.configuration.certificate, Base64.NO_WRAP)
+            )
+        }
+        editor.apply()
+    }
+
+    fun clearRoomSession() {
+        preferences.edit()
+            .remove("room_server_url")
+            .remove("room_agent_id")
+            .remove("room_agent_token")
+            .remove("room_connection_mode")
+            .remove("room_certificate")
+            .remove("room_lesson")
+            .apply()
     }
 
     fun clear() {

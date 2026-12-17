@@ -372,6 +372,8 @@ Depois do registo Cloud, o tablet Android ou Chromebook aparece em **Computadore
 
 No modo Cloud, o cliente SignalR Java usa WebSocket direto sobre HTTPS público, sem a fase de negociação que pode ser encaminhada para outro nó por um proxy. A aplicação volta a consultar automaticamente a aprovação e liga-se poucos segundos depois da decisão do administrador. O token do agente é cifrado com Android Keystore; o NIF é usado apenas no pedido inicial e não permanece guardado nas preferências. O certificado local, quando aplicável, fica nas preferências privadas da aplicação.
 
+Para continuar a aplicar as ações da aula enquanto outra aplicação está aberta, o Android pede duas autorizações visíveis: **Mostrar sobre outras aplicações**, usada pelo bloqueio e pelo ecrã do professor, e a confirmação de **Partilha do ecrã**, mantida pelo serviço em primeiro plano durante a aula. O utilizador pode revogar ambas nas definições do sistema. O bloqueio apresenta a marca iWebClassroom e a mensagem **Atenção ao Professor**.
+
 O MSI do servidor instala ainda `iWebClassroom.Server.Tray`, iniciado quando um utilizador entra no Windows. O ícone com o logótipo iWebClassroom permite abrir os dois portais, consultar estado e versão, copiar `https://localhost:7443` e encerrar apenas o ícone sem parar o serviço.
 
 ## Utilização diária

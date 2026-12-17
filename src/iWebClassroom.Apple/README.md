@@ -88,6 +88,10 @@ configuration and no password is retained.
   lesson. After the required system confirmation, the ReplayKit extension owns an authenticated
   connection, receives classroom commands, sends SignalR heartbeats and reconnects independently
   while another app is foreground. It does not upload frames until the teacher requests them.
+  Shared-room handoff credentials are stored in a separate device-only Keychain item and the
+  extension switches to that temporary identity without replacing the device registration.
+  Teacher-screen and blackout commands received in the extension are persisted and generate an
+  immediate notification; the presentation is restored when the main app becomes foreground.
   Without an active broadcast, the main application reconnects and refreshes the lesson when it
   returns, but Apple does not allow an App Store app to promise permanent background presence.
 - Notification permission is requested after registration. macOS also requests Screen Recording
