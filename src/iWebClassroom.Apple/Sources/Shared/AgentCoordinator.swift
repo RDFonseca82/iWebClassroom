@@ -157,7 +157,7 @@ final class AgentCoordinator: ObservableObject {
         defer { isConnecting = false }
         do {
             let connectionSettings = activeConnectionSettings
-                ?? (settingsStore.isBroadcastLikelyActive() ? settingsStore.broadcastSessionSettings() : nil)
+                ?? settingsStore.broadcastSessionSettings()
                 ?? settings
             guard let agentId = connectionSettings.agentId else { throw LocalServerError.notEnrolled }
             activity = "A ligar ao servidor…"
