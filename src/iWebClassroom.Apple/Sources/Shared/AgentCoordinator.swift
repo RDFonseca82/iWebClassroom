@@ -66,6 +66,7 @@ final class AgentCoordinator: ObservableObject {
     var isInLesson: Bool { activeLesson != nil }
     var isTeacher: Bool { settings.role == .teacher && profile?.isAssigned == true && !settings.isShared }
     var isSharedDevice: Bool { settings.isShared }
+    var currentAgentId: UUID? { activeConnectionSettings?.agentId ?? settings.agentId }
 
     func start() {
         guard refreshTask == nil else { return }
@@ -155,24 +156,31 @@ final class AgentCoordinator: ObservableObject {
         isConnecting = true
         defer { isConnecting = false }
         do {
-            guard let agentId = settings.agentId else { throw LocalServerError.notEnrolled }
+            let connectionSettings = activeConnectionSettings
+                ?? (settingsStore.isBroadcastLikelyActive() ? settingsStore.broadcastSessionSettings() : nil)
+                ?? settings
+            guard let agentId = connectionSettings.agentId else { throw LocalServerError.notEnrolled }
             activity = "A ligar ao servidor…"
             let configured = try ConnectionConfiguration.serverURL(
-                from: settings.serverURL,
-                mode: settings.connectionMode
+                from: connectionSettings.serverURL,
+                mode: connectionSettings.connectionMode
             )
-            if settings.connectionMode == .local {
+            if connectionSettings.connectionMode == .local {
                 let trust = try await bootstrapper.ensureTrusted(
                     configuredURL: configured,
                     authorizationHeaders: [
                         "X-Agent-Id": agentId.uuidString,
-                        "X-Agent-Token": settings.agentToken
+                        "X-Agent-Token": connectionSettings.agentToken
                     ]
                 )
-                try await connect(using: settings, secureURL: trust.secureURL, rootCertificate: trust.rootCertificate)
+                try await connect(
+                    using: connectionSettings,
+                    secureURL: trust.secureURL,
+                    rootCertificate: trust.rootCertificate
+                )
             } else {
-                _ = try ConnectionConfiguration.validatedSchoolIdentifier(settings.schoolIdentifier)
-                try await connect(using: settings, secureURL: configured, rootCertificate: nil)
+                _ = try ConnectionConfiguration.validatedSchoolIdentifier(connectionSettings.schoolIdentifier)
+                try await connect(using: connectionSettings, secureURL: configured, rootCertificate: nil)
             }
         } catch {
             connectionState = "error"
@@ -183,6 +191,13 @@ final class AgentCoordinator: ObservableObject {
 
     func applicationBecameActive() {
         isReplayKitBroadcasting = settingsStore.isBroadcastLikelyActive()
+        if let pendingBlackout = settingsStore.pendingBlackout() {
+            blackout = pendingBlackout
+        }
+        if let frame = settingsStore.receivedScreenFrame() {
+            receivedScreenFrame = frame
+            blackout = false
+        }
         start()
         guard settings.isRegistered else { return }
         Task { await connectExisting() }
@@ -190,6 +205,9 @@ final class AgentCoordinator: ObservableObject {
 
     func applicationEnteredBackground() {
         #if os(iOS)
+        if let activeConnectionSettings {
+            settingsStore.updateBroadcastSession(activeConnectionSettings)
+        }
         hub?.disconnect()
         hub = nil
         connectionState = isReplayKitBroadcasting ? "broadcasting" : "suspended"
@@ -234,6 +252,8 @@ final class AgentCoordinator: ObservableObject {
         do {
             let resolution = try await api.resolveRoom(code: roomCode, studentName: studentName)
             if resolution.isLocal, let lesson = resolution.lesson {
+                activeConnectionSettings = settings
+                settingsStore.updateBroadcastSession(settings)
                 activeLesson = lesson
                 activity = "Ligado a \(lesson.roomName)"
                 roomCode = ""
@@ -329,6 +349,9 @@ final class AgentCoordinator: ObservableObject {
         api = client
         hub = connection
         activeConnectionSettings = activeSettings
+        #if os(iOS)
+        settingsStore.updateBroadcastSession(activeSettings)
+        #endif
         connectionState = "connected"
         activity = ""
         try await client.updateCapabilities(
@@ -342,6 +365,15 @@ final class AgentCoordinator: ObservableObject {
         )
         await refreshProfile()
         await refreshActiveLesson()
+        if activeLesson == nil, activeSettings.agentId != settings.agentId {
+            settingsStore.updateBroadcastSession(settings)
+            connection.disconnect()
+            api = nil
+            hub = nil
+            activeConnectionSettings = nil
+            connectionState = "disconnected"
+            throw LocalServerError.disconnected
+        }
         await ApplePermissionManager.requestAfterRegistration()
         await telemetry.information(category: "Connection", code: "server_connected", message: "Connected to the classroom server.")
         await telemetry.uploadIfDue(using: client, force: true)
@@ -365,6 +397,8 @@ final class AgentCoordinator: ObservableObject {
         do {
             let current = try await api.profile()
             profile = current
+            guard activeConnectionSettings?.agentId == settings.agentId,
+                  activeConnectionSettings?.serverURL == settings.serverURL else { return }
             let changed = settings.displayName != current.displayName ||
                 settings.role != current.role ||
                 settings.classroomId != current.classroomId ||
@@ -411,7 +445,9 @@ final class AgentCoordinator: ObservableObject {
         removeMedia()
         await stopSharing()
 
-        if activeConnectionSettings?.serverURL != settings.serverURL {
+        settingsStore.clearBackgroundPresentation()
+        if activeConnectionSettings?.agentId != settings.agentId ||
+            activeConnectionSettings?.serverURL != settings.serverURL {
             api = nil
             hub?.disconnect()
             hub = nil
@@ -419,6 +455,8 @@ final class AgentCoordinator: ObservableObject {
             connectionState = "disconnected"
             try? await Task.sleep(for: .milliseconds(150))
             await connectExisting()
+        } else {
+            settingsStore.updateBroadcastSession(settings)
         }
     }
 
@@ -505,7 +543,11 @@ final class AgentCoordinator: ObservableObject {
             alert = AgentAlert(title: "Partilha de ecrã", message: error.localizedDescription)
         }
         #else
-        settingsStore.prepareBroadcast(viewers: viewers, publishesStudentScreen: publishesStudentScreen)
+        settingsStore.prepareBroadcast(
+            viewers: viewers,
+            publishesStudentScreen: publishesStudentScreen,
+            settings: activeConnectionSettings ?? settings
+        )
         broadcastAuthorizationRequested = true
         alert = AgentAlert(
             title: "Autorizar partilha",
@@ -531,7 +573,11 @@ final class AgentCoordinator: ObservableObject {
 
     func prepareClassroomMode() {
         #if os(iOS)
-        settingsStore.prepareBroadcast(viewers: [], publishesStudentScreen: false)
+        settingsStore.prepareBroadcast(
+            viewers: [],
+            publishesStudentScreen: false,
+            settings: activeConnectionSettings ?? settings
+        )
         broadcastAuthorizationRequested = true
         activity = "Confirme «Iniciar transmissão» para manter o agente ligado noutras aplicações."
         #endif

@@ -1,5 +1,8 @@
 ## Novidades
 
+- Android e iPadOS passam a manter a identidade da aula temporária em salas partilhadas, incluindo durante reconexões e quando o aluno muda para outra aplicação; o Android apresenta agora o formulário de nome e código quando o portal atribui o dispositivo a uma zona partilhada.
+- No Android, o serviço em primeiro plano aplica bloqueio e espelhamento através de uma sobreposição autorizada e mantém a captura depois da confirmação do sistema. O ecrã bloqueado apresenta o logótipo iWebClassroom e **Atenção ao Professor**.
+- No iPadOS, a extensão ReplayKit recebe comandos e o ecrã do professor enquanto outra aplicação está ativa, guarda a apresentação e notifica o aluno; ao regressar ao iWebClassroom, o estado aparece imediatamente. O bloqueio sobre outras aplicações continua reservado pelo iPadOS a dispositivos supervisionados/MDM.
 - O modo aula do iPadOS passa a entregar a ligação à extensão ReplayKit: depois da confirmação obrigatória do sistema no início da aula, o iPad mantém heartbeat, recebe comandos e continua online enquanto o aluno trabalha noutras aplicações; o ecrã só é enviado quando o professor pede.
 - iPadOS e macOS apresentam agora uma área de ficheiros da aula, com receção das fichas do professor, gravação/partilha através do seletor do sistema e envio de trabalhos dos alunos pelo contrato existente.
 - As permissões suportadas são pedidas depois do registo: notificações em ambas as plataformas e captura de ecrã no macOS. A autorização ReplayKit continua a exigir confirmação explícita do iPadOS em cada transmissão.
@@ -37,6 +40,8 @@
 
 ## Correções técnicas
 
+- As credenciais temporárias de roaming Apple ficam num item Keychain separado, partilhado apenas com a extensão ReplayKit; uma revisão de sessão força a extensão a trocar de servidor sem expor o token nas preferências App Group.
+- O agente Android implementa o contrato existente `/api/v1/rooms/resolve` e `/api/v1/rooms/roam`, guarda a sessão temporária cifrada e regressa ao registo permanente quando a aula termina.
 - A extensão ReplayKit recebe diretamente `ReceiveCommand`, `LessonEnded` e `DocumentsChanged`, mantém presença sem enviar imagens quando não existem visualizadores e atualiza os destinatários quando o professor inicia ou termina a observação.
 - O agente Apple passa a consumir os endpoints autenticados de documentos da aula e preserva o isolamento por aula, agente e escola já imposto pelo servidor.
 - O cliente Apple passou a consumir o contrato existente `/api/v1/agent/lesson`, a reagir ao evento SignalR `LessonEnded` e a enviar mensagens ping do protocolo SignalR para manter a sessão ativa.

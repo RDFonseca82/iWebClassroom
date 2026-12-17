@@ -39,7 +39,23 @@ struct RootView: View {
             }
 
             if coordinator.blackout {
-                Color.black.ignoresSafeArea().zIndex(40)
+                VStack(spacing: 28) {
+                    Image("BrandMark")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 150, height: 150)
+                        .padding(10)
+                        .background(.white, in: RoundedRectangle(cornerRadius: 24))
+                    Text("Atenção ao Professor")
+                        .font(.largeTitle.bold())
+                        .multilineTextAlignment(.center)
+                        .foregroundStyle(.white)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(32)
+                .background(BrandPalette.navy)
+                .ignoresSafeArea()
+                .zIndex(40)
             }
         }
         .background(BrandPalette.canvas.ignoresSafeArea())
@@ -541,7 +557,7 @@ struct RootView: View {
     }
 
     private func participantName(in lesson: LessonSessionSummary) -> String? {
-        guard let agentId = coordinator.settings.agentId else { return nil }
+        guard let agentId = coordinator.currentAgentId else { return nil }
         return lesson.participants.first(where: { $0.agentId == agentId })?.studentName
     }
 

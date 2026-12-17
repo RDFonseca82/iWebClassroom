@@ -1,11 +1,14 @@
 package com.rdfonseca.iwebclassroom.agent
 
 import android.Manifest
+import android.app.Activity
 import android.content.Intent
 import android.graphics.BitmapFactory
+import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -68,6 +71,7 @@ import com.rdfonseca.iwebclassroom.agent.protocol.EnrollmentRequest
 import com.rdfonseca.iwebclassroom.agent.runtime.AgentRuntime
 import com.rdfonseca.iwebclassroom.agent.runtime.AgentUiState
 import com.rdfonseca.iwebclassroom.agent.service.AgentService
+import com.rdfonseca.iwebclassroom.agent.storage.ActiveRoomSession
 import com.rdfonseca.iwebclassroom.agent.storage.AgentConfiguration
 import com.rdfonseca.iwebclassroom.agent.storage.AgentPreferences
 import kotlinx.coroutines.launch
@@ -317,6 +321,21 @@ private fun InfoPanel(title: String, copy: String, actions: (@Composable RowScop
 private fun StatusView(state: AgentUiState, preferences: AgentPreferences) {
     val context = LocalContext.current
     val configuration = preferences.load()
+    var overlayGranted by remember { mutableStateOf(Settings.canDrawOverlays(context)) }
+    val overlayPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { overlayGranted = Settings.canDrawOverlays(context) }
+    val projectionManager = remember {
+        context.getSystemService(MediaProjectionManager::class.java)
+    }
+    val projectionPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val data = result.data
+        if (result.resultCode == Activity.RESULT_OK && data != null) {
+            AgentService.authorizeScreenCapture(context, result.resultCode, data)
+        }
+    }
     val pending = configuration?.connectionMode == "cloud" && state.profile?.isApproved == false
     val title = when {
         pending -> "Pendente de aprovação"
@@ -353,6 +372,23 @@ private fun StatusView(state: AgentUiState, preferences: AgentPreferences) {
                     }
                 }
             }
+            state.activeLesson?.let { lesson ->
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = SuccessBackground),
+                    shape = RoundedCornerShape(20.dp),
+                    modifier = Modifier.border(1.dp, Color(0xFFB8E9DB), RoundedCornerShape(20.dp))
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("EM AULA", color = Success, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                        Text(lesson.roomName, color = Ink, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                        DetailRow("Professor", lesson.teacherDisplayName)
+                        lesson.joinCode?.let { DetailRow("Código", it) }
+                    }
+                }
+            }
+            if (state.profile?.isShared == true && state.activeLesson == null && state.connected) {
+                SharedRoomCard(preferences)
+            }
             Card(
                 colors = CardDefaults.cardColors(containerColor = Color.White),
                 shape = RoundedCornerShape(20.dp),
@@ -374,8 +410,37 @@ private fun StatusView(state: AgentUiState, preferences: AgentPreferences) {
                     Text(it, Modifier.fillMaxWidth().padding(20.dp), style = MaterialTheme.typography.titleMedium, color = Ink)
                 }
             }
+            if (!overlayGranted) {
+                InfoPanel(
+                    "Permitir ações durante a aula",
+                    "Autorize o iWebClassroom a aparecer sobre outras aplicações. É necessário para bloquear ecrãs e mostrar o ecrã do professor enquanto o aluno trabalha noutra app."
+                ) {
+                    Button(onClick = {
+                        overlayPermission.launch(
+                            Intent(
+                                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                Uri.parse("package:${context.packageName}")
+                            )
+                        )
+                    }) { Text("Autorizar") }
+                }
+            }
+            if (!state.captureAuthorized && state.profile?.role == 0 && !pending) {
+                InfoPanel(
+                    "Autorizar partilha do ecrã",
+                    "Confirme uma vez no início da aula para o professor poder acompanhar o ecrã mesmo quando estiver noutra aplicação."
+                ) {
+                    Button(onClick = {
+                        projectionPermission.launch(projectionManager.createScreenCaptureIntent())
+                    }) { Text("Autorizar partilha") }
+                }
+            }
             if (state.captureRequested) {
-                InfoPanel("Autorização necessária", "A partilha de ecrã requer uma confirmação visível do utilizador no Android.")
+                InfoPanel(
+                    "Partilha solicitada",
+                    if (state.captureAuthorized) "O professor já pode acompanhar este ecrã."
+                    else "A partilha de ecrã requer uma confirmação visível do utilizador no Android."
+                )
             }
             if (state.profile?.let { it.role == 1 && it.isApproved } == true && configuration != null) {
                 Button(
@@ -403,6 +468,98 @@ private fun StatusView(state: AgentUiState, preferences: AgentPreferences) {
 }
 
 @Composable
+private fun SharedRoomCard(preferences: AgentPreferences) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var studentName by remember { mutableStateOf("") }
+    var roomCode by remember { mutableStateOf("") }
+    var working by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        shape = RoundedCornerShape(20.dp),
+        modifier = Modifier.border(1.dp, Line, RoundedCornerShape(20.dp))
+    ) {
+        Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Text("Entrar numa sala partilhada", fontWeight = FontWeight.Bold, color = Ink, style = MaterialTheme.typography.titleLarge)
+            Text("Introduza o nome do aluno e o código de seis algarismos apresentado pelo professor.", color = Muted)
+            OutlinedTextField(
+                value = studentName,
+                onValueChange = { studentName = it.take(100) },
+                label = { Text("Nome do aluno") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = roomCode,
+                onValueChange = { roomCode = it.filter(Char::isDigit).take(6) },
+                label = { Text("Código da sala") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            Button(
+                enabled = !working && studentName.isNotBlank() && roomCode.length == 6,
+                onClick = {
+                    working = true
+                    error = null
+                    scope.launch {
+                        runCatching {
+                            val base = requireNotNull(preferences.load())
+                            val api = AgentApi()
+                            val resolution = api.resolveRoom(base, roomCode, studentName.trim())
+                            val roomSession = if (resolution.isLocal) {
+                                ActiveRoomSession(base, requireNotNull(resolution.lesson))
+                            } else {
+                                val handoff = requireNotNull(resolution.handoffToken)
+                                var joined: ActiveRoomSession? = null
+                                var lastFailure: Throwable? = null
+                                for (destination in resolution.serverUrls) {
+                                    try {
+                                        val (serverUrl, roaming) = api.roam(
+                                            destination = destination,
+                                            handoffToken = handoff,
+                                            cloudMode = base.connectionMode.equals("cloud", ignoreCase = true),
+                                            certificate = base.certificate
+                                        )
+                                        joined = ActiveRoomSession(
+                                            configuration = base.copy(
+                                                serverUrl = serverUrl,
+                                                agentId = roaming.enrollment.agentId,
+                                                agentToken = roaming.enrollment.agentToken
+                                            ),
+                                            lesson = roaming.lesson
+                                        )
+                                        break
+                                    } catch (failure: Throwable) {
+                                        lastFailure = failure
+                                    }
+                                }
+                                joined ?: throw (lastFailure
+                                    ?: IllegalStateException("Não foi possível localizar o servidor da sala."))
+                            }
+                            preferences.saveRoomSession(roomSession)
+                            AgentRuntime.update {
+                                it.copy(
+                                    activeLesson = roomSession.lesson,
+                                    status = "Em aula · ${roomSession.lesson.roomName}"
+                                )
+                            }
+                            roomCode = ""
+                            AgentService.reconnect(context)
+                        }.onFailure { error = it.message ?: "Não foi possível entrar na sala." }
+                        working = false
+                    }
+                },
+                modifier = Modifier.fillMaxWidth().height(50.dp)
+            ) { Text(if (working) "A entrar…" else "Entrar na sala") }
+        }
+    }
+}
+
+@Composable
 private fun DetailRow(label: String, value: String) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
         Text(label, color = Muted)
@@ -413,8 +570,26 @@ private fun DetailRow(label: String, value: String) {
 
 @Composable
 private fun BlackoutView() {
-    Box(Modifier.fillMaxSize().background(Navy), contentAlignment = Alignment.Center) {
-        Text("Atenção ao professor", color = Color.White, style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center)
+    Column(
+        Modifier.fillMaxSize().background(Navy).padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Surface(shape = RoundedCornerShape(24.dp), color = Color.White) {
+            Image(
+                painter = painterResource(R.drawable.iwebclassroom_mark),
+                contentDescription = null,
+                modifier = Modifier.size(150.dp).padding(10.dp)
+            )
+        }
+        Spacer(Modifier.height(28.dp))
+        Text(
+            "Atenção ao Professor",
+            color = Color.White,
+            style = MaterialTheme.typography.headlineLarge,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center
+        )
     }
 }
 

@@ -90,6 +90,71 @@ final class ConnectionConfigurationTests: XCTestCase {
         XCTAssertEqual(hub["X-Agent-Token"], "protected-agent-token")
     }
 
+    func testReplayKitUsesTemporarySharedRoomCredentialsAndTracksSessionChanges() throws {
+        let suite = "iWebClassroom-tests-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let baseTokens = MemoryTokenStore()
+        let broadcastTokens = MemoryTokenStore()
+        let store = AgentSettingsStore(
+            defaults: defaults,
+            tokenStore: baseTokens,
+            broadcastTokenStore: broadcastTokens
+        )
+        var base = AgentSettings.initial
+        base.serverURL = "https://school.example.test"
+        base.connectionMode = .cloud
+        base.schoolIdentifier = "500123456"
+        base.agentId = UUID()
+        base.agentToken = "base-token"
+        store.save(base)
+
+        var roaming = base
+        roaming.serverURL = "https://lesson-host.example.test"
+        roaming.agentId = UUID()
+        roaming.agentToken = "temporary-room-token"
+        roaming.classroomId = "PARTILHADO"
+        roaming.isShared = true
+        store.prepareBroadcast(
+            viewers: [UUID()],
+            publishesStudentScreen: true,
+            settings: roaming
+        )
+
+        let firstRevision = store.broadcastSessionRevision()
+        let configuration = try XCTUnwrap(store.broadcastConfiguration())
+        XCTAssertGreaterThan(firstRevision, 0)
+        XCTAssertEqual(configuration.0.serverURL, roaming.serverURL)
+        XCTAssertEqual(configuration.0.agentId, roaming.agentId)
+        XCTAssertEqual(configuration.0.agentToken, "temporary-room-token")
+        XCTAssertEqual(configuration.2, true)
+        XCTAssertEqual(baseTokens.token, "base-token")
+        XCTAssertEqual(broadcastTokens.token, "temporary-room-token")
+
+        store.updateBroadcastSession(roaming)
+        XCTAssertEqual(store.broadcastSessionRevision(), firstRevision)
+    }
+
+    func testReplayKitPersistsBackgroundPresentationUntilMainAppReturns() throws {
+        let suite = "iWebClassroom-tests-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = AgentSettingsStore(
+            defaults: defaults,
+            tokenStore: MemoryTokenStore(),
+            broadcastTokenStore: MemoryTokenStore()
+        )
+        let frame = Data([1, 2, 3, 4])
+        store.setPendingBlackout(true)
+        XCTAssertEqual(store.pendingBlackout(), true)
+        store.saveReceivedScreenFrame(frame)
+        XCTAssertEqual(store.pendingBlackout(), false)
+        XCTAssertEqual(store.receivedScreenFrame(), frame)
+        store.clearBackgroundPresentation()
+        XCTAssertNil(store.pendingBlackout())
+        XCTAssertNil(store.receivedScreenFrame())
+    }
+
     func testLessonSummaryDecodesExistingServerContract() throws {
         let lessonId = UUID()
         let teacherAgentId = UUID()
@@ -174,7 +239,12 @@ final class ConnectionConfigurationTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let tokens = MemoryTokenStore()
-        let store = AgentSettingsStore(defaults: defaults, tokenStore: tokens)
+        let broadcastTokens = MemoryTokenStore()
+        let store = AgentSettingsStore(
+            defaults: defaults,
+            tokenStore: tokens,
+            broadcastTokenStore: broadcastTokens
+        )
         var settings = AgentSettings.initial
         settings.serverURL = "https://cloud.example.test"
         settings.connectionMode = .cloud
@@ -198,6 +268,7 @@ final class ConnectionConfigurationTests: XCTestCase {
         XCTAssertEqual(reset.connectionMode, .local)
         XCTAssertTrue(reset.schoolIdentifier.isEmpty)
         XCTAssertNil(tokens.token)
+        XCTAssertNil(broadcastTokens.token)
         XCTAssertNil(store.rootCertificate(for: "cloud.example.test"))
         XCTAssertFalse(store.isBroadcastLikelyActive(now: Date(timeIntervalSince1970: 101)))
     }

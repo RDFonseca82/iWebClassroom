@@ -7,9 +7,11 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
 import com.rdfonseca.iwebclassroom.agent.MainActivity
 import com.rdfonseca.iwebclassroom.agent.R
 import com.rdfonseca.iwebclassroom.agent.network.AgentApi
@@ -29,17 +31,38 @@ import kotlinx.coroutines.launch
 
 class AgentService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private lateinit var preferences: AgentPreferences
+    private lateinit var overlay: ClassroomOverlayController
+    private lateinit var screenCapture: ScreenCaptureController
     private var connection: ClassroomHubConnection? = null
     private var connectionJob: Job? = null
+    @Volatile private var activeViewers: List<String> = emptyList()
+    @Volatile private var publishesStudentScreen = true
+    @Volatile private var overlayWarningShown = false
 
     override fun onCreate() {
         super.onCreate()
+        preferences = AgentPreferences(this)
+        overlay = ClassroomOverlayController(this)
+        screenCapture = ScreenCaptureController(
+            context = this,
+            onFrame = { frame ->
+                connection?.publishScreenFrame(frame, activeViewers, publishesStudentScreen)
+            },
+            onStopped = {
+                activeViewers = emptyList()
+                AgentRuntime.update { it.copy(captureAuthorized = false, captureRequested = false) }
+                updateOngoingNotification("Partilha de ecrã desativada")
+            }
+        )
         createChannels()
-        startForeground(ONGOING_ID, ongoingNotification("A iniciar…"))
+        startConnectionForeground("A iniciar…")
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_RECONNECT) {
+        if (intent?.action == ACTION_AUTHORIZE_CAPTURE) {
+            authorizeCapture(intent)
+        } else if (intent?.action == ACTION_RECONNECT) {
             AgentRuntime.update { it.copy(connected = false, status = "A reconectar…") }
             updateOngoingNotification("A reconectar…")
             val previous = connectionJob
@@ -57,6 +80,8 @@ class AgentService : Service() {
     override fun onDestroy() {
         connectionJob?.cancel()
         connection?.stop()
+        screenCapture.stop(notify = false)
+        overlay.hide()
         AgentRuntime.update { it.copy(connected = false, status = "Serviço parado") }
         super.onDestroy()
     }
@@ -65,35 +90,79 @@ class AgentService : Service() {
 
     private suspend fun connectionLoop() {
         while (scope.isActive) {
-            val configuration = AgentPreferences(this).load()
-            if (configuration == null) {
+            val baseConfiguration = preferences.load()
+            if (baseConfiguration == null) {
                 AgentRuntime.reset()
                 stopSelf()
                 return
             }
 
             try {
+                val api = AgentApi()
                 AgentRuntime.update { it.copy(configured = true, status = "A validar o dispositivo…") }
-                val profile = AgentApi().profile(configuration)
-                if (configuration.connectionMode.equals("cloud", ignoreCase = true) && !profile.isApproved) {
+                var profile = api.profile(baseConfiguration)
+                if (baseConfiguration.connectionMode.equals("cloud", ignoreCase = true) && !profile.isApproved) {
                     AgentRuntime.update {
                         it.copy(
                             configured = true,
                             connected = false,
                             status = "A aguardar aprovação do administrador da escola",
-                            profile = profile
+                            profile = profile,
+                            activeLesson = null
                         )
                     }
                     updateOngoingNotification("A aguardar aprovação da escola")
                     delay(10_000)
                     continue
                 }
-                AgentRuntime.update { it.copy(profile = profile, status = "A ligar ao servidor…") }
-                connection = createConnection(configuration).also { it.start() }
-                AgentRuntime.update {
-                    it.copy(configured = true, connected = true, status = "Ligado", profile = profile)
+
+                var roomSession = preferences.loadRoomSession()
+                var activeConfiguration = roomSession?.configuration ?: baseConfiguration
+                val initialLessonLookup = runCatching { api.activeLesson(activeConfiguration) }
+                var lesson = initialLessonLookup.getOrNull() ?: roomSession?.lesson
+                if (roomSession != null && initialLessonLookup.isSuccess && initialLessonLookup.getOrNull() == null) {
+                    preferences.clearRoomSession()
+                    roomSession = null
+                    activeConfiguration = baseConfiguration
+                    lesson = runCatching { api.activeLesson(activeConfiguration) }.getOrNull()
                 }
-                updateOngoingNotification("Ligado a " + profile.classroomId)
+
+                AgentRuntime.update {
+                    it.copy(profile = profile, activeLesson = lesson, status = "A ligar ao servidor…")
+                }
+                connection = createConnection(activeConfiguration).also { it.start() }
+                AgentRuntime.update {
+                    it.copy(
+                        configured = true,
+                        connected = true,
+                        status = lesson?.let { active -> "Em aula · ${active.roomName}" } ?: "Ligado",
+                        profile = profile,
+                        activeLesson = lesson,
+                        captureAuthorized = screenCapture.isActive
+                    )
+                }
+                updateOngoingNotification(lesson?.let { "Em aula · ${it.roomName}" } ?: "Ligado a ${profile.classroomId}")
+
+                while (scope.isActive && connection?.isConnected == true) {
+                    delay(10_000)
+                    profile = runCatching { api.profile(baseConfiguration) }.getOrDefault(profile)
+                    val lessonLookup = runCatching { api.activeLesson(activeConfiguration) }
+                    val refreshedLesson = lessonLookup.getOrNull()
+                    if (roomSession != null && lessonLookup.isSuccess && refreshedLesson == null) {
+                        preferences.clearRoomSession()
+                        AgentRuntime.update { it.copy(activeLesson = null) }
+                        connection?.stop()
+                        break
+                    }
+                    if (lessonLookup.isSuccess) lesson = refreshedLesson
+                    AgentRuntime.update {
+                        it.copy(
+                            profile = profile,
+                            activeLesson = lesson,
+                            status = lesson?.let { active -> "Em aula · ${active.roomName}" } ?: "Ligado"
+                        )
+                    }
+                }
                 connection?.awaitClosed()?.let { throw it }
             } catch (exception: Exception) {
                 AgentRuntime.update {
@@ -104,7 +173,7 @@ class AgentService : Service() {
                 runCatching { connection?.stop() }
                 connection = null
             }
-            delay(5_000)
+            delay(3_000)
         }
     }
 
@@ -113,14 +182,34 @@ class AgentService : Service() {
         onCommand = ::handle,
         onScreenFrame = { frame ->
             AgentRuntime.update { it.copy(screenFrame = frame, blackout = false) }
+            if (overlay.isAuthorized) {
+                overlay.showFrame(frame)
+            } else if (!overlayWarningShown) {
+                overlayWarningShown = true
+                notifyCommand(
+                    "Espelhamento do professor",
+                    "Autorize «Mostrar sobre outras aplicações» para ver o ecrã sem sair da aplicação atual."
+                )
+            }
         },
         onScreenStopped = {
+            overlay.hide()
             AgentRuntime.update { it.copy(screenFrame = null) }
         },
         onLessonEnded = {
+            preferences.clearRoomSession()
+            activeViewers = emptyList()
+            overlay.hide()
             AgentRuntime.update {
-                it.copy(message = null, blackout = false, screenFrame = null, captureRequested = false)
+                it.copy(
+                    activeLesson = null,
+                    message = null,
+                    blackout = false,
+                    screenFrame = null,
+                    captureRequested = false
+                )
             }
+            connection?.stop()
         }
     )
 
@@ -135,23 +224,75 @@ class AgentService : Service() {
                 command.payload.asJsonObject.get("packageName")?.asString
                     ?: command.payload.asJsonObject.get("applicationId")?.asString
             )
-            CommandKind.START_BLACKOUT ->
+            CommandKind.START_BLACKOUT -> {
                 AgentRuntime.update { it.copy(blackout = true, screenFrame = null) }
-            CommandKind.STOP_BLACKOUT ->
+                if (overlay.isAuthorized) overlay.showBlackout()
+                else notifyCommand(
+                    "Atenção ao Professor",
+                    "Abra o iWebClassroom e autorize a apresentação sobre outras aplicações."
+                )
+            }
+            CommandKind.STOP_BLACKOUT -> {
+                overlay.hide()
                 AgentRuntime.update { it.copy(blackout = false) }
+            }
             CommandKind.START_SCREEN_SHARE, CommandKind.START_STUDENT_VIEW -> {
+                activeViewers = command.payload.asJsonObject.getAsJsonArray("viewerAgentIds")
+                    ?.mapNotNull { runCatching { it.asString }.getOrNull() }
+                    ?: emptyList()
+                publishesStudentScreen = command.kind == CommandKind.START_STUDENT_VIEW
                 AgentRuntime.update {
                     it.copy(
                         captureRequested = true,
-                        message = "O professor pediu a partilha do ecrã. Abra a aplicação para autorizar."
+                        message = if (screenCapture.isActive) null else
+                            "O professor pediu a partilha do ecrã. Autorize-a no iWebClassroom."
                     )
                 }
-                notifyCommand("Autorização necessária", "Abra o iWebClassroom para autorizar a partilha do ecrã.")
+                if (!screenCapture.isActive) {
+                    notifyCommand("Autorização necessária", "Abra o iWebClassroom para autorizar a partilha do ecrã.")
+                }
             }
-            CommandKind.STOP_SCREEN_SHARE, CommandKind.STOP_STUDENT_VIEW ->
+            CommandKind.STOP_SCREEN_SHARE, CommandKind.STOP_STUDENT_VIEW -> {
+                connection?.publishScreenStopped(activeViewers)
+                activeViewers = emptyList()
                 AgentRuntime.update { it.copy(captureRequested = false) }
-            CommandKind.STOP_MEDIA ->
+            }
+            CommandKind.STOP_MEDIA -> {
+                overlay.hide()
                 AgentRuntime.update { it.copy(screenFrame = null) }
+            }
+        }
+    }
+
+    private fun authorizeCapture(intent: Intent) {
+        val resultCode = intent.getIntExtra(EXTRA_CAPTURE_RESULT_CODE, 0)
+        val resultData = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            intent.getParcelableExtra(EXTRA_CAPTURE_DATA, Intent::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            intent.getParcelableExtra(EXTRA_CAPTURE_DATA)
+        } ?: return
+        runCatching {
+            val types = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+                } else 0
+            ServiceCompat.startForeground(
+                this,
+                ONGOING_ID,
+                ongoingNotification("Partilha de ecrã autorizada"),
+                types
+            )
+            screenCapture.start(resultCode, resultData)
+            AgentRuntime.update { it.copy(captureAuthorized = true, message = null) }
+        }.onFailure { error ->
+            AgentRuntime.update {
+                it.copy(
+                    captureAuthorized = false,
+                    message = "Não foi possível iniciar a partilha: ${error.message}"
+                )
+            }
+            startConnectionForeground("Ligado à sala")
         }
     }
 
@@ -172,6 +313,13 @@ class AgentService : Service() {
         manager.createNotificationChannel(
             NotificationChannel(COMMAND_CHANNEL, "Comandos do professor", NotificationManager.IMPORTANCE_HIGH)
         )
+    }
+
+    private fun startConnectionForeground(text: String) {
+        val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+        } else 0
+        ServiceCompat.startForeground(this, ONGOING_ID, ongoingNotification(text), type)
     }
 
     private fun ongoingNotification(text: String): Notification {
@@ -218,6 +366,9 @@ class AgentService : Service() {
         private const val ONGOING_ID = 1001
         private const val COMMAND_ID = 1002
         private const val ACTION_RECONNECT = "com.rdfonseca.iwebclassroom.agent.RECONNECT"
+        private const val ACTION_AUTHORIZE_CAPTURE = "com.rdfonseca.iwebclassroom.agent.AUTHORIZE_CAPTURE"
+        private const val EXTRA_CAPTURE_RESULT_CODE = "capture-result-code"
+        private const val EXTRA_CAPTURE_DATA = "capture-result-data"
 
         fun start(context: Context) {
             launch(context, Intent(context, AgentService::class.java))
@@ -225,6 +376,16 @@ class AgentService : Service() {
 
         fun reconnect(context: Context) {
             launch(context, Intent(context, AgentService::class.java).setAction(ACTION_RECONNECT))
+        }
+
+        fun authorizeScreenCapture(context: Context, resultCode: Int, data: Intent) {
+            launch(
+                context,
+                Intent(context, AgentService::class.java)
+                    .setAction(ACTION_AUTHORIZE_CAPTURE)
+                    .putExtra(EXTRA_CAPTURE_RESULT_CODE, resultCode)
+                    .putExtra(EXTRA_CAPTURE_DATA, data)
+            )
         }
 
         private fun launch(context: Context, intent: Intent) {

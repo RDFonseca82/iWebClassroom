@@ -9,7 +9,11 @@ protocol AgentTokenStoring: Sendable {
 
 final class KeychainAgentTokenStore: AgentTokenStoring, @unchecked Sendable {
     private let service = "app.iwebclassroom.agent.credentials"
-    private let account = "agent-token"
+    private let account: String
+
+    init(account: String = "agent-token") {
+        self.account = account
+    }
 
     func loadToken() -> String? {
         var query = baseQuery
@@ -60,14 +64,24 @@ final class AgentSettingsStore: @unchecked Sendable {
     static let appGroup = "group.app.iwebclassroom.agent"
     private let defaults: UserDefaults
     private let tokenStore: AgentTokenStoring
+    private let broadcastTokenStore: AgentTokenStoring
     private let settingsKey = "agent.settings.v1"
+    private let broadcastSettingsKey = "agent.broadcast-settings.v1"
+    private let broadcastRevisionKey = "broadcast.session-revision"
     private let rootCertificateKey = "agent.root-certificate.v1"
     private let broadcastActiveKey = "broadcast.active"
     private let broadcastHeartbeatKey = "broadcast.heartbeat"
+    private let pendingBlackoutKey = "broadcast.pending-blackout"
+    private let receivedFrameKey = "broadcast.received-screen-frame"
 
-    init(defaults: UserDefaults? = nil, tokenStore: AgentTokenStoring = KeychainAgentTokenStore()) {
+    init(
+        defaults: UserDefaults? = nil,
+        tokenStore: AgentTokenStoring = KeychainAgentTokenStore(),
+        broadcastTokenStore: AgentTokenStoring = KeychainAgentTokenStore(account: "broadcast-agent-token")
+    ) {
         self.defaults = defaults ?? UserDefaults(suiteName: Self.appGroup) ?? .standard
         self.tokenStore = tokenStore
+        self.broadcastTokenStore = broadcastTokenStore
     }
 
     func load() -> AgentSettings {
@@ -108,18 +122,87 @@ final class AgentSettingsStore: @unchecked Sendable {
         rootCertificates()[host.lowercased()]
     }
 
-    func prepareBroadcast(viewers: [UUID], publishesStudentScreen: Bool) {
+    func prepareBroadcast(
+        viewers: [UUID],
+        publishesStudentScreen: Bool,
+        settings: AgentSettings? = nil
+    ) {
+        if let settings { updateBroadcastSession(settings) }
         defaults.set(viewers.map(\.uuidString), forKey: "broadcast.viewerAgentIds")
         defaults.set(publishesStudentScreen, forKey: "broadcast.studentScreen")
         defaults.synchronize()
     }
 
     func broadcastConfiguration() -> (AgentSettings, [UUID], Bool)? {
-        let settings = load()
+        let settings = broadcastSessionSettings() ?? load()
         guard settings.agentId != nil, !settings.agentToken.isEmpty else { return nil }
         let viewers = defaults.stringArray(forKey: "broadcast.viewerAgentIds")?
             .compactMap(UUID.init(uuidString:)) ?? []
         return (settings, viewers, defaults.bool(forKey: "broadcast.studentScreen"))
+    }
+
+    func updateBroadcastSession(_ settings: AgentSettings) {
+        guard settings.agentId != nil, !settings.agentToken.isEmpty else { return }
+        var publicSettings = settings
+        publicSettings.agentToken = ""
+        guard let data = try? JSONEncoder().encode(publicSettings) else { return }
+        let unchanged = defaults.data(forKey: broadcastSettingsKey) == data &&
+            broadcastTokenStore.loadToken() == settings.agentToken
+        guard !unchanged else { return }
+        broadcastTokenStore.saveToken(settings.agentToken)
+        defaults.set(data, forKey: broadcastSettingsKey)
+        defaults.set(defaults.integer(forKey: broadcastRevisionKey) + 1, forKey: broadcastRevisionKey)
+        defaults.synchronize()
+    }
+
+    func broadcastSessionSettings() -> AgentSettings? {
+        guard let data = defaults.data(forKey: broadcastSettingsKey),
+              var settings = try? JSONDecoder().decode(AgentSettings.self, from: data),
+              let token = broadcastTokenStore.loadToken(), !token.isEmpty else { return nil }
+        settings.agentToken = token
+        return settings
+    }
+
+    func broadcastSessionRevision() -> Int {
+        defaults.integer(forKey: broadcastRevisionKey)
+    }
+
+    func clearBroadcastSession() {
+        broadcastTokenStore.deleteToken()
+        defaults.removeObject(forKey: broadcastSettingsKey)
+        defaults.set(defaults.integer(forKey: broadcastRevisionKey) + 1, forKey: broadcastRevisionKey)
+        defaults.synchronize()
+    }
+
+    func setPendingBlackout(_ enabled: Bool) {
+        defaults.set(enabled, forKey: pendingBlackoutKey)
+        if enabled { defaults.removeObject(forKey: receivedFrameKey) }
+        defaults.synchronize()
+    }
+
+    func pendingBlackout() -> Bool? {
+        guard defaults.object(forKey: pendingBlackoutKey) != nil else { return nil }
+        return defaults.bool(forKey: pendingBlackoutKey)
+    }
+
+    func saveReceivedScreenFrame(_ data: Data?) {
+        if let data {
+            defaults.set(data, forKey: receivedFrameKey)
+            defaults.set(false, forKey: pendingBlackoutKey)
+        } else {
+            defaults.removeObject(forKey: receivedFrameKey)
+        }
+        defaults.synchronize()
+    }
+
+    func receivedScreenFrame() -> Data? {
+        defaults.data(forKey: receivedFrameKey)
+    }
+
+    func clearBackgroundPresentation() {
+        defaults.removeObject(forKey: pendingBlackoutKey)
+        defaults.removeObject(forKey: receivedFrameKey)
+        defaults.synchronize()
     }
 
     func markBroadcastActive(_ active: Bool, now: Date = Date()) {
@@ -141,12 +224,17 @@ final class AgentSettingsStore: @unchecked Sendable {
     @discardableResult
     func clearRegistration(preserving current: AgentSettings) -> AgentSettings {
         tokenStore.deleteToken()
+        broadcastTokenStore.deleteToken()
         defaults.removeObject(forKey: settingsKey)
+        defaults.removeObject(forKey: broadcastSettingsKey)
+        defaults.removeObject(forKey: broadcastRevisionKey)
         defaults.removeObject(forKey: rootCertificateKey)
         defaults.removeObject(forKey: "broadcast.viewerAgentIds")
         defaults.removeObject(forKey: "broadcast.studentScreen")
         defaults.removeObject(forKey: broadcastActiveKey)
         defaults.removeObject(forKey: broadcastHeartbeatKey)
+        defaults.removeObject(forKey: pendingBlackoutKey)
+        defaults.removeObject(forKey: receivedFrameKey)
 
         var reset = AgentSettings.initial
         reset.machineId = current.machineId

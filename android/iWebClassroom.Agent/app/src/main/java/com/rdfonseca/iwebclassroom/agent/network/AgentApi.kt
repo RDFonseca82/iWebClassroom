@@ -5,6 +5,11 @@ import com.rdfonseca.iwebclassroom.agent.storage.AgentConfiguration
 import com.rdfonseca.iwebclassroom.agent.protocol.AgentProfile
 import com.rdfonseca.iwebclassroom.agent.protocol.EnrollmentRequest
 import com.rdfonseca.iwebclassroom.agent.protocol.EnrollmentResponse
+import com.rdfonseca.iwebclassroom.agent.protocol.LessonSessionSummary
+import com.rdfonseca.iwebclassroom.agent.protocol.ResolveRoomRequest
+import com.rdfonseca.iwebclassroom.agent.protocol.ResolveRoomResponse
+import com.rdfonseca.iwebclassroom.agent.protocol.RoamingJoinRequest
+import com.rdfonseca.iwebclassroom.agent.protocol.RoamingJoinResponse
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -44,6 +49,52 @@ class AgentApi {
             val body = response.body?.string().orEmpty()
             if (!response.isSuccessful) throw IllegalStateException(readError(body, response.code))
             gson.fromJson(body, AgentProfile::class.java)
+        }
+    }
+
+    suspend fun activeLesson(configuration: AgentConfiguration): LessonSessionSummary? =
+        withContext(Dispatchers.IO) {
+            val request = authenticated(configuration, "/api/v1/agent/lesson").get().build()
+            client(configuration.certificate).newCall(request).execute().use { response ->
+                if (response.code == 204 || response.code == 404) return@withContext null
+                val body = response.body?.string().orEmpty()
+                if (!response.isSuccessful) throw IllegalStateException(readError(body, response.code))
+                gson.fromJson(body, LessonSessionSummary::class.java)
+            }
+        }
+
+    suspend fun resolveRoom(
+        configuration: AgentConfiguration,
+        code: String,
+        studentName: String
+    ): ResolveRoomResponse = withContext(Dispatchers.IO) {
+        val request = authenticated(configuration, "/api/v1/rooms/resolve")
+            .post(gson.toJson(ResolveRoomRequest(code, studentName)).toRequestBody(JSON))
+            .build()
+        client(configuration.certificate).newCall(request).execute().use { response ->
+            val body = response.body?.string().orEmpty()
+            if (!response.isSuccessful) throw IllegalStateException(readError(body, response.code))
+            gson.fromJson(body, ResolveRoomResponse::class.java)
+        }
+    }
+
+    suspend fun roam(
+        destination: String,
+        handoffToken: String,
+        cloudMode: Boolean,
+        certificate: ByteArray?
+    ): Pair<String, RoamingJoinResponse> = withContext(Dispatchers.IO) {
+        val serverUrl = normalizeServerUrl(destination, cloudMode)
+        val request = Request.Builder()
+            .url("$serverUrl/api/v1/rooms/roam")
+            .post(gson.toJson(RoamingJoinRequest(handoffToken)).toRequestBody(JSON))
+            .header("X-Room-Handoff", handoffToken)
+            .header("Accept-Language", "pt-PT")
+            .build()
+        client(certificate).newCall(request).execute().use { response ->
+            val body = response.body?.string().orEmpty()
+            if (!response.isSuccessful) throw IllegalStateException(readError(body, response.code))
+            serverUrl to gson.fromJson(body, RoamingJoinResponse::class.java)
         }
     }
 
