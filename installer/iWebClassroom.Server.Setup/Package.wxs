@@ -185,6 +185,12 @@
       </Directory>
     </StandardDirectory>
 
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="ServerProgramsFolder" Name="iWebClassroom" />
+    </StandardDirectory>
+
+    <StandardDirectory Id="DesktopFolder" />
+
     <StandardDirectory Id="CommonAppDataFolder">
       <Directory Id="ServerDataCompanyFolder" Name="iWebClassroom">
         <Directory Id="SERVERDATADIR" Name="Server" />
@@ -195,16 +201,38 @@
       <Files Include="$(var.PublishDir)\**\*" Directory="INSTALLFOLDER">
         <Exclude Files="$(var.PublishDir)\**\*.pdb" />
         <Exclude Files="$(var.PublishDir)\iWebClassroom.Server.exe" />
+        <Exclude Files="$(var.PublishDir)\iWebClassroom.Server.Tray.exe" />
       </Files>
       <ComponentRef Id="ServerService" />
       <ComponentRef Id="ServerDataDirectory" />
       <ComponentRef Id="ServerMachineSettings" />
       <ComponentRef Id="ServerInstallerConfiguration" />
       <ComponentRef Id="ServerTrayStartup" />
+      <ComponentRef Id="ServerTrayShortcutComponent" />
     </Feature>
   </Package>
 
   <Fragment>
+    <Component Id="ServerTrayShortcutComponent" Directory="INSTALLFOLDER" Bitness="always64">
+      <File Id="ServerTrayShortcutExecutable"
+            Source="$(var.PublishDir)\iWebClassroom.Server.Tray.exe"
+            KeyPath="yes">
+        <Shortcut Id="ServerStartMenuShortcut"
+                  Directory="ServerProgramsFolder"
+                  Name="iWebClassroom Server"
+                  Description="Abrir a administração local do iWebClassroom"
+                  Icon="ServerAppIcon.ico"
+                  Advertise="no" />
+        <Shortcut Id="ServerDesktopShortcut"
+                  Directory="DesktopFolder"
+                  Name="iWebClassroom Server"
+                  Description="Abrir a administração local do iWebClassroom"
+                  Icon="ServerAppIcon.ico"
+                  Advertise="no" />
+      </File>
+      <RemoveFolder Id="RemoveServerProgramsFolder" Directory="ServerProgramsFolder" On="uninstall" />
+    </Component>
+
     <Component Id="ServerTrayStartup" Directory="INSTALLFOLDER" Bitness="always64">
       <RegistryValue Root="HKLM"
                      Key="SOFTWARE\Microsoft\Windows\CurrentVersion\Run"
