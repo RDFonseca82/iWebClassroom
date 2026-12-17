@@ -82,7 +82,10 @@ configuration and no password is retained.
 - The macOS coordinator starts with the application, remains alive behind a menu bar item when its
   window closes and uses the App Store-compatible `SMAppService.mainApp` login item API.
 - iPadOS uses ReplayKit. The teacher can request capture, but the person using the iPad must start
-  the system broadcast explicitly.
+  the system broadcast explicitly. The dashboard first prepares the classroom credentials and then
+  exposes the real `RPSystemBroadcastPickerView` as a high-contrast blue record button. Tapping that
+  button opens the protected iPadOS **Start Broadcast** confirmation; explanatory text alone is not
+  an authorization control.
 - iPadOS does not permit a normal classroom WebSocket to run indefinitely after the app is
   suspended. The dashboard therefore offers a visible **Modo aula** action at the start of each
   lesson. After the required system confirmation, the ReplayKit extension owns an authenticated

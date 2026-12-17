@@ -266,18 +266,12 @@ struct RootView: View {
             #if os(iOS)
             if coordinator.broadcastAuthorizationRequested {
                 Divider()
-                HStack(spacing: 14) {
-                    BroadcastPicker()
-                        .frame(width: 52, height: 52)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("Autorizar partilha de ecrã")
-                            .font(.headline)
-                        Text("Confirme «Iniciar transmissão» no seletor do iPadOS.")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    Button("Cancelar") { Task { await coordinator.stopSharing() } }
+                Label {
+                    Text("Desça até «Funcionamento noutras aplicações» e toque no botão azul de transmissão.")
+                        .font(.callout.weight(.semibold))
+                } icon: {
+                    Image(systemName: "arrow.down.circle.fill")
+                        .foregroundStyle(BrandPalette.blue)
                 }
             }
             #endif
@@ -423,24 +417,27 @@ struct RootView: View {
             .foregroundStyle(.secondary)
 
             if !coordinator.isReplayKitBroadcasting {
-                Button("Preparar modo aula") {
-                    coordinator.prepareClassroomMode()
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(BrandPalette.blue)
-
-                if coordinator.broadcastAuthorizationRequested {
+                if !coordinator.broadcastAuthorizationRequested {
+                    Button("Preparar modo aula") {
+                        coordinator.prepareClassroomMode()
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(BrandPalette.blue)
+                } else {
                     HStack(spacing: 14) {
                         BroadcastPicker()
-                            .frame(width: 52, height: 52)
+                            .frame(width: 64, height: 56)
                         VStack(alignment: .leading, spacing: 3) {
-                            Text("Toque no botão e escolha «Iniciar transmissão»")
+                            Text("Toque no botão azul")
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(BrandPalette.navy)
-                            Text("É necessária uma confirmação do iPadOS por aula. Depois pode usar qualquer aplicação.")
+                            Text("Depois escolha «Iniciar transmissão». É necessária uma confirmação do iPadOS por aula.")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
+                        Spacer()
+                        Button("Cancelar") { Task { await coordinator.stopSharing() } }
+                            .font(.caption)
                     }
                 }
             }
@@ -500,10 +497,10 @@ struct RootView: View {
 
                 #if os(iOS)
                 if coordinator.broadcastAuthorizationRequested {
-                    Text("Confirme a transmissão")
+                    Text("Toque no botão azul e confirme «Iniciar transmissão»")
                         .font(.caption)
                         .foregroundStyle(.white.opacity(0.75))
-                    BroadcastPicker().frame(width: 52, height: 52)
+                    BroadcastPicker().frame(width: 64, height: 56)
                 }
                 #endif
 

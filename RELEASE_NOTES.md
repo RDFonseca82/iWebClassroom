@@ -40,6 +40,9 @@
 
 ## Correções técnicas
 
+- O botão ReplayKit do iPadOS deixa de ficar invisível sobre o fundo claro: o controlo oficial do
+  sistema surge agora como um botão azul de gravação, com instrução explícita para confirmar
+  **Iniciar transmissão**, e desaparece quando o heartbeat da extensão confirma o modo aula ativo.
 - As credenciais temporárias de roaming Apple ficam num item Keychain separado, partilhado apenas com a extensão ReplayKit; uma revisão de sessão força a extensão a trocar de servidor sem expor o token nas preferências App Group.
 - O agente Android implementa o contrato existente `/api/v1/rooms/resolve` e `/api/v1/rooms/roam`, guarda a sessão temporária cifrada e regressa ao registo permanente quando a aula termina.
 - A extensão ReplayKit recebe diretamente `ReceiveCommand`, `LessonEnded` e `DocumentsChanged`, mantém presença sem enviar imagens quando não existem visualizadores e atualiza os destinatários quando o professor inicia ou termina a observação.
