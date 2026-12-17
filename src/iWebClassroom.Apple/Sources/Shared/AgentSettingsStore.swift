@@ -143,12 +143,10 @@ final class AgentSettingsStore: @unchecked Sendable {
 
     func updateBroadcastSession(_ settings: AgentSettings) {
         guard settings.agentId != nil, !settings.agentToken.isEmpty else { return }
+        guard broadcastSessionSettings() != settings else { return }
         var publicSettings = settings
         publicSettings.agentToken = ""
         guard let data = try? JSONEncoder().encode(publicSettings) else { return }
-        let unchanged = defaults.data(forKey: broadcastSettingsKey) == data &&
-            broadcastTokenStore.loadToken() == settings.agentToken
-        guard !unchanged else { return }
         broadcastTokenStore.saveToken(settings.agentToken)
         defaults.set(data, forKey: broadcastSettingsKey)
         defaults.set(defaults.integer(forKey: broadcastRevisionKey) + 1, forKey: broadcastRevisionKey)
