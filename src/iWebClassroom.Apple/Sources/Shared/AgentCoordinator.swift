@@ -191,6 +191,10 @@ final class AgentCoordinator: ObservableObject {
 
     func applicationBecameActive() {
         isReplayKitBroadcasting = settingsStore.isBroadcastLikelyActive()
+        if isReplayKitBroadcasting {
+            broadcastAuthorizationRequested = false
+            activity = "Modo aula ativo. Pode utilizar outras aplicações."
+        }
         if let pendingBlackout = settingsStore.pendingBlackout() {
             blackout = pendingBlackout
         }
@@ -382,6 +386,10 @@ final class AgentCoordinator: ObservableObject {
     private func maintainConnection() async {
         guard settings.isRegistered else { return }
         isReplayKitBroadcasting = settingsStore.isBroadcastLikelyActive()
+        if isReplayKitBroadcasting {
+            broadcastAuthorizationRequested = false
+            activity = "Modo aula ativo. Pode utilizar outras aplicações."
+        }
         if !isConnected {
             await connectExisting()
         } else {
