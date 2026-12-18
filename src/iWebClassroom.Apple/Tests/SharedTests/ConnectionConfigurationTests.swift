@@ -155,6 +155,28 @@ final class ConnectionConfigurationTests: XCTestCase {
         XCTAssertNil(store.receivedScreenFrame())
     }
 
+    func testReplayKitExplainsMissingSharedKeychainCredential() throws {
+        let suite = "iWebClassroom-tests-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let broadcastTokens = MemoryTokenStore()
+        let store = AgentSettingsStore(
+            defaults: defaults,
+            tokenStore: MemoryTokenStore(),
+            broadcastTokenStore: broadcastTokens
+        )
+        var settings = AgentSettings.initial
+        settings.serverURL = "https://cloud.example.test"
+        settings.agentId = UUID()
+        settings.agentToken = "shared-token"
+        store.prepareBroadcast(viewers: [], publishesStudentScreen: false, settings: settings)
+
+        broadcastTokens.deleteToken()
+
+        XCTAssertNil(store.broadcastConfiguration())
+        XCTAssertTrue(store.broadcastConfigurationFailureMessage().contains("credencial protegida"))
+    }
+
     func testLessonSummaryDecodesExistingServerContract() throws {
         let lessonId = UUID()
         let teacherAgentId = UUID()

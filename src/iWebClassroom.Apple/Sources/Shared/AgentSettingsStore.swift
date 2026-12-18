@@ -141,6 +141,23 @@ final class AgentSettingsStore: @unchecked Sendable {
         return (settings, viewers, defaults.bool(forKey: "broadcast.studentScreen"))
     }
 
+    func broadcastConfigurationFailureMessage() -> String {
+        guard let data = defaults.data(forKey: broadcastSettingsKey),
+              let settings = try? JSONDecoder().decode(AgentSettings.self, from: data) else {
+            return "A configuração do modo aula não chegou à extensão. Regresse à aplicação e toque novamente em Preparar modo aula."
+        }
+        guard settings.agentId != nil else {
+            return "O dispositivo ainda não tem uma identidade de agente válida para o modo aula."
+        }
+        guard let token = broadcastTokenStore.loadToken(), !token.isEmpty else {
+            return "A credencial protegida do modo aula não está disponível na extensão. Atualize a aplicação e prepare novamente o modo aula."
+        }
+        guard URL(string: settings.serverURL) != nil else {
+            return "O endereço do servidor do modo aula deixou de ser válido."
+        }
+        return "A extensão não conseguiu preparar a ligação ao servidor."
+    }
+
     func updateBroadcastSession(_ settings: AgentSettings) {
         guard settings.agentId != nil, !settings.agentToken.isEmpty else { return }
         guard broadcastSessionSettings() != settings else { return }

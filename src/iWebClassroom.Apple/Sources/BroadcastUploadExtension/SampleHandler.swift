@@ -21,7 +21,9 @@ final class SampleHandler: RPBroadcastSampleHandler, @unchecked Sendable {
     override func broadcastStarted(withSetupInfo setupInfo: [String: NSObject]?) {
         guard let configuration = settingsStore.broadcastConfiguration(),
               URL(string: configuration.0.serverURL) != nil else {
-            finishBroadcastWithError(broadcastError("A aplicação ainda não está ligada ao servidor."))
+            finishBroadcastWithError(
+                broadcastError(settingsStore.broadcastConfigurationFailureMessage())
+            )
             return
         }
         viewers = configuration.1
