@@ -50,7 +50,7 @@ public sealed class ClassroomHub(
         await registry.AttachConnectionAsync(agentId, Context.ConnectionId, Context.ConnectionAborted);
         if (maintenance.IsUpdateDrain)
         {
-            await registry.DetachConnectionAsync(Context.ConnectionId, CancellationToken.None);
+            _ = await registry.DetachConnectionAsync(Context.ConnectionId, CancellationToken.None);
             Context.Abort();
             return;
         }
@@ -98,11 +98,16 @@ public sealed class ClassroomHub(
     public override async Task OnDisconnectedAsync(Exception? exception)
     {
         LastFrameTicks.TryRemove(Context.ConnectionId, out _);
-        if (registry.TryGetByConnection(Context.ConnectionId, out var disconnected) && disconnected is not null)
+        var disconnectedAgentId = await registry.DetachConnectionAsync(
+            Context.ConnectionId,
+            CancellationToken.None);
+        if (disconnectedAgentId is { } agentId)
         {
-            studentScreens.Remove(disconnected.AgentId);
+            // Apple agents use one SignalR connection in the foreground app and another in
+            // the ReplayKit upload extension. Closing the foreground connection must not
+            // revoke the active viewing lease while the extension is still broadcasting.
+            studentScreens.Remove(agentId);
         }
-        await registry.DetachConnectionAsync(Context.ConnectionId, CancellationToken.None);
         await base.OnDisconnectedAsync(exception);
     }
 
