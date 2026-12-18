@@ -40,6 +40,9 @@
 
 ## Correções técnicas
 
+- Na primeira execução após a atualização, as credenciais Apple dos builds anteriores são migradas
+  automaticamente do Keychain privado da app para o grupo partilhado com a extensão ReplayKit,
+  preservando o registo e a aprovação existentes do iPad.
 - A pipeline Apple passa a substituir `KeychainAccessGroup` pelo Team ID real no `Info.plist` da
   app iPadOS e da extensão ReplayKit antes da assinatura. Assim, ambas leem a mesma credencial
   protegida e a transmissão deixa de terminar com a indicação incorreta de servidor desligado.

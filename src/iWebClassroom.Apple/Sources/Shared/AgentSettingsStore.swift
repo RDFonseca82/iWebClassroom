@@ -16,7 +16,28 @@ final class KeychainAgentTokenStore: AgentTokenStoring, @unchecked Sendable {
     }
 
     func loadToken() -> String? {
-        var query = baseQuery
+        let query = baseQuery
+        if let token = readToken(using: query) {
+            return token
+        }
+
+        // Builds produced before the runtime KeychainAccessGroup was resolved stored credentials
+        // in the main application's default access group. On the first launch of an updated build,
+        // copy that legacy item into the explicit shared group so the ReplayKit extension can read
+        // it without forcing the school to register and approve the same iPad again.
+        guard query[kSecAttrAccessGroup as String] != nil else { return nil }
+        var legacyQuery = query
+        legacyQuery.removeValue(forKey: kSecAttrAccessGroup as String)
+        guard let legacyToken = readToken(using: legacyQuery) else { return nil }
+        saveToken(legacyToken)
+        if readToken(using: query) == legacyToken {
+            SecItemDelete(legacyQuery as CFDictionary)
+        }
+        return legacyToken
+    }
+
+    private func readToken(using base: [String: Any]) -> String? {
+        var query = base
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
         var value: CFTypeRef?
@@ -43,7 +64,13 @@ final class KeychainAgentTokenStore: AgentTokenStoring, @unchecked Sendable {
     }
 
     func deleteToken() {
-        SecItemDelete(baseQuery as CFDictionary)
+        let query = baseQuery
+        SecItemDelete(query as CFDictionary)
+        if query[kSecAttrAccessGroup as String] != nil {
+            var legacyQuery = query
+            legacyQuery.removeValue(forKey: kSecAttrAccessGroup as String)
+            SecItemDelete(legacyQuery as CFDictionary)
+        }
     }
 
     private var baseQuery: [String: Any] {
