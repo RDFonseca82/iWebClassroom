@@ -556,6 +556,14 @@ final class AgentCoordinator: ObservableObject {
             publishesStudentScreen: publishesStudentScreen,
             settings: activeConnectionSettings ?? settings
         )
+        if settingsStore.isBroadcastLikelyActive() {
+            isReplayKitBroadcasting = true
+            broadcastAuthorizationRequested = false
+            activity = publishesStudentScreen
+                ? "Ecrã do aluno partilhado"
+                : "Modo aula ativo. Pode utilizar outras aplicações."
+            return
+        }
         broadcastAuthorizationRequested = true
         alert = AgentAlert(
             title: "Autorizar partilha",
@@ -581,6 +589,12 @@ final class AgentCoordinator: ObservableObject {
 
     func prepareClassroomMode() {
         #if os(iOS)
+        if settingsStore.isBroadcastLikelyActive() {
+            isReplayKitBroadcasting = true
+            broadcastAuthorizationRequested = false
+            activity = "Modo aula ativo. Pode utilizar outras aplicações."
+            return
+        }
         settingsStore.prepareBroadcast(
             viewers: [],
             publishesStudentScreen: false,

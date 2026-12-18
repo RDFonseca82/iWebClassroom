@@ -1,5 +1,6 @@
 ## Novidades
 
+- No iPadOS, a saída da aplicação deixa de revogar o espelhamento enquanto a extensão ReplayKit mantém a segunda ligação do dispositivo; o pedido de autorização também deixa de reaparecer quando a transmissão já está ativa.
 - Android e iPadOS passam a manter a identidade da aula temporária em salas partilhadas, incluindo durante reconexões e quando o aluno muda para outra aplicação; o Android apresenta agora o formulário de nome e código quando o portal atribui o dispositivo a uma zona partilhada.
 - No Android, o serviço em primeiro plano aplica bloqueio e espelhamento através de uma sobreposição autorizada e mantém a captura depois da confirmação do sistema. O ecrã bloqueado apresenta o logótipo iWebClassroom e **Atenção ao Professor**.
 - No iPadOS, a extensão ReplayKit recebe comandos e o ecrã do professor enquanto outra aplicação está ativa, guarda a apresentação e notifica o aluno; ao regressar ao iWebClassroom, o estado aparece imediatamente. O bloqueio sobre outras aplicações continua reservado pelo iPadOS a dispositivos supervisionados/MDM.
@@ -40,6 +41,9 @@
 
 ## Correções técnicas
 
+- Na primeira execução após a atualização, as credenciais Apple dos builds anteriores são migradas
+  automaticamente do Keychain privado da app para o grupo partilhado com a extensão ReplayKit,
+  preservando o registo e a aprovação existentes do iPad.
 - A pipeline Apple passa a substituir `KeychainAccessGroup` pelo Team ID real no `Info.plist` da
   app iPadOS e da extensão ReplayKit antes da assinatura. Assim, ambas leem a mesma credencial
   protegida e a transmissão deixa de terminar com a indicação incorreta de servidor desligado.

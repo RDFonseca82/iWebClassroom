@@ -132,16 +132,17 @@ public sealed class AgentRegistry(
         await PersistAsync(cancellationToken);
     }
 
-    public async Task DetachConnectionAsync(string connectionId, CancellationToken cancellationToken)
+    public async Task<Guid?> DetachConnectionAsync(string connectionId, CancellationToken cancellationToken)
     {
         if (!_connections.TryRemove(connectionId, out var agentId) || !_agents.TryGetValue(agentId, out var agent))
         {
-            return;
+            return null;
         }
 
         var stillOnline = _connections.Values.Any(value => value == agentId);
         _agents[agentId] = agent with { IsOnline = stillOnline, LastSeenUtc = DateTimeOffset.UtcNow };
         await PersistAsync(cancellationToken);
+        return stillOnline ? null : agentId;
     }
 
     public bool TryGetByConnection(string connectionId, out AgentSummary? agent)
