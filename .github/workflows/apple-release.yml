@@ -120,10 +120,18 @@ jobs:
           ipad_extension="$ipad_app/PlugIns/iWebClassroom Broadcast.appex"
           app_entitlements="$RUNNER_TEMP/iWebClassroom-iPadOS.entitlements"
           extension_entitlements="$RUNNER_TEMP/iWebClassroom-Broadcast.entitlements"
+          keychain_group="$APPLE_TEAM_ID.app.iwebclassroom.shared"
           cp src/iWebClassroom.Apple/Sources/iPadOS/iWebClassroom-iPadOS.entitlements "$app_entitlements"
           cp src/iWebClassroom.Apple/Sources/BroadcastUploadExtension/iWebClassroom-Broadcast.entitlements "$extension_entitlements"
-          /usr/libexec/PlistBuddy -c "Set :keychain-access-groups:0 $APPLE_TEAM_ID.app.iwebclassroom.shared" "$app_entitlements"
-          /usr/libexec/PlistBuddy -c "Set :keychain-access-groups:0 $APPLE_TEAM_ID.app.iwebclassroom.shared" "$extension_entitlements"
+          /usr/libexec/PlistBuddy -c "Set :keychain-access-groups:0 $keychain_group" "$app_entitlements"
+          /usr/libexec/PlistBuddy -c "Set :keychain-access-groups:0 $keychain_group" "$extension_entitlements"
+          # AppIdentifierPrefix is not expanded in Info.plist when the archive is initially built
+          # without signing. Both processes read this runtime key to address the shared Keychain,
+          # so replace it with the same concrete access group before export re-signs the archive.
+          /usr/libexec/PlistBuddy -c "Set :KeychainAccessGroup $keychain_group" "$ipad_app/Info.plist"
+          /usr/libexec/PlistBuddy -c "Set :KeychainAccessGroup $keychain_group" "$ipad_extension/Info.plist"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :KeychainAccessGroup' "$ipad_app/Info.plist")" = "$keychain_group"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :KeychainAccessGroup' "$ipad_extension/Info.plist")" = "$keychain_group"
           codesign --force --sign - --entitlements "$extension_entitlements" "$ipad_extension"
           codesign --force --sign - --entitlements "$app_entitlements" "$ipad_app"
           codesign --verify --strict "$ipad_extension"

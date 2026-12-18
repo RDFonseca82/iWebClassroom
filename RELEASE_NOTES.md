@@ -40,6 +40,9 @@
 
 ## Correções técnicas
 
+- A pipeline Apple passa a substituir `KeychainAccessGroup` pelo Team ID real no `Info.plist` da
+  app iPadOS e da extensão ReplayKit antes da assinatura. Assim, ambas leem a mesma credencial
+  protegida e a transmissão deixa de terminar com a indicação incorreta de servidor desligado.
 - O botão ReplayKit do iPadOS deixa de ficar invisível sobre o fundo claro: o controlo oficial do
   sistema surge agora como um botão azul de gravação, com instrução explícita para confirmar
   **Iniciar transmissão**, e desaparece quando o heartbeat da extensão confirma o modo aula ativo.
