@@ -263,8 +263,25 @@ try {
     $finalOverview = Invoke-RestMethod -Uri "$baseUrl/api/v1/teacher/overview" -Headers $teacherHeaders
 
     $teacherSessionHeaders = $headers
+    $embedded = Invoke-RestMethod -Method Post -Uri "$baseUrl/api/v1/teacher/embedded-session" -Headers $teacherAgentHeaders
+    $embeddedHeaders = @{ 'X-Teacher-Session' = $embedded.sessionToken }
+    $scoped = Invoke-RestMethod -Uri "$baseUrl/api/v1/teacher/overview" -Headers $embeddedHeaders
+    if ($teacher.agentId -notin $scoped.agents.agentId -or $student.agentId -notin $scoped.agents.agentId -or
+        $outsideStudent.agentId -in $scoped.agents.agentId -or $sharedStudent.agentId -in $scoped.agents.agentId) {
+        throw 'Fixed teacher overview was not scoped to the assigned classroom.'
+    }
+    $sharedHost = Invoke-RestMethod -Method Post -Uri "$baseUrl/api/v1/enrollment" -ContentType 'application/json' -Body (@{
+        machineId = "shared-host-$([Guid]::NewGuid())"; displayName = 'Shared Host'; role = 0
+        classroomId = 'PARTILHADO'; enrollmentCode = $enrollmentCode; isShared = $true
+    } | ConvertTo-Json)
+    foreach ($hostId in @($teacher.agentId, $sharedHost.agentId)) {
+        $blocked = Invoke-WebRequest -Method Post -Uri "$baseUrl/api/v1/lessons" -Headers $embeddedHeaders -ContentType 'application/json' -SkipHttpErrorCheck -Body (@{
+            roomId = 'TEMP-SMOKE'; roomName = 'Temporary'; teacherAgentId = $hostId; durationMinutes = 45; isTemporary = $true
+        } | ConvertTo-Json)
+        if ($blocked.StatusCode -ne 400) { throw 'Fixed teacher was allowed to switch rooms.' }
+    }
     $temporaryLesson = Invoke-RestMethod -Method Post -Uri "$baseUrl/api/v1/lessons" -Headers $teacherSessionHeaders -ContentType 'application/json' -Body (@{
-        roomId = 'TEMP-SMOKE'; roomName = 'Sala temporária smoke'; teacherAgentId = $teacher.agentId
+        roomId = 'TEMP-SMOKE'; roomName = 'Sala temporária smoke'; teacherAgentId = $sharedHost.agentId
         durationMinutes = 45; isTemporary = $true
     } | ConvertTo-Json)
     $sharedHeaders = @{ 'X-Agent-Id' = $sharedStudent.agentId; 'X-Agent-Token' = $sharedStudent.agentToken }

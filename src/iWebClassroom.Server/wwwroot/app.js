@@ -153,9 +153,21 @@ async function loadOverview() {
 }
 
 function renderOverview() {
+  const fixed = state.teacher?.teacherId?.startsWith("agent:") === true;
+  const workstation = fixed ? state.agents.find(a => a.role === 1 && !a.isShared &&
+    a.agentId.replaceAll("-", "").toLowerCase() === state.teacher.teacherId.slice(6)) : null;
+  if (fixed) elements.roomMode.value = "fixed";
+  elements.roomMode.disabled = fixed;
+  elements.room.disabled = fixed;
   const previousRoom = elements.room.value;
   const roomMap = new Map(state.fixedRooms.map(room => [room.code, room.name]));
   state.agents.filter(agent => agent.isAssigned !== false && agent.role === 0 && !agent.isShared).forEach(agent => { if (!roomMap.has(agent.classroomId)) roomMap.set(agent.classroomId, agent.classroomId); });
+  if (fixed) {
+    const code = workstation?.classroomId;
+    const label = state.fixedRooms.find(r => r.code.toLowerCase() === code?.toLowerCase())?.name;
+    roomMap.clear();
+    if (code) roomMap.set(code, label || code);
+  }
   const rooms = [...roomMap.entries()].sort((a, b) => a[1].localeCompare(b[1]));
   elements.room.innerHTML = rooms.length ? rooms.map(([code, name]) => `<option value="${escapeHtml(code)}">${escapeHtml(name)}</option>`).join("") : `<option value="">${t("noRooms")}</option>`;
   elements.room.value = rooms.some(([code]) => code === previousRoom) ? previousRoom : (rooms[0]?.[0] || "");
@@ -163,8 +175,8 @@ function renderOverview() {
   const temporary = elements.roomMode.value === "temporary";
   const previousTeacher = elements.teacher.value;
   const teachers = state.agents.filter(agent => agent.isAssigned !== false && (temporary
-    ? (agent.isOnline && (agent.isShared || agent.role === 1))
-    : (agent.role === 1 && !agent.isShared && agent.classroomId === elements.room.value)
+    ? (agent.isOnline && agent.isShared)
+    : (agent.role === 1 && !agent.isShared && (!fixed || agent === workstation) && agent.classroomId === elements.room.value)
   )).sort((a, b) => a.displayName.localeCompare(b.displayName));
   elements.teacher.innerHTML = teachers.length
     ? teachers.map(agent => `<option value="${agent.agentId}">${escapeHtml(agent.displayName)} · ${escapeHtml(agent.isShared ? (agent.sharedZone || t("sharedComputer")) : agent.classroomId)} · ${t(agent.isOnline ? "online" : "offline")}</option>`).join("")
@@ -180,7 +192,7 @@ function renderOverview() {
   const ownedLesson = Boolean(lesson && lesson.teacherId === state.teacher?.teacherId);
   if (!state.mediaUpload) state.activePresentation = lesson?.activePresentation || null;
   if (lesson) elements.teacher.value = lesson.teacherAgentId;
-  elements.teacher.disabled = Boolean(lesson);
+  elements.teacher.disabled = fixed || Boolean(lesson);
   elements.duration.disabled = Boolean(lesson);
   elements.start.hidden = Boolean(lesson);
   elements.end.hidden = !ownedLesson;
@@ -196,7 +208,7 @@ function renderOverview() {
   applicationContainer.innerHTML = state.applications.length
     ? state.applications.map(application => `<button data-command="app" data-app="${escapeHtml(application.id)}" class="secondary">${escapeHtml(application.displayName)}</button>`).join("")
     : `<span class="empty">${t("noApplications")}</span>`;
-  document.querySelector("#teacher-welcome").textContent = state.teacher ? t("teacherWelcome", { name: state.teacher.displayName }) : t("lessonReady");
+  document.querySelector("#teacher-welcome").textContent = fixed ? [state.teacher.displayName, rooms[0]?.[1]].filter(Boolean).join(" · ") : state.teacher ? t("teacherWelcome", { name: state.teacher.displayName }) : t("lessonReady");
   setActionsEnabled(ownedLesson);
   renderLessonStatus(lesson);
   renderAgents(lesson);

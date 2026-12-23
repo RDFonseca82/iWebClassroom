@@ -710,15 +710,36 @@ app.MapGet("/api/v1/teacher/overview", (
         return Results.Unauthorized();
     }
 
+    var agents = agentRegistry.List(teacher.SchoolId);
+    var rooms = cloudNode.Value.Enabled ? Array.Empty<CloudClassroomEntry>() : directory.Current.Classrooms;
+    string? assignedRoom = null;
+    if (teacher.TeacherId.StartsWith("agent:", StringComparison.Ordinal))
+    {
+        var workstation = agents.FirstOrDefault(a => IsTeacherWorkstation(teacher, a));
+        if (workstation is not { IsAssigned: true, IsShared: false, Role: AgentRole.Teacher } ||
+            string.IsNullOrWhiteSpace(workstation.ClassroomId))
+        {
+            return Results.Unauthorized();
+        }
+
+        assignedRoom = workstation.ClassroomId;
+        agents = agents.Where(a => a.IsAssigned && !a.IsShared &&
+            (a.Role == AgentRole.Student || a.AgentId == workstation.AgentId) &&
+            string.Equals(a.ClassroomId, assignedRoom, StringComparison.OrdinalIgnoreCase)).ToArray();
+        rooms = rooms.Where(r => string.Equals(r.Code, assignedRoom, StringComparison.OrdinalIgnoreCase)).ToArray();
+    }
+
     var lessons = lessonRegistry.List(teacher.SchoolId)
+        .Where(l => assignedRoom is null || (!l.IsTemporary &&
+            string.Equals(l.RoomId, assignedRoom, StringComparison.OrdinalIgnoreCase)))
         .Select(lesson => string.Equals(lesson.TeacherId, teacher.TeacherId, StringComparison.Ordinal)
             ? lesson
             : lesson with { JoinCode = null, Participants = [] })
         .ToArray();
     return Results.Ok(new TeacherOverview(
-        agentRegistry.List(teacher.SchoolId),
+        agents,
         lessons,
-        (cloudNode.Value.Enabled ? Array.Empty<CloudClassroomEntry>() : directory.Current.Classrooms)
+        rooms
             .Select(room => new ClassroomDefinition(room.Id, room.Code, room.Name))
             .OrderBy(room => room.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToArray(),
@@ -1158,7 +1179,13 @@ app.MapPost("/api/v1/lessons", async (
     }
 
     var teacher = agentRegistry.List(teacherIdentity!.SchoolId).FirstOrDefault(item => item.AgentId == request.TeacherAgentId);
-    var validFixedTeacher = teacher is not null &&
+    if (teacherIdentity!.TeacherId.StartsWith("agent:", StringComparison.Ordinal) &&
+        (request.IsTemporary || teacher is null || !IsTeacherWorkstation(teacherIdentity, teacher)))
+    {
+        return Results.BadRequest(new { error = ApiText.Get(httpRequest, "InvalidTeacher") });
+    }
+
+    var validFixedTeacher = !request.IsTemporary && teacher is not null &&
                             teacher.IsAssigned &&
                             !teacher.IsShared &&
                             teacher.Role == AgentRole.Teacher &&
@@ -1166,7 +1193,7 @@ app.MapPost("/api/v1/lessons", async (
     var validTemporaryTeacher = teacher is not null &&
                                 teacher.IsAssigned &&
                                 request.IsTemporary &&
-                                (teacher.Role == AgentRole.Teacher || teacher.IsShared);
+                                teacher.IsShared;
     if (!validFixedTeacher && !validTemporaryTeacher)
     {
         return Results.BadRequest(new { error = ApiText.Get(httpRequest, "InvalidTeacher") });
@@ -2014,6 +2041,9 @@ static bool IsAdmin(HttpRequest request, IConfiguration configuration)
                         ?? configuration["Security:AdminToken"];
     return SecretComparer.Equals(request.Headers[HubProtocol.AdminTokenHeader].ToString(), expectedToken);
 }
+
+static bool IsTeacherWorkstation(TeacherIdentity identity, AgentSummary agent) =>
+    string.Equals(identity.TeacherId, $"agent:{agent.AgentId:N}", StringComparison.Ordinal);
 
 static bool TryGetTeacher(HttpRequest request, IConfiguration configuration, out TeacherIdentity? teacher)
 {
