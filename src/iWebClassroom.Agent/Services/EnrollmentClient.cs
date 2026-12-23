@@ -28,7 +28,7 @@ public sealed class EnrollmentClient
             throw new InvalidOperationException(AgentStrings.SchoolIdentifierRequired);
         }
 
-        serverUri = await _trustBootstrapper.EnsureTrustedAsync(serverUri, enrollmentCode, cancellationToken);
+        serverUri = await _trustBootstrapper.EnsureTrustedAsync(serverUri, cancellationToken);
         using var client = new HttpClient { BaseAddress = serverUri, Timeout = TimeSpan.FromSeconds(20) };
         client.DefaultRequestHeaders.AcceptLanguage.Add(new StringWithQualityHeaderValue(CultureInfo.CurrentUICulture.Name));
         if (!isCloud)

@@ -36,7 +36,7 @@ internal sealed class PresenceService : ServiceBase
         stop.Cancel();
         try { worker?.WaitAsync(TimeSpan.FromSeconds(5)).GetAwaiter().GetResult(); }
         catch (OperationCanceledException) { }
-        catch (TimeoutException) { }
+        catch (System.TimeoutException) { }
     }
 
     private static async Task ReportAsync(CancellationToken cancellation)

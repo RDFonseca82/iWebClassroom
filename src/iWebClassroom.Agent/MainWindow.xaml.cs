@@ -182,10 +182,7 @@ public partial class MainWindow : Window
             else
             {
                 var secureServer = await _trustBootstrapper.EnsureTrustedAsync(
-                    serverUri,
-                    _settings.AgentId,
-                    _settings.AgentToken,
-                    CancellationToken.None);
+                    serverUri, CancellationToken.None);
                 if (!string.Equals(_settings.ServerUrl.TrimEnd('/'), secureServer.ToString().TrimEnd('/'), StringComparison.OrdinalIgnoreCase))
                 {
                     _settings = _settings with { ServerUrl = secureServer.ToString().TrimEnd('/') };
@@ -1339,8 +1336,8 @@ public partial class MainWindow : Window
 
             try
             {
-                var secureDestination = await _trustBootstrapper.EnsureTrustedForRoomAsync(
-                    destination, resolution.HandoffToken, CancellationToken.None);
+                var secureDestination = await _trustBootstrapper.EnsureTrustedAsync(
+                    destination, CancellationToken.None);
                 var roaming = await _roomJoinClient.RoamAsync(
                     secureDestination, resolution.HandoffToken, CancellationToken.None);
                 var roamingSettings = _settings with
