@@ -14,54 +14,17 @@ jobs:
           dotnet-version: 10.0.x
       - name: Build Windows pilot
         shell: pwsh
-        run: ./scripts/build-release.ps1 -Version 0.15.24
+        run: ./scripts/build-release.ps1 -Version 0.15.25
       - name: Test Windows service on clean runner
         shell: pwsh
         run: |
-          $msi = (Resolve-Path artifacts/iWebClassroom-Agent-0.15.24-win-x64.msi).Path
-          $ca = New-SelfSignedCertificate -Type Custom -Subject 'CN=iWebClassroom Local School CA' -KeyUsage CertSign,CRLSign -TextExtension '2.5.29.19={critical}{text}ca=1&pathlength=0' -CertStoreLocation Cert:\LocalMachine\My
-          $pin = $ca.GetCertHashString([Security.Cryptography.HashAlgorithmName]::SHA256)
-          $thumb = $ca.Thumbprint
-          $rootPath = "Cert:\LocalMachine\Root\$thumb"
-          if (Test-Path $rootPath) { throw 'Test root already trusted' }
-          $job = Start-Job -ArgumentList $thumb -ScriptBlock {
-            param($thumb)
-            $der = (Get-Item "Cert:\LocalMachine\My\$thumb").RawData
-            $server = [Net.HttpListener]::new()
-            $server.Prefixes.Add('http://localhost:7080/')
-            $server.Start()
-            while ($true) {
-              $context = $server.GetContext()
-              if ($context.Request.Url.AbsolutePath -eq '/api/v1/certificate/root') {
-                $context.Response.OutputStream.Write($der,0,$der.Length)
-              } else { $context.Response.StatusCode = 404 }
-              $context.Response.Close()
-            }
-          }
-          Start-Sleep 4
-          $wrong = '0' * 64
-          $reject = Start-Process msiexec.exe -ArgumentList "/i `"$msi`" /qn /norestart SERVERURL=https://localhost:7443#sha256=$wrong /L*v reject.log" -Wait -PassThru
-          if (!$reject.ExitCode -or (Test-Path $rootPath)) { throw 'Mismatched CA was accepted' }
-          # Simulate the legacy URL present on computers upgrading from a per-user certificate.
-          $old = 'HKLM:\SOFTWARE\iWebClassroom\Agent'
-          New-Item -Path $old -Force | Out-Null
-          Set-ItemProperty $old -Name ServerUrl -Value 'https://localhost:7443'
-          $missing = Start-Process msiexec.exe -ArgumentList "/i `"$msi`" /qn /norestart /L*v missing.log" -Wait -PassThru
-          if (!$missing.ExitCode -or !(Select-String -Path missing.log -Pattern 'Specify SERVERURL' -Quiet)) { throw 'Legacy URL was silently reused' }
-          $install = Start-Process msiexec.exe -ArgumentList "/i `"$msi`" /qn /norestart SERVERURL=https://localhost:7443#sha256=$pin /L*v pilot.log" -Wait -PassThru
-          if ($install.ExitCode) {
-            Select-String 'Return value 3|Error [0-9]{4}' pilot.log -Context 4,0
-            throw "Install failed: $($install.ExitCode)"
-          }
-          Stop-Job $job
-          if (!(Test-Path $rootPath)) { throw 'Missing machine CA' }
-          Write-Host 'Rejected incorrect fingerprint and installed verified public root in LocalMachine.'
+          $msi = (Resolve-Path artifacts/iWebClassroom-Agent-0.15.25-win-x64.msi).Path
+          dotnet run --project scripts/AgentTrustSmoke -- $msi
+          if ($LASTEXITCODE) { throw 'Trust or MSI failed' }
           Start-Sleep 8
           $service = Get-CimInstance Win32_Service -Filter "Name='iWebClassroom.Agent'"
           if ($service.State -ne 'Running' -or $service.StartMode -ne 'Auto' -or $service.StartName -notlike '*LocalService') { throw 'Presence service not running as LocalService' }
           $remove = Start-Process msiexec.exe -ArgumentList "/x `"$msi`" /qn /norestart" -Wait -PassThru
-          Remove-Item -LiteralPath $rootPath
-          Remove-Item -LiteralPath "Cert:\LocalMachine\My\$thumb" -DeleteKey
           if ($remove.ExitCode -or (Get-Service iWebClassroom.Agent -ErrorAction SilentlyContinue)) { throw 'Service cleanup failed' }
       - uses: actions/upload-artifact@v4
         with:

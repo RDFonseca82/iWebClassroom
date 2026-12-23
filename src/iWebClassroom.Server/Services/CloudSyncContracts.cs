@@ -56,7 +56,9 @@ public sealed record CloudSyncRequest(
     [property: JsonPropertyName("agent_version")] string AgentVersion,
     [property: JsonPropertyName("device_count")] int DeviceCount,
     [property: JsonPropertyName("classroom_count")] int ClassroomCount,
-    [property: JsonPropertyName("configuration")] CloudConfigurationRequest Configuration);
+    [property: JsonPropertyName("configuration")] CloudConfigurationRequest Configuration,
+    [property: JsonPropertyName("local_root_sha256")] string? LocalRootSha256,
+    [property: JsonPropertyName("local_leaf_sha256")] string? LocalLeafSha256);
 
 public sealed record CloudConfigurationRequest(
     [property: JsonPropertyName("revision")] long Revision,

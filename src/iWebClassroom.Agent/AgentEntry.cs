@@ -17,13 +17,12 @@ internal static class AgentEntry
             {
                 var cause = Environment.ExitCode switch
                 {
-                    2 => "Invalid server URL. Paste the complete HTTPS address from agent-install-url.txt.",
+                    2 => "Invalid server URL. Enter only the HTTPS server address and port.",
                     3 => "HTTPS health check failed. Verify the server address.",
-                    4 => "Incomplete SHA-256 fingerprint. Copy the full installation address.",
-                    5 => "The school root differs from the expected fingerprint. Verify the server with IT.",
+                    5 => "School certificate pair not confirmed. Synchronise the updated server and check the school Internet gateway.",
                     6 => "Invalid or expired school certificate.",
                     7 => "The school root could not be saved in LocalMachine.",
-                    _ => "Verify the full address including #sha256=, DNS, access to the school server on ports 7080 and 7443 and machine trust."
+                    _ => "Check DNS, ports 7080 and 7443, TLS and HTTPS access to cloud.iwebclassroom.app."
                 };
                 try
                 {

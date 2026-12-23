@@ -1,4 +1,6 @@
 using System.Reflection;
+using System.Security.Cryptography;
+using IWebClassroom.Server.Security;
 using IWebClassroom.Server.Configuration;
 using Microsoft.Extensions.Options;
 
@@ -13,7 +15,7 @@ public sealed class CloudSyncService(
     CloudConfigurationStore configurationStore,
     AgentRegistry agents,
     IOptionsMonitor<CloudSyncOptions> options,
-    ILogger<CloudSyncService> logger)
+    ILogger<CloudSyncService> logger, ManagedHttpsCertificateProvider? localHttps = null)
 {
     private readonly SemaphoreSlim _connectionLock = new(1, 1);
     private readonly SemaphoreSlim _syncLock = new(1, 1);
@@ -107,7 +109,9 @@ public sealed class CloudSyncService(
                 new CloudConfigurationRequest(
                     state.ConfigurationRevision,
                     !string.Equals(currentHash, state.ConfigurationHash, StringComparison.OrdinalIgnoreCase),
-                    current));
+                    current),
+                localHttps is null ? null : Convert.ToHexString(SHA256.HashData(localHttps.ExportRootCertificate())),
+                localHttps?.Current.GetCertHashString(HashAlgorithmName.SHA256));
 
             var response = await client.SynchronizeAsync(state.ServerId.Value, token, request, cancellationToken);
             await licenseStore.ApplyAsync(response.License, cancellationToken);

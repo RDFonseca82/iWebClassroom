@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+<PropertyGroup><TargetFramework>net10.0-windows</TargetFramework></PropertyGroup>
+<ItemGroup>
+<Compile Include="../../src/iWebClassroom.Agent/SchoolRootInstaller.cs" />
+<Compile Include="../../src/iWebClassroom.Server/Security/ManagedHttpsCertificateProvider.cs" />
+</ItemGroup>
+</Project>
