@@ -39,6 +39,8 @@ public sealed class ManagedHttpsCertificateProvider : IDisposable
         {
             File.WriteAllBytes(publicRoot, der);
         }
+        var agentAddress = $"https://{Environment.MachineName}:7443#sha256={Convert.ToHexString(SHA256.HashData(der))}";
+        File.WriteAllText(Path.Combine(_certificateDirectory, "agent-install-url.txt"), agentAddress);
     }
 
     public X509Certificate2 Current

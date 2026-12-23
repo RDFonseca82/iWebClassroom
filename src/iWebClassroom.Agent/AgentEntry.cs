@@ -10,6 +10,11 @@ internal static class AgentEntry
     [STAThread]
     public static void Main(string[] args)
     {
+        if (args is ["--install-school-root"])
+        {
+            Environment.ExitCode = SchoolRootInstaller.Install();
+            return;
+        }
         if (!Environment.UserInteractive && args.Contains("--presence-service"))
         {
             using var service = new PresenceService();

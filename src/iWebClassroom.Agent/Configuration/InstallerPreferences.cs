@@ -8,7 +8,9 @@ public static class InstallerPreferences
 {
     private const string RegistryPath = @"SOFTWARE\iWebClassroom\Agent";
 
-    public static string? ServerUrl() => Read("ServerUrl");
+    public static string? ServerUrl() => InstallationAddress()?.Split('#')[0];
+
+    internal static string? InstallationAddress() => Read("ServerUrl");
 
     public static string? ClassroomId() => Read("ClassroomId");
 

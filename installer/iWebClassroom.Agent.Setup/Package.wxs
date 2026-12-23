@@ -46,7 +46,7 @@
     <?else?>
     <Property Id="UI_CONFIG_DESC" Value="Indique apenas o endereço do servidor. A sala e a função serão atribuídas pelo administrador na Cloud." />
     <Property Id="UI_SERVER_LABEL" Value="Endereço do servidor local" />
-    <Property Id="UI_SERVER_HINT" Value="Ex.: https://192.168.1.10:7443 — o certificado seguro será instalado automaticamente." />
+    <Property Id="UI_SERVER_HINT" Value="Cole o endereço completo de certificates\agent-install-url.txt do servidor. O MSI instalará a raiz para todos os utilizadores." />
     <Property Id="UI_MISSING_SERVER" Value="Indique o endereço do servidor local." />
     <?endif?>
     <Property Id="UI_CANCEL" Value="Cancelar" /><Property Id="UI_NEXT" Value="Continuar" /><Property Id="UI_INSTALL" Value="Instalar" />
@@ -66,7 +66,14 @@
                   Execute="immediate"
                   Impersonate="yes"
                   Return="asyncNoWait" />
+    <?if $(var.CloudInstaller) = 0 ?>
+    <CustomAction Id="InstallSchoolRoot" FileRef="AgentExecutable" ExeCommand="--install-school-root"
+                  Execute="commit" Impersonate="no" Return="check" />
+    <?endif?>
     <InstallExecuteSequence>
+      <?if $(var.CloudInstaller) = 0 ?>
+      <Custom Action="InstallSchoolRoot" Before="InstallFinalize" Condition="NOT Installed AND NOT REMOVE" />
+      <?endif?>
       <Custom Action="RequireServerUrl"
               Before="InstallInitialize"
               Condition="NOT Installed AND NOT SERVERURL" />
@@ -132,7 +139,7 @@
           <?else?>
           <Publish Property="UI_CONFIG_DESC" Value="Enter only the server address. The room and role will be assigned by the administrator in the Cloud." Condition="INSTALLLANGUAGE=&quot;en-US&quot;" /><Publish Property="UI_CONFIG_DESC" Value="Indique solo la dirección del servidor. El aula y la función serán asignadas por el administrador en la nube." Condition="INSTALLLANGUAGE=&quot;es-ES&quot;" />
           <Publish Property="UI_SERVER_LABEL" Value="Local server address" Condition="INSTALLLANGUAGE=&quot;en-US&quot;" /><Publish Property="UI_SERVER_LABEL" Value="Dirección del servidor local" Condition="INSTALLLANGUAGE=&quot;es-ES&quot;" />
-          <Publish Property="UI_SERVER_HINT" Value="E.g. https://192.168.1.10:7443 — the secure certificate will be installed automatically." Condition="INSTALLLANGUAGE=&quot;en-US&quot;" /><Publish Property="UI_SERVER_HINT" Value="Ej.: https://192.168.1.10:7443 — el certificado seguro se instalará automáticamente." Condition="INSTALLLANGUAGE=&quot;es-ES&quot;" />
+          <Publish Property="UI_SERVER_HINT" Value="Paste the full address from certificates\agent-install-url.txt on the server. The MSI installs the root for all users." Condition="INSTALLLANGUAGE=&quot;en-US&quot;" /><Publish Property="UI_SERVER_HINT" Value="Pegue la dirección de certificates\agent-install-url.txt del servidor. El MSI instala la raíz para todos los usuarios." Condition="INSTALLLANGUAGE=&quot;es-ES&quot;" />
           <?endif?>
           <Publish Property="UI_CANCEL" Value="Cancel" Condition="INSTALLLANGUAGE=&quot;en-US&quot;" /><Publish Property="UI_CANCEL" Value="Cancelar" Condition="INSTALLLANGUAGE=&quot;es-ES&quot;" />
           <Publish Property="UI_RETRY" Value="Retry" Condition="INSTALLLANGUAGE=&quot;en-US&quot;" /><Publish Property="UI_RETRY" Value="Reintentar" Condition="INSTALLLANGUAGE=&quot;es-ES&quot;" />
