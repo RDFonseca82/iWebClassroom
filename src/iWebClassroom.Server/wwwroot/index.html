@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#07162d">
   <title>iWebClassroom · Consola do professor</title>
   <script>if (new URLSearchParams(location.search).get("embedded") === "agent") document.documentElement.classList.add("embedded-agent");</script>
-  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/styles.css?v=01521">
 </head>
 <body>
   <div class="cloud-shell">
@@ -78,7 +78,7 @@
                 <button type="button" role="tab" id="action-tab-message" aria-controls="action-panel-message" aria-selected="true" data-action-tab="message" data-i18n="messagesTab">Mensagem</button>
                 <button type="button" role="tab" id="action-tab-attention" aria-controls="action-panel-attention" aria-selected="false" tabindex="-1" data-action-tab="attention" data-i18n="attention">Atenção</button>
                 <button type="button" role="tab" id="action-tab-applications" aria-controls="action-panel-applications" aria-selected="false" tabindex="-1" data-action-tab="applications" data-i18n="applicationsTab">Aplicações</button>
-                <button type="button" role="tab" id="action-tab-documents" aria-controls="action-panel-documents" aria-selected="false" tabindex="-1" data-action-tab="documents"><span data-i18n="documentsTab">Documentos</span><span id="submission-badge" class="submission-badge" hidden>0</span></button>
+                <button type="button" role="tab" id="action-tab-documents" aria-controls="action-panel-documents" aria-selected="false" tabindex="-1" data-action-tab="documents"><span data-i18n="documentsTab">Ficheiros</span><span id="submission-badge" class="submission-badge" hidden>0</span></button>
                 <button type="button" role="tab" id="action-tab-screens" aria-controls="action-panel-screens" aria-selected="false" tabindex="-1" data-action-tab="screens" data-i18n="screensMediaTab">Ecrãs e multimédia</button>
               </div>
 
@@ -101,9 +101,9 @@
               </div>
 
               <div class="action-panel" id="action-panel-documents" role="tabpanel" aria-labelledby="action-tab-documents" data-action-panel="documents" hidden>
-                <p class="action-help" data-i18n="documentsHelp">Disponibilize documentos PDF ou Office aos alunos durante esta aula.</p>
+                <p class="action-help" data-i18n="documentsHelp">Durante a aula, envie PDF ou Office aos alunos e receba os trabalhos deles aqui.</p>
                 <input id="document-file" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx">
-                <button id="document-upload" type="button" data-i18n="addDocument">Adicionar documento</button>
+                <button id="document-upload" type="button" data-i18n="addDocument">Enviar aos alunos</button>
                 <h3 class="document-heading" data-i18n="materialsTitle">Documentos para os alunos</h3>
                 <div id="lesson-materials" class="document-list"></div>
                 <div id="submission-alert" class="submission-alert" hidden><strong data-i18n="newSubmissions">Existem documentos enviados pelos alunos para descarregar.</strong></div>
@@ -144,6 +144,6 @@
     <div class="screen-modal-card"><div class="screen-modal-heading"><strong id="student-screen-title"></strong><button id="close-student-screen" class="danger secondary" data-i18n="close">Fechar</button></div><div class="student-screen-stage"><img id="student-screen-image" alt=""><span id="student-screen-wait" data-i18n="waitingScreen">A aguardar imagem do aluno…</span></div></div>
   </div>
   <div id="toast" role="status" aria-live="polite"></div>
-  <script src="/app.js" defer></script>
+  <script src="/app.js?v=01521" defer></script>
 </body>
 </html>
