@@ -32,6 +32,13 @@ public sealed class ManagedHttpsCertificateProvider : IDisposable
         _additionalDnsName = string.IsNullOrWhiteSpace(additionalDnsName) ? null : additionalDnsName.Trim();
         Directory.CreateDirectory(_certificateDirectory);
         (_rootCertificate, _serverCertificate) = LoadOrCreate();
+        // Distribute only the public CA through administrator-managed machine policy.
+        var publicRoot = Path.Combine(_certificateDirectory, "iwebclassroom-root.cer");
+        var der = ExportRootCertificate();
+        if (!File.Exists(publicRoot) || !File.ReadAllBytes(publicRoot).AsSpan().SequenceEqual(der))
+        {
+            File.WriteAllBytes(publicRoot, der);
+        }
     }
 
     public X509Certificate2 Current

@@ -1,0 +1,39 @@
+name: Windows pilot
+on:
+  push:
+    branches: [codex/fixed-classroom-scope]
+permissions:
+  contents: read
+jobs:
+  packages:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Build Windows pilot
+        shell: pwsh
+        run: ./scripts/build-release.ps1 -Version 0.15.19
+      - name: Test Windows service on clean runner
+        shell: pwsh
+        run: |
+          $msi = (Resolve-Path artifacts/iWebClassroom-Agent-0.15.19-win-x64.msi).Path
+          $install = Start-Process msiexec.exe -ArgumentList "/i `"$msi`" /qn /norestart SERVERURL=https://localhost:7443 /L*v pilot.log" -Wait -PassThru
+          if ($install.ExitCode) {
+            Select-String 'Return value 3|Error [0-9]{4}' pilot.log -Context 4,0
+            throw "Install failed: $($install.ExitCode)"
+          }
+          Start-Sleep 8
+          $service = Get-CimInstance Win32_Service -Filter "Name='iWebClassroom.Agent'"
+          if ($service.State -ne 'Running' -or $service.StartMode -ne 'Auto' -or $service.StartName -notlike '*LocalService') { throw 'Presence service not running as LocalService' }
+          $remove = Start-Process msiexec.exe -ArgumentList "/x `"$msi`" /qn /norestart" -Wait -PassThru
+          if ($remove.ExitCode -or (Get-Service iWebClassroom.Agent -ErrorAction SilentlyContinue)) { throw 'Service cleanup failed' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-pilot
+          path: |
+            artifacts/iWebClassroom-Agent-*.msi
+            artifacts/iWebClassroom-Server-*.msi
+            artifacts/iWebClassroom-CloudAgent-*.msi
+            scripts/Install-SchoolRoot.ps1
