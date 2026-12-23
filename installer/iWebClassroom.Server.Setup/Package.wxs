@@ -9,8 +9,8 @@
            Scope="perMachine"
            Compressed="yes">
 
-    <Icon Id="ServerAppIcon.ico" SourceFile="$(var.PublishDir)\iWebClassroom.ico" />
-    <Property Id="ARPPRODUCTICON" Value="ServerAppIcon.ico" />
+    <Icon Id="ServerBrand32.ico" SourceFile="$(var.PublishDir)\iWebClassroom.ico" />
+    <Property Id="ARPPRODUCTICON" Value="ServerBrand32.ico" />
 
     <MajorUpgrade DowngradeErrorMessage="A newer version is already installed. / Já está instalada uma versão mais recente. / Ya está instalada una versión más reciente." />
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
@@ -179,6 +179,9 @@
       </AdminUISequence>
     </UI>
 
+<?if $(var.IncludeTray) = 1 ?>
+    <StandardDirectory Id="DesktopFolder" />
+<?endif?>
     <StandardDirectory Id="ProgramFiles64Folder">
       <Directory Id="ServerCompanyFolder" Name="iWebClassroom">
         <Directory Id="INSTALLFOLDER" Name="$(var.InstallDirectoryName)" />
@@ -195,6 +198,9 @@
       <Files Include="$(var.PublishDir)\**\*" Directory="INSTALLFOLDER">
         <Exclude Files="$(var.PublishDir)\**\*.pdb" />
         <Exclude Files="$(var.PublishDir)\iWebClassroom.Server.exe" />
+<?if $(var.IncludeTray) = 1 ?>
+        <Exclude Files="$(var.PublishDir)\iWebClassroom.Server.Tray.exe" />
+<?endif?>
       </Files>
       <ComponentRef Id="ServerService" />
       <ComponentRef Id="ServerDataDirectory" />
@@ -202,12 +208,21 @@
       <ComponentRef Id="ServerInstallerConfiguration" />
 <?if $(var.IncludeTray) = 1 ?>
       <ComponentRef Id="ServerTrayStartup" />
+      <ComponentRef Id="ServerTrayExecutable" />
 <?endif?>
     </Feature>
   </Package>
 
   <Fragment>
 <?if $(var.IncludeTray) = 1 ?>
+    <Component Id="ServerTrayExecutable" Directory="INSTALLFOLDER" Bitness="always64">
+      <File Id="ServerTrayFile" Source="$(var.PublishDir)\iWebClassroom.Server.Tray.exe" KeyPath="yes">
+        <Shortcut Id="ServerDesktopShortcut" Directory="DesktopFolder"
+                  Name="iWebClassroom Server" Arguments="--open-admin"
+                  Icon="ServerBrand32.ico" IconIndex="0" Advertise="yes" />
+      </File>
+    </Component>
+
     <Component Id="ServerTrayStartup" Directory="INSTALLFOLDER" Bitness="always64">
       <RegistryValue Root="HKLM"
                      Key="SOFTWARE\Microsoft\Windows\CurrentVersion\Run"

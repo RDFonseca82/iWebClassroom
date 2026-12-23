@@ -9,8 +9,8 @@
 
     <MajorUpgrade DowngradeErrorMessage="A newer version is already installed. / Já está instalada uma versão mais recente. / Ya está instalada una versión más reciente." />
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
-    <Icon Id="AgentAppIcon.ico" SourceFile="$(var.PublishDir)\iWebClassroom.ico" />
-    <Property Id="ARPPRODUCTICON" Value="AgentAppIcon.ico" />
+    <Icon Id="AgentBrand32.ico" SourceFile="$(var.PublishDir)\iWebClassroom.ico" />
+    <Property Id="ARPPRODUCTICON" Value="AgentBrand32.ico" />
 
     <?if $(var.CloudInstaller) = 1 ?>
     <Property Id="SERVERURL" Value="https://classroom-srv01.iwebclassroom.app" Secure="yes">
@@ -313,14 +313,14 @@
                   Directory="AgentProgramsFolder"
                   Name="iWebClassroom Agent"
                   Description="iWebClassroom classroom agent"
-                  Icon="AgentAppIcon.ico"
+                  Icon="AgentBrand32.ico"
                   IconIndex="0"
                   Advertise="yes" />
         <Shortcut Id="AgentDesktopShortcut"
                   Directory="DesktopFolder"
                   Name="iWebClassroom"
                   Description="iWebClassroom Agent"
-                  Icon="AgentAppIcon.ico"
+                  Icon="AgentBrand32.ico"
                   IconIndex="0"
                   Advertise="yes" />
       </File>

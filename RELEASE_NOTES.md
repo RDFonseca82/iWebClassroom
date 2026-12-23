@@ -1,5 +1,7 @@
 ## Novidades
 
+- Windows: novos ícones em dez resoluções para o agente e o servidor local. O atalho iWebClassroom Server abre a administração local.
+
 - No iPadOS, a saída da aplicação deixa de revogar o espelhamento enquanto a extensão ReplayKit mantém a segunda ligação do dispositivo; o pedido de autorização também deixa de reaparecer quando a transmissão já está ativa.
 - Android e iPadOS passam a manter a identidade da aula temporária em salas partilhadas, incluindo durante reconexões e quando o aluno muda para outra aplicação; o Android apresenta agora o formulário de nome e código quando o portal atribui o dispositivo a uma zona partilhada.
 - No Android, o serviço em primeiro plano aplica bloqueio e espelhamento através de uma sobreposição autorizada e mantém a captura depois da confirmação do sistema. O ecrã bloqueado apresenta o logótipo iWebClassroom e **Atenção ao Professor**.

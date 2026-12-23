@@ -5,8 +5,16 @@
     <UseWindowsForms>true</UseWindowsForms>
     <RootNamespace>IWebClassroom.Server.Tray</RootNamespace>
     <AssemblyName>iWebClassroom.Server.Tray</AssemblyName>
+  <GeneratedApplicationIcon>$(MSBuildProjectDirectory)\obj\iWebClassroom.ico</GeneratedApplicationIcon>
+    <ApplicationIcon>$(GeneratedApplicationIcon)</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
     <Content Include="$(MSBuildProjectDirectory)\..\..\brand-assets\iwebclassroom\iWebClassroom-mark-1024.png" Link="iWebClassroom-mark-1024.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
+  <Target Name="GenerateApplicationIcon" BeforeTargets="CoreCompile"
+          Inputs="$(MSBuildProjectDirectory)\..\..\scripts\Generate-AgentBrandIcon.ps1;$(MSBuildProjectDirectory)\..\..\brand-assets\iwebclassroom\iWebClassroom-mark-1024.png"
+          Outputs="$(GeneratedApplicationIcon)">
+    <MakeDir Directories="$(IntermediateOutputPath)" />
+    <Exec Command="pwsh -NoProfile -NonInteractive -File &quot;$(MSBuildProjectDirectory)\..\..\scripts\Generate-AgentBrandIcon.ps1&quot; -OutputPath &quot;$(GeneratedApplicationIcon)&quot;" />
+  </Target>
 </Project>
