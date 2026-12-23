@@ -14,11 +14,11 @@ jobs:
           dotnet-version: 10.0.x
       - name: Build Windows pilot
         shell: pwsh
-        run: ./scripts/build-release.ps1 -Version 0.15.23
+        run: ./scripts/build-release.ps1 -Version 0.15.24
       - name: Test Windows service on clean runner
         shell: pwsh
         run: |
-          $msi = (Resolve-Path artifacts/iWebClassroom-Agent-0.15.23-win-x64.msi).Path
+          $msi = (Resolve-Path artifacts/iWebClassroom-Agent-0.15.24-win-x64.msi).Path
           $ca = New-SelfSignedCertificate -Type Custom -Subject 'CN=iWebClassroom Local School CA' -KeyUsage CertSign,CRLSign -TextExtension '2.5.29.19={critical}{text}ca=1&pathlength=0' -CertStoreLocation Cert:\LocalMachine\My
           $pin = $ca.GetCertHashString([Security.Cryptography.HashAlgorithmName]::SHA256)
           $thumb = $ca.Thumbprint
@@ -46,6 +46,8 @@ jobs:
           $old = 'HKLM:\SOFTWARE\iWebClassroom\Agent'
           New-Item -Path $old -Force | Out-Null
           Set-ItemProperty $old -Name ServerUrl -Value 'https://localhost:7443'
+          $missing = Start-Process msiexec.exe -ArgumentList "/i `"$msi`" /qn /norestart /L*v missing.log" -Wait -PassThru
+          if (!$missing.ExitCode -or !(Select-String -Path missing.log -Pattern 'Specify SERVERURL' -Quiet)) { throw 'Legacy URL was silently reused' }
           $install = Start-Process msiexec.exe -ArgumentList "/i `"$msi`" /qn /norestart SERVERURL=https://localhost:7443#sha256=$pin /L*v pilot.log" -Wait -PassThru
           if ($install.ExitCode) {
             Select-String 'Return value 3|Error [0-9]{4}' pilot.log -Context 4,0

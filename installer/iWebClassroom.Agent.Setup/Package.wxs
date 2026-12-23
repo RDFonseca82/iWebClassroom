@@ -45,10 +45,10 @@
     <Property Id="UI_SERVER_HINT" Value="Use o endereço HTTPS apresentado em Escola → Transferências no portal Cloud." />
     <Property Id="UI_MISSING_SERVER" Value="Indique o endereço do servidor Cloud." />
     <?else?>
-    <Property Id="UI_CONFIG_DESC" Value="Indique apenas o endereço do servidor. A sala e a função serão atribuídas pelo administrador na Cloud." />
+    <Property Id="UI_CONFIG_DESC" Value="Use o endereço completo fornecido pelo administrador, incluindo #sha256= e a impressão digital." />
     <Property Id="UI_SERVER_LABEL" Value="Endereço do servidor local" />
     <Property Id="UI_SERVER_HINT" Value="Cole o endereço completo de certificates\agent-install-url.txt do servidor. O MSI instalará a raiz para todos os utilizadores." />
-    <Property Id="UI_MISSING_SERVER" Value="Indique o endereço do servidor local." />
+    <Property Id="UI_MISSING_SERVER" Value="Cole a linha completa de agent-install-url.txt do servidor local." />
     <?endif?>
     <Property Id="UI_CANCEL" Value="Cancelar" /><Property Id="UI_NEXT" Value="Continuar" /><Property Id="UI_INSTALL" Value="Instalar" />
     <Property Id="UI_RETRY" Value="Tentar novamente" /><Property Id="UI_IGNORE" Value="Ignorar" /><Property Id="UI_EXIT" Value="Sair" /><Property Id="UI_YES" Value="Sim" /><Property Id="UI_NO" Value="Não" />
@@ -70,7 +70,7 @@
     <?if $(var.CloudInstaller) = 0 ?>
     <!-- AppSearch runs in both sequences. Never overwrite the URL pasted in the UI or supplied by deployment. -->
     <SetProperty Id="SERVERURL" Value="[PREVIOUSAGENTURL]" After="AppSearch" Sequence="both"
-                 Condition="NOT SERVERURL AND PREVIOUSAGENTURL" />
+                 Condition="NOT SERVERURL AND PREVIOUSAGENTURL &gt;&lt; &quot;#sha256=&quot;" />
     <CustomAction Id="InstallSchoolRoot" FileRef="AgentExecutable" ExeCommand="--install-school-root"
                   Execute="commit" Impersonate="no" Return="check" />
     <?endif?>
@@ -158,7 +158,7 @@
           <?if $(var.CloudInstaller) = 1 ?>
           <Publish Property="UI_MISSING_SERVER" Value="Enter the Cloud server address." Condition="INSTALLLANGUAGE=&quot;en-US&quot;" /><Publish Property="UI_MISSING_SERVER" Value="Indique la dirección del servidor Cloud." Condition="INSTALLLANGUAGE=&quot;es-ES&quot;" />
           <?else?>
-          <Publish Property="UI_MISSING_SERVER" Value="Enter the local server address." Condition="INSTALLLANGUAGE=&quot;en-US&quot;" /><Publish Property="UI_MISSING_SERVER" Value="Indique la dirección del servidor local." Condition="INSTALLLANGUAGE=&quot;es-ES&quot;" />
+          <Publish Property="UI_MISSING_SERVER" Value="Paste the complete line from agent-install-url.txt." Condition="INSTALLLANGUAGE=&quot;en-US&quot;" /><Publish Property="UI_MISSING_SERVER" Value="Pegue la línea completa de agent-install-url.txt." Condition="INSTALLLANGUAGE=&quot;es-ES&quot;" />
           <?endif?>
           <Publish Property="UI_SCHOOL_LABEL" Value="School tax identifier" Condition="INSTALLLANGUAGE=&quot;en-US&quot;" /><Publish Property="UI_SCHOOL_LABEL" Value="NIF de la escuela" Condition="INSTALLLANGUAGE=&quot;es-ES&quot;" />
           <Publish Property="UI_SCHOOL_HINT" Value="Enter the tax identifier assigned to the school in the Cloud portal." Condition="INSTALLLANGUAGE=&quot;en-US&quot;" /><Publish Property="UI_SCHOOL_HINT" Value="Introduzca el NIF asignado a la escuela en el portal Cloud." Condition="INSTALLLANGUAGE=&quot;es-ES&quot;" />
