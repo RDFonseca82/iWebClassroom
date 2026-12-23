@@ -33,7 +33,7 @@ public sealed class CloudNodeDeviceSyncWorker(
                             agent.MachineId,
                             agent.DisplayName,
                             agent.ClientPlatform,
-                            agent.IsOnline,
+                            agent.MachineOnline,
                             agent.LastSeenUtc)).ToArray(),
                         stoppingToken);
                     await agents.ApplyAssignmentsAsync(assignments, stoppingToken, school.Key);

@@ -174,7 +174,7 @@ public sealed class CloudSyncService(
                         item.AgentId,
                         item.MachineId,
                         item.DisplayName,
-                        item.IsOnline,
+                        item.MachineOnline,
                         item.LastSeenUtc,
                         item.ClientPlatform))
                     .ToArray()),

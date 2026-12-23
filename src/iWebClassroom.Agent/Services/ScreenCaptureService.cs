@@ -15,7 +15,7 @@ public sealed class ScreenCaptureService : IAsyncDisposable
     public bool IsRunning => _captureTask is { IsCompleted: false };
 
     public void Start(int displayIndex, Func<byte[], CancellationToken, Task> publishFrame,
-        int maxWidth = 1024, int maxHeight = 720, int quality = 44, int intervalMilliseconds = 170)
+        int maxWidth = 1920, int maxHeight = 1080, int quality = 90, int intervalMilliseconds = 170)
     {
         if (IsRunning)
         {
@@ -120,11 +120,18 @@ public sealed class ScreenCaptureService : IAsyncDisposable
                 output = transformed;
             }
 
-            var encoder = new JpegBitmapEncoder { QualityLevel = Math.Clamp(quality, 20, 95) };
-            encoder.Frames.Add(BitmapFrame.Create(output));
-            using var stream = new MemoryStream();
-            encoder.Save(stream);
-            return stream.ToArray();
+            // Reserve room for Base64 and SignalR metadata in the 2 MB envelope.
+            for (var level = Math.Clamp(quality, 20, 95); ; level = Math.Max(20, level - 10))
+            {
+                var encoder = new JpegBitmapEncoder { QualityLevel = level };
+                encoder.Frames.Add(BitmapFrame.Create(output));
+                using var stream = new MemoryStream();
+                encoder.Save(stream);
+                if (stream.Length <= 1_350_000 || level == 20)
+                {
+                    return stream.ToArray();
+                }
+            }
         }
         finally
         {

@@ -8,6 +8,23 @@ $dotnet = if (Test-Path -LiteralPath $localDotnet) { $localDotnet } else { 'dotn
 $adminToken = 'smoke-admin-token'
 $enrollmentCode = 'smoke-enrollment-code'
 $baseUrl = "http://127.0.0.1:$Port"
+function Connect-SmokeAgent($agent) {
+    $socket = [Net.WebSockets.ClientWebSocket]::new()
+    $socket.Options.SetRequestHeader('X-Agent-Id', $agent.agentId)
+    $socket.Options.SetRequestHeader('X-Agent-Token', $agent.agentToken)
+    $timeout = [Threading.CancellationTokenSource]::new(10000)
+    try {
+        $null = $socket.ConnectAsync([Uri]"ws://127.0.0.1:$Port/hubs/classroom", $timeout.Token).GetAwaiter().GetResult()
+        $hello = [Text.Encoding]::UTF8.GetBytes('{"protocol":"json","version":1}' + [char]30)
+        $null = $socket.SendAsync([ArraySegment[byte]]::new($hello), [Net.WebSockets.WebSocketMessageType]::Text, $true, $timeout.Token).GetAwaiter().GetResult()
+        do {
+            Start-Sleep -Milliseconds 150
+            $snapshot = Invoke-RestMethod "$baseUrl/api/v1/teacher/overview" -Headers $teacherHeaders
+            $timeout.Token.ThrowIfCancellationRequested()
+        } until ($snapshot.agents | Where-Object { $_.agentId -eq $agent.agentId -and $_.isOnline })
+        return $socket
+    } finally { $timeout.Dispose() }
+}
 $testDataRoot = Join-Path $repositoryRoot 'artifacts\smoke-test'
 $testDataDirectory = Join-Path $testDataRoot ([Guid]::NewGuid().ToString('N'))
 $cloudTeacherId = 'smoke-teacher-cloud'
@@ -163,6 +180,12 @@ try {
     } | ConvertTo-Json -Depth 5)
     Start-Sleep -Milliseconds 500
     $overviewAfterSettings = Invoke-RestMethod -Uri "$baseUrl/api/v1/teacher/overview" -Headers $teacherHeaders
+    $null = Invoke-RestMethod -Method Post -Uri "$baseUrl/api/v1/agent/presence" -Headers $teacherAgentHeaders
+    $beforeLogin = Invoke-WebRequest -Method Post -Uri "$baseUrl/api/v1/lessons" -Headers $teacherHeaders -ContentType 'application/json' -SkipHttpErrorCheck -Body (@{
+        roomId = $roomId; teacherAgentId = $teacher.agentId; durationMinutes = 90
+    } | ConvertTo-Json)
+    if ($beforeLogin.StatusCode -ne 400) { throw 'Machine heartbeat must not authorize lessons.' }
+    $teacherSocket = Connect-SmokeAgent $teacher
     $lesson = Invoke-RestMethod -Method Post -Uri "$baseUrl/api/v1/lessons" -Headers $teacherHeaders -ContentType 'application/json' -Body (@{
         roomId = $roomId; teacherAgentId = $teacher.agentId; durationMinutes = 90
     } | ConvertTo-Json)
@@ -274,6 +297,7 @@ try {
         machineId = "shared-host-$([Guid]::NewGuid())"; displayName = 'Shared Host'; role = 0
         classroomId = 'PARTILHADO'; enrollmentCode = $enrollmentCode; isShared = $true
     } | ConvertTo-Json)
+    $sharedSocket = Connect-SmokeAgent $sharedHost
     foreach ($hostId in @($teacher.agentId, $sharedHost.agentId)) {
         $blocked = Invoke-WebRequest -Method Post -Uri "$baseUrl/api/v1/lessons" -Headers $embeddedHeaders -ContentType 'application/json' -SkipHttpErrorCheck -Body (@{
             roomId = 'TEMP-SMOKE'; roomName = 'Temporary'; teacherAgentId = $hostId; durationMinutes = 45; isTemporary = $true
@@ -411,6 +435,8 @@ try {
     Write-Host 'Smoke test passed.'
 }
 finally {
+    if ($teacherSocket) { $teacherSocket.Dispose() }
+    if ($sharedSocket) { $sharedSocket.Dispose() }
     if ($server -and -not $server.HasExited) { $server.Kill($true); $server.WaitForExit() }
     $resolvedRoot = [IO.Path]::GetFullPath($testDataRoot).TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
     $resolvedData = [IO.Path]::GetFullPath($testDataDirectory)

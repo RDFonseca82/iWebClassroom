@@ -324,6 +324,12 @@
                   IconIndex="0"
                   Advertise="yes" />
       </File>
+      <ServiceInstall Id="InstallAgentPresence" Name="iWebClassroom.Agent"
+                      DisplayName="iWebClassroom Agent" Description="iWebClassroom computer availability"
+                      Type="ownProcess" Start="auto" ErrorControl="normal" Vital="yes"
+                      Account="NT AUTHORITY\LocalService" Arguments="--presence-service" />
+      <ServiceControl Id="ControlAgentPresence" Name="iWebClassroom.Agent"
+                      Start="install" Stop="both" Remove="uninstall" Wait="yes" />
       <RemoveFolder Id="RemoveAgentProgramsFolder" Directory="AgentProgramsFolder" On="uninstall" />
     </Component>
 
@@ -338,7 +344,7 @@
 
     <Component Id="AgentDataDirectory" Directory="AGENTDATADIR" Bitness="always64" Permanent="yes">
       <CreateFolder>
-        <PermissionEx Sddl="D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1301bf;;;AU)" />
+        <PermissionEx Sddl="D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1200a9;;;LS)(A;OICI;0x1301bf;;;AU)" />
       </CreateFolder>
       <RegistryValue Root="HKLM"
                      Key="SOFTWARE\iWebClassroom\Agent"

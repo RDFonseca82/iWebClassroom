@@ -496,6 +496,16 @@ app.MapPost("/api/v1/enrollment", async (
     return Results.Ok(response);
 }).RequireRateLimiting("enrollment");
 
+app.MapPost("/api/v1/agent/presence", (HttpRequest request, AgentRegistry registry) =>
+{
+    if (!TryAuthenticateAgentWithoutLicense(request, registry, out var agent) || agent is null)
+    {
+        return Results.Unauthorized();
+    }
+    registry.ReportPresence(agent.AgentId);
+    return Results.NoContent();
+}).RequireRateLimiting("agent-status");
+
 app.MapGet("/api/v1/agent/profile", (HttpRequest request, AgentRegistry agentRegistry) =>
 {
     if (!TryAuthenticateAgentWithoutLicense(request, agentRegistry, out var agent) || agent is null)
@@ -1181,6 +1191,11 @@ app.MapPost("/api/v1/lessons", async (
     var teacher = agentRegistry.List(teacherIdentity!.SchoolId).FirstOrDefault(item => item.AgentId == request.TeacherAgentId);
     if (teacherIdentity!.TeacherId.StartsWith("agent:", StringComparison.Ordinal) &&
         (request.IsTemporary || teacher is null || !IsTeacherWorkstation(teacherIdentity, teacher)))
+    {
+        return Results.BadRequest(new { error = ApiText.Get(httpRequest, "InvalidTeacher") });
+    }
+
+    if (teacher is { ClientPlatform: DevicePlatforms.Windows, IsOnline: false })
     {
         return Results.BadRequest(new { error = ApiText.Get(httpRequest, "InvalidTeacher") });
     }

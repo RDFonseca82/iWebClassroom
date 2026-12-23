@@ -332,8 +332,16 @@ public sealed class AgentRegistry(
         }
     }
 
-    private static AgentSummary ToSummary(PersistedAgent agent) =>
-        new(agent.AgentId, agent.MachineId, agent.DisplayName, agent.Role, agent.ClassroomId, agent.IsShared, agent.IsOnline, agent.LastSeenUtc, agent.IsRoaming, agent.IsAssigned, agent.SharedZone, agent.Displays ?? [], agent.ClientVersion, agent.ClientPlatform, agent.Capabilities ?? [], agent.SchoolId, agent.SchoolIdentifier, agent.IsApproved);
+    private readonly ConcurrentDictionary<Guid, DateTimeOffset> presence = new();
+
+    public void ReportPresence(Guid agentId) => presence[agentId] = DateTimeOffset.UtcNow;
+
+    private AgentSummary ToSummary(PersistedAgent agent) {
+        var seen = presence.GetValueOrDefault(agent.AgentId);
+        return
+        new(agent.AgentId, agent.MachineId, agent.DisplayName, agent.Role, agent.ClassroomId, agent.IsShared, agent.IsOnline, seen > agent.LastSeenUtc ? seen : agent.LastSeenUtc, agent.IsRoaming, agent.IsAssigned, agent.SharedZone, agent.Displays ?? [], agent.ClientVersion, agent.ClientPlatform, agent.Capabilities ?? [], agent.SchoolId, agent.SchoolIdentifier, agent.IsApproved,
+            agent.IsOnline || seen > DateTimeOffset.UtcNow.AddSeconds(-90));
+    }
 
     private static string ResolvePath(string root, string configuredPath, string fileName)
     {

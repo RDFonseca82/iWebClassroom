@@ -36,7 +36,8 @@ public sealed record AgentSummary(
     IReadOnlyCollection<string>? Capabilities = null,
     Guid? SchoolId = null,
     string? SchoolIdentifier = null,
-    bool IsApproved = true);
+    bool IsApproved = true,
+    bool MachineOnline = false);
 
 public sealed record DisplayDescriptor(
     int Index,
