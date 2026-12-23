@@ -20,7 +20,8 @@
       <RegistrySearch Id="InstalledCloudAgentSchoolId" Root="HKLM" Key="SOFTWARE\iWebClassroom\Agent" Name="SchoolIdentifier" Type="raw" Bitness="always64" />
     </Property>
     <?else?>
-    <Property Id="SERVERURL" Secure="yes">
+    <Property Id="SERVERURL" Secure="yes" />
+    <Property Id="PREVIOUSAGENTURL" Secure="yes">
       <RegistrySearch Id="InstalledAgentServerUrl"
                       Root="HKLM"
                       Key="SOFTWARE\iWebClassroom\Agent"
@@ -67,6 +68,9 @@
                   Impersonate="yes"
                   Return="asyncNoWait" />
     <?if $(var.CloudInstaller) = 0 ?>
+    <!-- AppSearch runs in both sequences. Never overwrite the URL pasted in the UI or supplied by deployment. -->
+    <SetProperty Id="SERVERURL" Value="[PREVIOUSAGENTURL]" After="AppSearch" Sequence="both"
+                 Condition="NOT SERVERURL AND PREVIOUSAGENTURL" />
     <CustomAction Id="InstallSchoolRoot" FileRef="AgentExecutable" ExeCommand="--install-school-root"
                   Execute="commit" Impersonate="no" Return="check" />
     <?endif?>

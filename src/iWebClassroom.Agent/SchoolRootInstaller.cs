@@ -12,7 +12,8 @@ internal static class SchoolRootInstaller
     {
         try
         {
-            var uri = new Uri(InstallerPreferences.InstallationAddress() ?? "", UriKind.Absolute);
+            var address = InstallerPreferences.InstallationAddress()?.Trim().Trim('"');
+            if (!Uri.TryCreate(address, UriKind.Absolute, out var uri)) return 2;
             if (uri.Scheme != Uri.UriSchemeHttps || uri.UserInfo.Length != 0 ||
                 uri.AbsolutePath != "/" || uri.Query.Length != 0) return 2;
 

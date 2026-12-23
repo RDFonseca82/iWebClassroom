@@ -13,6 +13,26 @@ internal static class AgentEntry
         if (args is ["--install-school-root"])
         {
             Environment.ExitCode = SchoolRootInstaller.Install();
+            if (Environment.ExitCode != 0)
+            {
+                var cause = Environment.ExitCode switch
+                {
+                    2 => "Invalid server URL. Paste the complete HTTPS address from agent-install-url.txt.",
+                    3 => "HTTPS health check failed. Verify the server address.",
+                    4 => "Incomplete SHA-256 fingerprint. Copy the full installation address.",
+                    5 => "The school root differs from the expected fingerprint. Verify the server with IT.",
+                    6 => "Invalid or expired school certificate.",
+                    7 => "The school root could not be saved in LocalMachine.",
+                    _ => "Verify the full address including #sha256=, DNS, access to the school server on ports 7080 and 7443 and machine trust."
+                };
+                try
+                {
+                    System.Diagnostics.EventLog.WriteEntry("Application",
+                        $"iWebClassroom Agent InstallSchoolRoot ({Environment.ExitCode}): {cause}",
+                        System.Diagnostics.EventLogEntryType.Error, 1722);
+                }
+                catch (Exception) { /* MSI still receives the failure code. */ }
+            }
             return;
         }
         if (!Environment.UserInteractive && args.Contains("--presence-service"))
