@@ -1408,14 +1408,55 @@ public partial class MainWindow : Window
 
     private void UpdateRolePanels()
     {
-        var fixedTeacher = _profileIsAssigned && _settings.Role == AgentRole.Teacher && !_settings.IsShared &&
-                           !string.Equals(_settings.ClassroomId, "PENDENTE", StringComparison.OrdinalIgnoreCase);
-        UpdateAgentChrome(fixedTeacher);
-        TeacherConsolePanel.Visibility = fixedTeacher ? Visibility.Visible : Visibility.Collapsed;
+        var teacher = _profileIsAssigned && _settings.Role == AgentRole.Teacher &&
+                      (_settings.IsShared || HasFixedRoom());
+        UpdateAgentChrome(teacher);
+        TeacherConsolePanel.Visibility = teacher ? Visibility.Visible : Visibility.Collapsed;
         UpdateSharedLessonPanels();
-        if (fixedTeacher && _connection.IsConnected && IsVisible)
+        if (teacher && _connection.IsConnected && IsVisible)
         {
             _ = EnsureTeacherConsoleAsync();
+        }
+        else if (!teacher && _teacherConsoleServer is not null)
+        {
+            _teacherConsoleServer = null;
+            TeacherConsole.CoreWebView2?.Reload();
+        }
+    }
+
+    private bool HasFixedRoom() => !string.IsNullOrWhiteSpace(_settings.ClassroomId) &&
+        !string.Equals(_settings.ClassroomId, "PENDENTE", StringComparison.OrdinalIgnoreCase);
+
+    private bool CanOpenFixedConsole(string source) =>
+        _profileIsAssigned && _settings.Role == AgentRole.Teacher && !_settings.IsShared &&
+        HasFixedRoom() && _connection.IsConnected &&
+        Uri.TryCreate(_settings.ServerUrl, UriKind.Absolute, out var server) &&
+        server.Scheme == Uri.UriSchemeHttps &&
+        new Uri(server, "/?embedded=agent&fixed=1").AbsoluteUri == source &&
+        TeacherConsole.CoreWebView2?.Source == source;
+
+    private async void OnTeacherConsoleMessage(object? sender, CoreWebView2WebMessageReceivedEventArgs args)
+    {
+        var source = args.Source;
+        if (args.WebMessageAsJson != "\"fixed-session\"" || !CanOpenFixedConsole(source)) return;
+        var agentId = _settings.AgentId;
+        try
+        {
+            using var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
+            {
+                BaseAddress = new Uri(source), Timeout = TimeSpan.FromSeconds(15)
+            };
+            client.DefaultRequestHeaders.Add(HubProtocol.AgentIdHeader, agentId.ToString());
+            client.DefaultRequestHeaders.Add(HubProtocol.AgentTokenHeader, _settings.AgentToken);
+            using var response = await client.PostAsync("/api/v1/teacher/embedded-session", null);
+            response.EnsureSuccessStatusCode();
+            var session = await response.Content.ReadFromJsonAsync<TeacherSessionResponse>();
+            if (session is not null && agentId == _settings.AgentId && CanOpenFixedConsole(source))
+                TeacherConsole.CoreWebView2?.PostWebMessageAsString(session.SessionToken);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or JsonException or InvalidOperationException)
+        {
+            _logs.Warning("TeacherConsole", "Fixed classroom session unavailable.", eventCode: "fixed_session_failed");
         }
     }
 
@@ -1466,6 +1507,7 @@ public partial class MainWindow : Window
                           ?? throw new InvalidOperationException("Microsoft Edge WebView2 could not be initialized.");
             if (!_teacherConsoleHandlersAttached)
             {
+                webView.WebMessageReceived += OnTeacherConsoleMessage;
                 webView.Settings.AreDevToolsEnabled = false;
                 webView.Settings.AreDefaultContextMenusEnabled = false;
                 webView.NavigationStarting += (_, args) =>
@@ -1516,13 +1558,12 @@ public partial class MainWindow : Window
                 _teacherConsoleHandlersAttached = true;
             }
 
-            var target = new Uri(serverUri,
-                $"/?embedded=agent&agentId={Uri.EscapeDataString(_settings.AgentId.ToString())}&agentToken={Uri.EscapeDataString(_settings.AgentToken)}")
-                .AbsoluteUri;
-            if (!string.Equals(_teacherConsoleServer, target, StringComparison.OrdinalIgnoreCase))
+            var target = new Uri(serverUri, _settings.IsShared ? "/?embedded=agent" : "/?embedded=agent&fixed=1").AbsoluteUri;
+            var key = $"{target}|{_settings.AgentId}|{_settings.ClassroomId}";
+            if (_teacherConsoleServer != key)
             {
                 webView.Navigate(target);
-                _teacherConsoleServer = target;
+                _teacherConsoleServer = key;
             }
             TeacherConsoleErrorPanel.Visibility = Visibility.Collapsed;
             TeacherConsole.Visibility = Visibility.Visible;

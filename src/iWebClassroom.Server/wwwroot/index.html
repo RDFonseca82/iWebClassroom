@@ -7,6 +7,8 @@
   <title>iWebClassroom · Consola do professor</title>
   <script>if (new URLSearchParams(location.search).get("embedded") === "agent") document.documentElement.classList.add("embedded-agent");</script>
   <link rel="stylesheet" href="/styles.css?v=01521">
+  <script>if (location.search === "?embedded=agent&fixed=1" && window.chrome?.webview) document.documentElement.classList.add("fixed-console");</script>
+  <style>.fixed-console #auth-panel,.fixed-console #logout {display:none!important}</style>
 </head>
 <body>
   <div class="cloud-shell">
@@ -144,6 +146,6 @@
     <div class="screen-modal-card"><div class="screen-modal-heading"><strong id="student-screen-title"></strong><button id="close-student-screen" class="danger secondary" data-i18n="close">Fechar</button></div><div class="student-screen-stage"><img id="student-screen-image" alt=""><span id="student-screen-wait" data-i18n="waitingScreen">A aguardar imagem do aluno…</span></div></div>
   </div>
   <div id="toast" role="status" aria-live="polite"></div>
-  <script src="/app.js?v=01521" defer></script>
+  <script src="/app.js?v=01526" defer></script>
 </body>
 </html>

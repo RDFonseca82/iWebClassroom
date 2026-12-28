@@ -1,3 +1,4 @@
+const fixedConsole = location.search === "?embedded=agent&fixed=1" && Boolean(window.chrome?.webview);
 const translations = {
   "pt-PT": {
     teacherConsole: "CONSOLA DO PROFESSOR", language: "Idioma", administration: "Administração", localServer: "Servidor local", checkingServer: "A verificar servidor…", schoolAccess: "Acesso do professor",
@@ -46,7 +47,7 @@ const translations = {
 const detectedLanguage = navigator.language?.toLowerCase().startsWith("es") ? "es" : navigator.language?.toLowerCase().startsWith("en") ? "en" : "pt-PT";
 const storedLanguage = localStorage.getItem("language");
 const state = {
-  session: sessionStorage.getItem("teacher-session") || "", teacher: null, agents: [], lessons: [], fixedRooms: [], applications: [], selected: new Set(), renderedLessonId: null, durationInitialized: false,
+  session: fixedConsole ? "" : sessionStorage.getItem("teacher-session") || "", teacher: null, agents: [], lessons: [], fixedRooms: [], applications: [], selected: new Set(), renderedLessonId: null, durationInitialized: false,
   language: storedLanguage || detectedLanguage, pendingEmail: "", screenAgentId: null, screenLessonId: null, screenTimer: null, screenObjectUrl: null,
   studentShareSource: null, studentShareTargets: [], studentShareLessonId: null,
   mediaUpload: null, mediaStatusTimer: null, mediaId: null, mediaLessonId: null, mediaTargets: [], activePresentation: null,
@@ -124,7 +125,7 @@ function logout() {
   elements.screenImage.removeAttribute("src"); elements.screenModal.hidden = true;
   state.session = ""; state.teacher = null; state.pendingEmail = ""; sessionStorage.removeItem("teacher-session");
   elements.code.value = ""; elements.verifyForm.hidden = true; elements.requestForm.hidden = false;
-  elements.authPanel.hidden = false; elements.workspace.hidden = true;
+  elements.authPanel.hidden = fixedConsole; elements.workspace.hidden = true;
 }
 function agentStatus(agent) {
   return t(agent.isOnline ? "online" : agent.machineOnline ? "noLogin" : "offline");
@@ -868,5 +869,24 @@ setupActionTabs();
 applyLanguage();
 void applyInstallerLanguage();
 fetch("/health").then(async response => { if (!response.ok) throw new Error(); const health = await response.json(); document.querySelectorAll("[data-server-version]").forEach(element => element.textContent = health.version); document.querySelector("#server-dot").classList.add("online"); document.querySelector("#server-status").dataset.i18n = "serverAvailable"; applyLanguage(); }).catch(() => { document.querySelector("#server-status").dataset.i18n = "serverUnavailable"; applyLanguage(); });
-if (state.session) loadOverview().then(() => { elements.authPanel.hidden = true; elements.workspace.hidden = false; }).catch(() => logout());
+if (fixedConsole) {
+  elements.authPanel.hidden = true;
+  document.querySelector("#logout").hidden = true;
+  sessionStorage.removeItem("teacher-session");
+  const bridge = window.chrome.webview;
+  bridge.addEventListener("message", async event => {
+    if (state.session || typeof event.data !== "string" || !event.data) return;
+    state.session = event.data;
+    try {
+      await loadOverview();
+      if (!state.teacher?.teacherId?.startsWith("agent:")) throw new Error();
+      elements.workspace.hidden = false;
+    } catch { logout(); toast(t("serverUnavailable")); }
+  });
+  const connect = () => { if (!state.session) bridge.postMessage("fixed-session"); };
+  connect();
+  window.setInterval(() => {
+    if (!state.session) { toast(t("serverUnavailable")); connect(); }
+  }, 20000);
+} else if (state.session) loadOverview().then(() => { elements.authPanel.hidden = true; elements.workspace.hidden = false; }).catch(() => logout());
 window.setInterval(() => { if (state.session) loadOverview().catch(() => {}); }, 10000);

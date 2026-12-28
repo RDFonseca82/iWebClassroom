@@ -684,14 +684,15 @@ app.MapDelete("/api/v1/teacher/session", (
 
 // The teacher workstation agent can open its embedded console without asking the teacher
 // to repeat the e-mail/code flow. The agent token is never stored in the browser session;
-// it is exchanged once for the normal short-lived teacher session and removed from the URL.
+// it is exchanged once for the normal short-lived teacher session without exposing it in the URL.
 app.MapPost("/api/v1/teacher/embedded-session", (
     HttpRequest request,
     AgentRegistry agentRegistry,
     TeacherSessionService sessions) =>
 {
     if (!TryAuthenticateAgentWithSummary(request, agentRegistry, out var agent) || agent is null ||
-        agent.Role != AgentRole.Teacher || agent.IsShared || !agent.IsAssigned)
+        agent.Role != AgentRole.Teacher || agent.IsShared || !agent.IsAssigned || !agent.IsApproved || !agent.IsOnline ||
+        string.IsNullOrWhiteSpace(agent.ClassroomId) || string.Equals(agent.ClassroomId, "PENDENTE", StringComparison.OrdinalIgnoreCase))
     {
         return Results.Unauthorized();
     }
@@ -2065,6 +2066,19 @@ static bool TryGetTeacher(HttpRequest request, IConfiguration configuration, out
     var sessions = request.HttpContext.RequestServices.GetRequiredService<TeacherSessionService>();
     if (sessions.TryGet(request.Headers[TeacherSessionService.HeaderName].ToString(), out teacher))
     {
+        if (teacher is not null && teacher.TeacherId.StartsWith("agent:", StringComparison.Ordinal))
+        {
+            var identity = teacher;
+            var registry = request.HttpContext.RequestServices.GetRequiredService<AgentRegistry>();
+            if (!registry.List(identity.SchoolId).Any(a => IsTeacherWorkstation(identity, a) &&
+                a.IsApproved && a.IsAssigned && a.IsOnline && !a.IsShared && a.Role == AgentRole.Teacher &&
+                !string.IsNullOrWhiteSpace(a.ClassroomId) && !string.Equals(a.ClassroomId, "PENDENTE", StringComparison.OrdinalIgnoreCase)))
+            {
+                sessions.Revoke(request.Headers[TeacherSessionService.HeaderName].ToString());
+                teacher = null;
+                return false;
+            }
+        }
         return true;
     }
 
